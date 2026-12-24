@@ -600,7 +600,8 @@ export class AnvilView {
     } else {
       drawText(g, it.name, tx, y + 2, itemColor(it), { scale: Math.min(1, 180 / textWidth(it.name)) });
       drawText(g, `+${lvl} > +${lvl + 1}`, tx, y + 11, C.yellow, { scale: 1.5, outline: C.black });
-      this.drawPrice(r, [this.mat(s.mat, s.count), this.gold(forgeGold(run, it))], tx, y + 29);
+      const mat = this.mat(s.mat, s.count);
+      this.drawPrice(r, [{ ...mat, text: `${tr(MAT_BY_ID[s.mat].name)} ${mat.text}` }, this.gold(forgeGold(run, it))], tx, y + 29);
     }
     ring(r, x + COL_W - 24, y + 22, 16, 4, ch.total, chanceCol(ch.total));
     drawText(g, pct(ch.total), x + COL_W - 24, y + 16, chanceCol(ch.total), { align: 'center' });
@@ -610,9 +611,9 @@ export class AnvilView {
     const notes: [string, number][] = [];
     if (parts.length > 1) notes.push([`${tr('Chance')}: ${parts.join(' + ')} = ${pct(ch.total)}`, chanceCol(ch.total)]);
     if (ch.total < 1) notes.push([`On failure: ${fail}`, risks.crack ? (this.opts.risk ? C.red : C.salmon) : C.lgray]);
-    // Najbliższy próg kuźni (Przebudzenie z opisem dla typu przedmiotu).
+    // Najbliższy próg kuźni (Przebudzenie z opisem dla typu przedmiotu). Nagrody +3 i +12 z tej próby stoją już w tabeli.
     const tier = FORGE_TIERS.find((t) => t.at > lvl), awk = AWAKENINGS[BASE_BY_ID[it.base].kind];
-    if (tier) notes.push([`Próg +${tier.at} ${tier.name}: ${tier.at === 9 ? `${awk.name}: ${awk.desc(1)}` : tier.desc}`, C.cyan]);
+    if (tier && !(tier.at === lvl + 1 && (tier.at === 3 || tier.at === 12))) notes.push([`Próg +${tier.at} ${tier.name}: ${tier.at === 9 ? `${awk.name}: ${awk.desc(1)}` : tier.desc}`, C.cyan]);
     const lines = notes.flatMap(([t, col]) => wrapText(t, (COL_W - 12) / 0.95).map((l): [string, number] => [l, col])), ny = OPT_Y - 4 - lines.length * 10.5;
     lines.forEach(([l, col], i) => drawText(g, l, x + 6, ny + i * 10.5, col, { scale: 0.95 }));
     this.renderTable(r, this.forgeRows(it), y + 47, ny - 2);
