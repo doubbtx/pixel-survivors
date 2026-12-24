@@ -996,8 +996,9 @@ export class GameScreen implements Screen {
         this.anvil!.render(r);
         break;
       case 'play':
-        // Większy HUD: komunikat wyżej, nad urośniętymi gniazdami (ui/hud.ts messageY).
-        if (this.toastT > 0) drawText(r.g, this.toast, W / 2, messageY(), C.yellow, { align: 'center', outline: C.black });
+        // Większy HUD: komunikat wyżej, nad urośniętymi gniazdami (ui/hud.ts messageY) i o 3 px nad napisem strzałki sekretu
+        // (ogonki liter leżały na „Ściana 39m”). W pierwszych sekundach nad nim stoi podpowiedź joysticka, więc bez podniesienia.
+        if (this.toastT > 0) drawText(r.g, this.toast, W / 2, messageY() - (hudScale() > 1 && this.run.time > 6 ? 3 : 0), C.yellow, { align: 'center', outline: C.black });
         break;
       case 'map':
         this.map!.render(r);

@@ -1,5 +1,5 @@
 import { W, H, SW, OX, type Renderer } from '../core/renderer';
-import type { Input } from '../core/input';
+import { isTouch, type Input } from '../core/input';
 import { C, PAL, type Ramp } from '../core/palette';
 import { drawText, wrapText, textWidth, LINE_H, smallS, DESC, descS, descLH } from '../core/font';
 import { sfx } from '../core/audio';
@@ -150,8 +150,43 @@ export function drawTip(r: Renderer, t: Tip, ax: number, ay: number, aw: number,
   rows.forEach(([l, col], i) => drawText(r.g, l, x + 6, y + 17 + i * lh, col, DESC));
 }
 
+/**
+ * Dotyk: tyle px wokół przycisku o boku do `SMALL` też go wciska (18 px to na telefonie ok. 26 px, palec potrzebuje ok. 40).
+ * Bok bliżej niż `EDGE` od krawędzi ekranu dostaje większy margines, do samej krawędzi (Wstecz w rogu, dolne przyciski).
+ */
+const FINGER = 4, SMALL = 18, EDGE = 10;
+const fingerPad = (gap: number): number => (gap <= EDGE ? EDGE + FINGER : FINGER);
+/** Pola klikalne narysowane w ostatnich klatkach (`hovered`), klucz = prostokąt. Tylko na dotyku. */
+const fingers = new Map<string, { b: [number, number, number, number]; t: number }>();
+
+const within = (px: number, py: number, x: number, y: number, w: number, h: number): boolean => px >= x && px < x + w && py >= y && py < y + h;
+
+/** Odległość punktu od prostokąta (0 = w środku, obok zawsze więcej); -1 = poza marginesem na palec. */
+function fingerDist(px: number, py: number, [x, y, w, h]: [number, number, number, number]): number {
+  if (within(px, py, x, y, w, h)) return 0;
+  const dx = Math.max(0, x - px, px - x - w), dy = Math.max(0, y - py, py - y - h);
+  if (dx >= (px < x ? fingerPad(x) : FINGER) || dy >= fingerPad(py < y ? y : H - y - h)) return -1;
+  return Math.hypot(dx, dy) + 0.01;
+}
+
+/** Dotyk obok małego przycisku liczy się jako trafienie, jeśli żaden inny narysowany przycisk nie jest bliżej. */
+function nearFinger(px: number, py: number, x: number, y: number, w: number, h: number): boolean {
+  if (Math.min(w, h) > SMALL) return false;
+  const key = `${x},${y},${w},${h}`, own = fingers.get(key), now = performance.now();
+  if (!own || now - own.t > 200) return false;
+  const d = fingerDist(px, py, own.b);
+  if (d < 0) return false;
+  for (const [k, o] of fingers) {
+    if (k === key || now - o.t > 200) continue;
+    const e = fingerDist(px, py, o.b);
+    if (e >= 0 && (e < d || (e === d && k < key))) return false;
+  }
+  return true;
+}
+
+/** Czy punkt jest w prostokącie; na dotyku także tuż obok małego przycisku (`FINGER`), bez zmiany jego wyglądu. */
 export function inside(px: number, py: number, x: number, y: number, w: number, h: number): boolean {
-  return px >= x && px < x + w && py >= y && py < y + h;
+  return within(px, py, x, y, w, h) || (isTouch() && nearFinger(px, py, x, y, w, h));
 }
 
 /**
@@ -161,9 +196,13 @@ export function inside(px: number, py: number, x: number, y: number, w: number, 
 /** Mysz w tej klatce (main.ts): pozycja, czy coś klikalnego jest pod kursorem, czy przycisk myszy jest wciśnięty. */
 export const pointer = { x: -1, y: -1, hit: false, down: false };
 
-/** Czy mysz jest nad prostokątem (i oznacza go jako klikalny). */
+/** Czy mysz jest nad prostokątem (i oznacza go jako klikalny). Na dotyku zapamiętuje go dla `nearFinger`. */
 export function hovered(x: number, y: number, w: number, h: number): boolean {
-  const on = inside(pointer.x, pointer.y, x, y, w, h);
+  if (isTouch()) {
+    if (fingers.size > 300) fingers.clear();
+    fingers.set(`${x},${y},${w},${h}`, { b: [x, y, w, h], t: performance.now() });
+  }
+  const on = within(pointer.x, pointer.y, x, y, w, h);
   if (on) pointer.hit = true;
   return on;
 }

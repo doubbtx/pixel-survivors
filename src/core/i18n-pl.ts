@@ -27,6 +27,7 @@ export const PL: Record<string, string> = {
   "Killed enemies explode for {}% of their max HP.": "Zabici wrogowie wybuchają ({}% ich maks. HP).",
   "Every {} kills by weapons and skills, a blast around you deals {}% of enemies' max HP ({}% to bosses).": "Co {} zabójstw bronią i umiejętnościami wybuch wokół ciebie zadaje {}% maks. HP wrogów (bossom {}%).",
   "Kills: {}% chance to explode ({}% HP)": "Zabici: {}% szans na wybuch ({}% HP)",
+  "6: Kills: {}% chance to explode ({}% HP)": "6: Zabici: {}% szans na wybuch ({}% HP)",
   "{} chance for a killed enemy to explode ({}% of its max HP)": "{} szansy, że zabity wróg wybuchnie ({}% jego maks. HP)",
   "Banner +{}% dmg taken": "Sztandar: +{}% otrzymywanych obrażeń",
   "Readability: enemy bullets are drawn above your hits and explosions, and the new automatic setting for your attacks dims them (and damage numbers) when many enemy bullets are close to you.": "Czytelność: pociski wrogów rysują się nad Twoimi trafieniami i wybuchami, a nowe automatyczne ustawienie ataków przygasza je (i liczby obrażeń), gdy blisko jest dużo pocisków wrogów.",

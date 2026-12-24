@@ -147,14 +147,14 @@ export class CardPickView {
     });
     // Jeden krój premii w całej kolumnie: największy, przy którym wszystko się mieści (premie 3. progu bywają długie).
     const lines = (k: number) => tags.map((t) => wrapText(t.desc, PICK.leadW / k));
-    const sc = [0.9, 0.8].find((k) => tags.length * 15 + lines(k).flat().length * 11 * k <= h - 5) ?? 0.72;
-    let ly = y + 5;
+    const sc = [0.9, 0.85, 0.8, 0.76].find((k) => tags.length * 14 + lines(k).flat().length * 11 * k <= h - 5) ?? 0.72;
+    let ly = y + 4;
     lines(sc).forEach((ls, i) => {
       const { t, up } = tags[i];
       drawTagGain(r, this.run, [t], x + 17, ly + 5);
       drawText(r.g, up ? `${tr(t)}: ${tr('new tier!')}` : t, x + 34, ly, up ? C.lime : C.white);
-      ls.forEach((l, k) => drawText(r.g, l, x, ly + 12 + k * 11 * sc, up ? C.lime : C.lgray, { scale: sc }));
-      ly += 15 + ls.length * 11 * sc;
+      ls.forEach((l, k) => drawText(r.g, l, x, ly + 11.5 + k * 11 * sc, up ? C.lime : C.lgray, { scale: sc }));
+      ly += 14 + ls.length * 11 * sc;
     });
   }
 
