@@ -130,8 +130,25 @@ export class Hints {
    * (na dotyku u góry pod celem poziomu, dół zajmują przyciski dotykowe). W nakładkach pełne okno, w grze lekka płytka.
    */
   render(r: Renderer, box: HintBox | null, touch: boolean): void {
-    if (!this.cur || !this.save.settings.hints) return;
-    const overlay = box !== null;
+    const l = this.layout(box, touch);
+    if (!l) return;
+    const { x, y, w, h, lines } = l, a = Math.min(1, this.t * 3, (this.shown - this.t) * 6);
+    r.withAlpha(a, () => {
+      // Cicha płytka (nie kolejne okno): kamienne tło i turkusowy znacznik po lewej, który mówi „to wskazówka”.
+      if (box) panel(r, x, y, w, h);
+      else tile(r, x, y, w, h, undefined, 0.78);
+      r.roundRect(x + 2, y + 2, 1.5, h - 4, 0.75, C.cyan);
+      lines.forEach((t, i) => drawText(r.g, t, x + 7, y + 4 + i * 9, C.lgray, { shadow: C.black, scale: HINT_SCALE }));
+    });
+  }
+
+  /** Górna krawędź podpowiedzi stojącej na dole gry (klawiatura, pad), żeby komunikat ekranu gry stanął nad nią. */
+  playTop(touch: boolean): number | null {
+    return touch ? null : this.layout(null, false)?.y ?? null;
+  }
+
+  private layout(box: HintBox | null, touch: boolean): { x: number; y: number; w: number; h: number; lines: string[] } | null {
+    if (!this.cur || !this.save.settings.hints) return null;
     // Na dotyku pod blokami lewego górnego rogu (karta, statusy, synergie) i banerem (ui/hud.ts
     // belowHud), węższa, gdy po prawej sięgają niżej przyciski dotykowe albo panel zadania; inaczej w prawej części dołu nad
     // paskiem umiejętności (jak w nakładkach), bo urośnięte gniazda broni i komunikat ekranu gry zajmują środek dołu.
@@ -141,13 +158,6 @@ export class Hints {
       : { x: (W - 240) / 2, y: H - UI.edge - UI.ability - 8, w: 240, up: true });
     const lines = wrapText((touch && TOUCH_TEXT[this.cur]) || HINTS[this.cur], (b.w - 12) / HINT_SCALE);
     const h = 9 + lines.length * 9, y = b.up ? b.y - h : !box && touch ? belowHud(b.x, b.x + b.w, b.y, h) : b.y;
-    const a = Math.min(1, this.t * 3, (this.shown - this.t) * 6);
-    r.withAlpha(a, () => {
-      // Cicha płytka (nie kolejne okno): kamienne tło i turkusowy znacznik po lewej, który mówi „to wskazówka”.
-      if (overlay) panel(r, b.x, y, b.w, h);
-      else tile(r, b.x, y, b.w, h, undefined, 0.78);
-      r.roundRect(b.x + 2, y + 2, 1.5, h - 4, 0.75, C.cyan);
-      lines.forEach((l, i) => drawText(r.g, l, b.x + 7, y + 4 + i * 9, C.lgray, { shadow: C.black, scale: HINT_SCALE }));
-    });
+    return { x: b.x, y, w: b.w, h, lines };
   }
 }
