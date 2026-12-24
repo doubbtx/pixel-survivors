@@ -38,11 +38,23 @@ const HERO_BLINK_A = 0.35;
 const hpSeen: { run: Run | null; hp: number; at: number } = { run: null, hp: 0, at: -99 };
 /** Odległość pocisku (jednostki świata), od której pokazuje się rdzeń trafienia gracza. */
 const CORE_SHOW = 45;
+/** Tyle dużych wybuchów gracza rysowanych naraz. */
+const BIG_BOOMS = 12;
+/** Tyle płonących pól naraz: każde dostaje 2 języki ognia zamiast 5 (razem i tak płonie całe pole). */
+const FIRE_MANY = 60;
 const FIRE_COLS = [C.red, C.orange, C.gold, C.yellow, C.orange];
+/** Przezroczystość stanów żywiołów na wrogach w pełnym tłumie (tryby 'auto' i 'dim'): płomienie i iskry mają kolory pocisków. */
+const STATE_CROWD_A = 0.35;
+/** Krąg uderzenia z ziemi: tyle sekund przed trafieniem mocnieje i miga (wcześniejsze kręgi są bledsze). */
+const STRIKE_SOON = 0.35;
+/** Szarża elity wręcz (systems/enemies.ts updateEliteCharge): cały `dashT` i jego część z ruchem (s). */
+const ELITE_CHARGE = { total: 0.9, move: 0.4 };
 /** Kolor poświaty pocisku wroga wg sprite'a (domyślnie czerwony). */
 const BULLET_GLOW: Record<string, number> = { eb_orange: C.orange, eb_pink: C.pink, eb_blue: C.blue, eb_cyan: C.cyan };
+/** Klatka kierunku lotu (0..ARROW_DIRS-1). */
+const dirOf = (vx: number, vy: number) => (Math.round((Math.atan2(vy, vx) / (Math.PI * 2)) * ARROW_DIRS) + ARROW_DIRS) % ARROW_DIRS;
 /** Kierunek klatki spadającego meteoru (lot z prawej góry, wektor (-45, 135) jak w rysowaniu strefy). */
-const METEOR_DIR = (Math.round((Math.atan2(135, -45) / (Math.PI * 2)) * ARROW_DIRS) + ARROW_DIRS) % ARROW_DIRS;
+const METEOR_DIR = dirOf(-45, 135);
 
 let vignette: HTMLCanvasElement | null = null;
 
@@ -67,29 +79,129 @@ function glowSprite(col: number, rad: number): HTMLCanvasElement {
 }
 
 /**
- * Obwódka pocisku wroga (0.62): jasny pierścień (alfa BAL.readability.ring) i opcjonalnie ciemna tarcza pod kulą (Ustawienia:
- * Wyraźne pociski) w jednym obrazie na siatce płótna świata — jedno rysowanie na pocisk zamiast dwóch okręgów.
- * `rad`: promień kuli w pikselach logicznych, `res`: piksele płótna świata na piksel logiczny.
+ * Gotowe obrazki na siatce płótna świata (`res` pikseli na piksel logiczny), trzymane w pamięci: jedno rysowanie zamiast
+ * kilku-kilkunastu prostokątów na pocisk i wroga (przy 1000 wrogów i 2000 pocisków było ich ponad 16 tys. na klatkę).
+ * `px(x, y)`: kolor palety i alfa punktu względem środka (piksele logiczne) albo null; `after`: dorysowanie sprite'ów.
  */
-const rimCache = new Map<string, HTMLCanvasElement>();
-function bulletRim(rad: number, dark: boolean, res: number): HTMLCanvasElement {
-  const key = `${rad}|${dark}|${res}`;
-  let c = rimCache.get(key);
+type Px = readonly [col: number, a: number] | null;
+const bakeCache = new Map<string, HTMLCanvasElement>();
+const RGB = PAL.map((hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)));
+function bake(key: string, hw: number, hh: number, res: number, px: ((x: number, y: number) => Px) | null, after?: (g: CanvasRenderingContext2D) => void): HTMLCanvasElement {
+  key = `${key}|${res}`;
+  let c = bakeCache.get(key);
   if (c) return c;
-  const R1 = (rad + 1.5) * res, R2 = (rad + 2.5) * res, n = Math.ceil(R2 + res) * 2, mid = n / 2;
+  const w = Math.ceil(hw * res) * 2, h = Math.ceil(hh * res) * 2;
   c = document.createElement('canvas');
-  c.width = c.height = n;
-  const g = c.getContext('2d')!, img = g.createImageData(n, n);
-  const hex = (col: number) => [1, 3, 5].map((i) => parseInt(PAL[col].slice(i, i + 2), 16));
-  const ring = hex(C.cream), dk = hex(C.black), ra = Math.round(255 * BAL.readability.ring);
-  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
-    const d = Math.hypot(x + 0.5 - mid, y + 0.5 - mid), o = (y * n + x) * 4;
-    const px = dark && d <= R1 ? [...dk, 255] : Math.abs(d - R2) <= res * 0.5 ? [...ring, ra] : null;
-    if (px) img.data.set(px, o);
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  if (px) {
+    const img = g.createImageData(w, h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const v = px((x + 0.5 - w / 2) / res, (y + 0.5 - h / 2) / res);
+      if (v) img.data.set([...RGB[v[0]], Math.round(255 * v[1])], (y * w + x) * 4);
+    }
+    g.putImageData(img, 0, 0);
   }
-  g.putImageData(img, 0, 0);
-  rimCache.set(key, c);
+  if (after) {
+    g.imageSmoothingEnabled = false;
+    g.setTransform(res, 0, 0, res, w / 2, h / 2);
+    after(g);
+  }
+  bakeCache.set(key, c);
   return c;
+}
+
+/** Rysuje gotowy obrazek ze środkiem w (x, y), równo z siatką płótna. */
+function stamp(g: CanvasRenderingContext2D, c: HTMLCanvasElement, x: number, y: number, res: number): void {
+  const w = c.width / res, h = c.height / res;
+  g.drawImage(c, Math.round(x * res) / res - w / 2, Math.round(y * res) / res - h / 2, w, h);
+}
+
+const inBox = (x: number, y: number, bx: number, by: number, w: number, h: number) => x >= bx && x < bx + w && y >= by && y < by + h;
+
+/**
+ * Pocisk wroga w całości (0.62): jasny pierścień (alfa BAL.readability.ring), ciemna tarcza pod kulą (Ustawienia: Wyraźne
+ * pociski), kula i biały rdzeń. `rad`: promień trafienia w pikselach logicznych.
+ */
+function bulletBody(sprite: string, rad: number, dark: boolean, res: number): HTMLCanvasElement {
+  const R1 = rad + 1.5, R2 = rad + 2.5, ring = [C.cream, BAL.readability.ring] as const, disc = [C.black, 1] as const;
+  return bake(`b|${sprite}|${rad}|${dark}`, R2 + 1, R2 + 1, res, (x, y) => {
+    const d = Math.hypot(x, y);
+    return dark && d <= R1 ? disc : Math.abs(d - R2) <= 0.5 ? ring : null;
+  }, (g) => {
+    const s = getSprite(sprite);
+    g.drawImage(s.img, Math.round((-s.w / 2) * res) / res, Math.round((-s.h / 2) * res) / res, s.w, s.h);
+    g.fillStyle = PAL[C.white];
+    g.fillRect(-2 / res, -2 / res, 4 / res, 4 / res);
+  });
+}
+
+/**
+ * Ślad pocisku wroga w (x, y): dwa bledsze odbicia za kulą, w ARROW_DIRS kierunkach; `len` 1-3 = trzecie części pełnej
+ * długości. Obrazek obejmuje same odbicia (środek w 3/4 śladu), bo puste piksele wokół kuli kosztowały więcej niż kule.
+ */
+const TRAIL_LEN = 8.1;
+function drawTrail(g: CanvasRenderingContext2D, sprite: string, dir: number, len: number, x: number, y: number, res: number): void {
+  const a = (dir / ARROW_DIRS) * Math.PI * 2, L = (TRAIL_LEN * len) / 3, dx = Math.cos(a) * L, dy = Math.sin(a) * L, s = getSprite(sprite);
+  const c = bake(`t|${sprite}|${dir}|${len}`, s.w / 2 + Math.abs(dx) / 4 + 1, s.h / 2 + Math.abs(dy) / 4 + 1, res, null, (b) => {
+    for (const [k, al] of [[-1, 0.18], [1, 0.38]]) {
+      b.globalAlpha = al;
+      b.drawImage(s.img, Math.round(((k * dx) / 4 - s.w / 2) * res) / res, Math.round(((k * dy) / 4 - s.h / 2) * res) / res, s.w, s.h);
+    }
+  });
+  stamp(g, c, x - dx * 0.75, y - dy * 0.75, res);
+}
+
+/** Ogień na wrogu: trzy języki o zmiennej wysokości (12 faz); dół obrazka leży na czubku sprite'a (środek 3 px wyżej). */
+function burnMark(ph: number, res: number): HTMLCanvasElement {
+  return bake(`burn|${ph}`, 5, 3, res, (x, y) => {
+    for (let k = 0; k < 3; k++) {
+      const h = 2 + ((ph + k * 5) % 6) / 2, fx = -4 + k * 3;
+      if (inBox(x, y - 3, fx + 0.5, -h - 1, 1, 1.5)) return [(ph + k) % 4 < 2 ? C.yellow : C.gold, 1];
+      if (inBox(x, y - 3, fx, -h, 2, h)) return [C.orange, 1];
+    }
+    return null;
+  });
+}
+
+/** Lód na wrogu: szronowy krąg i dwa odłamki przy podstawie; pełne wychłodzenie (`chill`) = szklista poświata. */
+function frostMark(rad: number, chill: boolean, res: number): HTMLCanvasElement {
+  return bake(`frost|${rad}|${chill}`, rad + 2, rad + 2, res, (x, y) => {
+    const d = Math.hypot(x, y);
+    return frostShards(rad, x, y) ?? (d > rad && d <= rad + 1 ? [C.cyan, 0.35] : chill && d <= rad ? [C.cyan, 0.18] : null);
+  });
+}
+const frostShards = (rad: number, x: number, y: number): Px => (inBox(Math.abs(x), y, rad - 1, rad - 4, 1, 3) ? [y < rad - 3 ? C.white : C.cyan, 1] : null);
+/** Lód w tłumie: same odłamki (środek obrazka 2.5 px nad podstawą); blade kręgi setek wrogów były niewidoczne, a drogie. */
+const frostMini = (rad: number, res: number) => bake(`frostm|${rad}`, rad + 1, 2, res, (x, y) => frostShards(rad, x, y + rad - 2.5));
+
+/** Porażenie: zygzak przy boku wroga. */
+function shockMark(res: number): HTMLCanvasElement {
+  return bake('shock', 2, 3, res, (x, y) => (inBox(x, y + 3, 0, 0, 2, 1) || inBox(x, y + 3, -1, 3, 3, 1) ? [C.white, 1]
+    : inBox(x, y + 3, 1, 1, 1, 2) || inBox(x, y + 3, -1, 4, 1, 2) ? [C.yellow, 1] : null));
+}
+
+/** Ogłuszenie: trzy gwiazdki krążące nad głową (8 faz na trzecią część obrotu, bo gwiazdki są takie same). */
+function stunMark(ph: number, res: number): HTMLCanvasElement {
+  return bake(`stun|${ph}`, 7, 4, res, (x, y) => {
+    for (let k = 0; k < 3; k++) {
+      const a = ((ph / 8 + k) * Math.PI * 2) / 3;
+      if (inBox(x, y, Math.cos(a) * 5 - 1, Math.sin(a) * 2 - 1, 2, 2)) return [C.yellow, 1];
+    }
+    return null;
+  });
+}
+
+/** Trucizna: dwa bąbelki unoszące się i blednące (12 faz). */
+function poisonMark(ph: number, res: number): HTMLCanvasElement {
+  return bake(`poison|${ph}`, 5, 5, res, (x, y) => {
+    for (const k of [1, 0]) {
+      const t = ((ph + k * 6) % 12) / 12, bx = -3 + k * 5, by = 3 - t * 7;
+      if (inBox(x, y, bx, by, 2, 2)) return [inBox(x, y, bx, by, 1, 1) ? C.lime : C.dgreen, 1 - t * 0.7];
+    }
+    return null;
+  });
 }
 
 /** Światło addytywne (tryb 'lighter'): wszystkie poświaty z `fn` rozjaśniają to, co pod nimi. */
@@ -249,6 +361,17 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   for (const z of run.zones.items) if (z.kind === 'meteor') meteors++;
   const meteorA = 0.18 * Math.min(1, BAL.readability.meteorMany / Math.max(1, meteors));
   atk(() => {
+    // Płonąca ziemia jednym kształtem: setki nachodzących na siebie pól składały się w pomarańczową płachtę (i 3 ekrany malowania).
+    let fires = 0;
+    g.beginPath();
+    for (const z of run.zones.items) {
+      if (z.kind !== 'fire' || z.r > BAL.readability.auraBig || !vis(z.x, z.y, z.r * ZOOM)) continue;
+      fires++;
+      g.moveTo(X(z.x) + z.r * ZOOM, Y(z.y));
+      g.arc(X(z.x), Y(z.y), z.r * ZOOM, 0, Math.PI * 2);
+    }
+    g.fillStyle = PAL[C.orange];
+    if (fires) r.withAlpha(0.2, () => g.fill());
     for (const z of run.zones.items) {
       const zx = X(z.x), zy = Y(z.y), zr = z.r * ZOOM;
       switch (z.kind) {
@@ -307,8 +430,8 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
           break;
         case 'fire':
           // Duże pole ognia bledsze (0.63, weteran: pomarańczowa płachta, w której giną pociski bossa).
-          r.withAlpha(zr > BAL.readability.auraBig * ZOOM ? 0.08 : 0.2, () => r.circle(zx, zy, zr, C.orange, true));
-          for (let k = 0; k < 5; k++) {
+          if (z.r > BAL.readability.auraBig) r.withAlpha(0.08, () => r.circle(zx, zy, zr, C.orange, true));
+          for (let k = fires > FIRE_MANY ? 3 : 0; k < 5; k++) {
             r.rect(zx + rng.range(-zr, zr) * 0.7, zy + rng.range(-zr, zr) * 0.7 - rng.range(0, 4), 2, 2, rng.pick(FIRE_COLS));
           }
           break;
@@ -352,15 +475,15 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
     }
   }
 
-  // Sieci Pajęczarzy: szare promienie i okręgi.
+  // Sieci Pajęczarzy: blade nici i różowy brzeg z ciemną obwódką (szara sieć gracza z umiejętności E nie ma go).
   for (const w of run.webs) {
     if (!vis(w.x, w.y, w.r * ZOOM)) continue;
     const wx = X(w.x), wy = Y(w.y), wr = w.r * ZOOM;
-    r.withAlpha(Math.min(0.7, w.t), () => {
-      for (let k = 0; k < 8; k++) { const a = (k / 8) * Math.PI * 2; r.line(wx, wy, wx + Math.cos(a) * wr, wy + Math.sin(a) * wr, C.lgray); }
-      r.circle(wx, wy, wr, C.lgray);
-      r.circle(wx, wy, wr * 0.55, C.lavender);
+    r.withAlpha(Math.min(1, w.t) * 0.35, () => {
+      for (let k = 0; k < 4; k++) { const a = (k / 4) * Math.PI, c = Math.cos(a) * wr, s = Math.sin(a) * wr; r.line(wx - c, wy - s, wx + c, wy + s, C.lgray); }
+      r.circle(wx, wy, wr * 0.55, C.lgray);
     });
+    tellRing(r, wx, wy, wr, C.pink, Math.min(1, w.t) * 0.5);
   }
 
   // Arena bossa: zwężający się krąg kamiennych bloków, poza nim mrok.
@@ -527,6 +650,9 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
     drawSprite(g, `banner@${Math.floor(run.time * 6) % 3}`, bx + 5, by - 10);
   }
 
+  // Tłum (0..1): liczba wrogów od połowy BAL.readability.markerCrowd albo przygaszanie ataków (dużo pocisków obok, boss).
+  const crowdK = Math.max(run.fxDim, Math.min(1, Math.max(0, run.enemies.count / RD.markerCrowd * 2 - 1)));
+  const stateA = run.playerFx === 'visible' ? 1 : 1 - (1 - STATE_CROWD_A) * crowdK;
   // Wrogowie (zapowiedzi ataków zbierane do osobnej warstwy nad efektami gracza, rysowanej niżej).
   tellQ.length = 0;
   for (const e of run.enemies.items) {
@@ -539,7 +665,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
     if (e.elite) r.circle(ex, ey + e.radius * ZOOM, e.radius * ZOOM * 1.2, run.blink(30, 15) ? C.yellow : C.orange);
     // Dowódca (R3): złoty pierścień aury.
     if (e.elite?.includes('commander')) r.withAlpha(0.45, () => r.circle(ex, ey, BAL.eliteTraits.auraR * ZOOM, C.gold));
-    if (e.boss || TELL_KINDS.has(e.def.behavior)) tellQ.push(e);
+    if (e.boss || TELL_KINDS.has(e.def.behavior) || (e.dashT > 0 && !e.hidden) || firesSoon(run, e)) tellQ.push(e);
     if (e.boss && e.invuln > 0 && !run.reduceFlash && run.step % 6 < 3) continue;
     if (e.hidden) {
       // Cień (R3): półprzezroczysta sylwetka i znacznik miejsca, w którym się pojawi.
@@ -568,50 +694,34 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
     // Tarczownik: łuk tarczy w kierunku, w którym patrzy.
     if (e.def.behavior === 'shield') {
       const R = (e.radius + 4) * ZOOM * e.scale, arc = BAL.newEnemies.shieldArc;
-      for (let a = e.shootA - arc; a <= e.shootA + arc; a += 0.12) {
-        r.rect(ex + Math.cos(a) * R - 1, ey + Math.sin(a) * R - 1, 3, 3, C.black);
-        r.rect(ex + Math.cos(a) * R, ey + Math.sin(a) * R, 2, 2, C.lgray);
+      for (const [col, w, a] of [[C.black, 3, arc], [C.lgray, 1.4, arc - 0.8 / R]]) {
+        g.strokeStyle = PAL[col];
+        g.lineWidth = w;
+        g.beginPath();
+        g.arc(ex, ey, R, e.shootA - a, e.shootA + a);
+        g.stroke();
       }
     }
     // Stany żywiołów: płomyki (podpalenie), szron (spowolnienie lodem), iskry (porażenie), bąbelki (trucizna).
+    // To skutki ataków gracza, więc w tłumie bledną razem z nimi (ogień i iskry mają te same kolory co pociski wrogów).
     if (e.burnT > 0 || e.slowT > 0 || e.shockT > 0 || e.poisonT > 0) {
-      const top = ey - e.radius * ZOOM * e.scale, ph = (run.step + e.uid * 5) % 12;
-      const rad = e.radius * ZOOM * e.scale;
-      // Ogień: trzy migoczące języki nad wrogiem (wysokość zmienia się z fazą).
-      if (e.burnT > 0) for (let k = 0; k < 3; k++) {
-        const fh = 2 + ((ph + k * 5) % 6) / 2, fx = ex - 4 + k * 3;
-        r.rect(fx, top - fh, 2, fh, C.orange);
-        r.rect(fx + 0.5, top - fh - 1, 1, 1.5, (ph + k) % 4 < 2 ? C.yellow : C.gold);
-      }
-      // Lód: szronowy krąg i odłamki lodu przy podstawie; pełne wychłodzenie = szklista poświata.
+      const rad = e.radius * ZOOM * e.scale, top = ey - rad, ph = (run.step + e.uid * 5) % 12, prevA = g.globalAlpha;
+      g.globalAlpha = prevA * stateA;
+      if (e.burnT > 0) stamp(g, burnMark(ph, res), ex, top - 3, res);
       if (e.slowT > 0) {
-        r.withAlpha(0.35, () => r.circle(ex, ey, rad + 1, C.cyan));
-        if (e.chill > 0) r.withAlpha(0.18, () => r.circle(ex, ey, rad, C.cyan, true));
-        for (const k of [-1, 1]) { r.rect(ex + k * (rad - 1), ey + rad - 4, 1, 3, C.cyan); r.rect(ex + k * (rad - 1), ey + rad - 4, 1, 1, C.white); }
+        const fr = Math.round(rad * 2) / 2;
+        if (stateA > 0.5) stamp(g, frostMark(fr, e.chill > 0, res), ex, ey, res); else stamp(g, frostMini(fr, res), ex, ey + fr - 2.5, res);
       }
-      // Błyskawica: zygzak przy boku wroga, miga.
-      if (e.shockT > 0 && ph < 5) {
-        const zx = ex + rad - 1, zy = top + 1;
-        r.rect(zx, zy, 2, 1, C.white); r.rect(zx + 1, zy + 1, 1, 2, C.yellow); r.rect(zx - 1, zy + 3, 3, 1, C.white); r.rect(zx - 1, zy + 4, 1, 2, C.yellow);
-      }
-      // Trucizna: dwa bąbelki unoszące się i pękające.
-      if (e.poisonT > 0) for (let k = 0; k < 2; k++) {
-        const t = ((ph + k * 6) % 12) / 12, bx = ex - 3 + k * 5, by = top + 3 - t * 7;
-        r.withAlpha(1 - t * 0.7, () => { r.rect(bx, by, 2, 2, C.dgreen); r.rect(bx, by, 1, 1, C.lime); });
-      }
+      if (e.shockT > 0 && ph < 5) stamp(g, shockMark(res), ex + rad - 1, top + 4, res);
+      if (e.poisonT > 0) stamp(g, poisonMark(ph, res), ex, top, res);
+      g.globalAlpha = prevA;
       // Kształty żywiołów (Ustawienia, dla daltonistów): rząd znaczników nad wrogiem.
       if (run.elemShapes) {
         const marks = ([['fire', e.burnT], ['ice', e.chill > 0 ? e.slowT : 0], ['lightning', e.shockT], ['poison', e.poisonT]] as const).filter(([, t]) => t > 0);
         marks.forEach(([el], k) => drawElemMark(r, el, ex + (k - (marks.length - 1) / 2) * 8, top - 8));
       }
     }
-    if (e.stunT > 0) {
-      const sy = ey - e.radius * ZOOM * e.scale - 8;
-      for (let k = 0; k < 3; k++) {
-        const a = run.time * 6 + (k * Math.PI * 2) / 3;
-        r.rect(ex + Math.cos(a) * 5, sy + Math.sin(a) * 2, 2, 2, C.yellow);
-      }
-    }
+    if (e.stunT > 0) r.withAlpha(stateA, () => stamp(g, stunMark(Math.floor(run.time * 23) % 8, res), ex + 1, ey - e.radius * ZOOM * e.scale - 7, res));
     if (e.elite) {
       const w = 26, fr = Math.max(0, e.hp / e.maxHp), by = ey - e.radius * ZOOM * e.scale - 7;
       r.rect(ex - w / 2 - 1, by - 1, w + 2, 5, C.black);
@@ -627,9 +737,8 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   if (run.rageT > 0 && run.outcome !== 'dead') {
     r.withAlpha(0.45 + 0.2 * Math.sin(run.time * 8), () => r.circle(px, py, 15, C.red));
   }
-  // Znacznik gracza (Ustawienia): cienka elipsa na ziemi pod stopami (część sceny, nie nakładka). W tłumie (crowdK: liczba
-  // wrogów od połowy BAL.readability.markerCrowd albo przygaszanie ataków) mocniejsza, z ciemną obwódką, i strzałka nad głową.
-  const crowdK = Math.max(run.fxDim, Math.min(1, Math.max(0, run.enemies.count / RD.markerCrowd * 2 - 1)));
+  // Znacznik gracza (Ustawienia): cienka elipsa na ziemi pod stopami (część sceny, nie nakładka). W tłumie (crowdK)
+  // mocniejsza, z ciemną obwódką, i strzałka nad głową.
   if (run.playerMarker && run.outcome !== 'dead') {
     const pr = 10 + Math.sin(run.time * 4) * 0.8, col = run.player.hurtCd > 0 ? C.red : C.gold;
     if (crowdK > 0) r.withAlpha(0.7 * crowdK, () => r.ellipse(px, py + 9, pr + 1, pr * 0.42 + 1, C.black));
@@ -696,7 +805,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
       if (!vis(pr.x, pr.y)) continue;
       const x = X(pr.x), y = Y(pr.y);
       if (pr.kind === 'arrow') {
-        const dir = (Math.round((Math.atan2(pr.vy, pr.vx) / (Math.PI * 2)) * ARROW_DIRS) + ARROW_DIRS) % ARROW_DIRS;
+        const dir = dirOf(pr.vx, pr.vy);
         drawSprite(g, `${pr.forceCrit ? 'arrowc' : 'arrow'}@${dir}`, x, y);
       } else if (pr.kind === 'boomerang') {
         drawSprite(g, `boom${Math.floor(pr.t * 16) & 3}`, x, y);
@@ -720,7 +829,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
         drawSprite(g, `${pr.sprite}${Math.floor(pr.t * 14) & 3}`, x, y);
       } else if (STREAKS[pr.sprite]) {
         // Pociski gracza wydłużone wzdłuż lotu (okrągłe są tylko wrogie): gotowe klatki w ARROW_DIRS kierunkach.
-        const dir = (Math.round((Math.atan2(pr.vy, pr.vx) / (Math.PI * 2)) * ARROW_DIRS) + ARROW_DIRS) % ARROW_DIRS;
+        const dir = dirOf(pr.vx, pr.vy);
         drawSprite(g, `pb_${pr.sprite}@${dir}`, x, y);
       } else {
         drawSprite(g, pr.sprite, x, y);
@@ -732,6 +841,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   // gracza rysowane osobno, poza ustawieniem „Ataki gracza” (uderzenie wroga ani śmierć nie mogą zniknąć).
   const mine = (o: { foe?: boolean }) => !o.foe && run.outcome !== 'dead';
   const fxPass = (own: boolean, glow: boolean) => {
+    let booms = 0;
     for (const pt of run.particles.items) {
       if (mine(pt) !== own) continue;
       // Cząsteczki w drobnych pikselach (2/3 piksela logicznego na stopień rozmiaru), jak detale sprite'ów.
@@ -762,8 +872,10 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
           const fr = Math.min(n - 1, Math.floor((1 - k) * n));
           const sc = Math.max(1, Math.round(f.r));
           // Duże wybuchy gracza półprzezroczyste (0.44, playtest 2: wybuch zasłaniał środek ekranu).
-          if (f.kind === 'boom' && sc >= 3 && own) r.withAlpha(0.5, () => drawSprite(g, `${f.kind}@${fr}`, X(f.x), Y(f.y), { scale: sc }));
-          else drawSprite(g, `${f.kind}@${fr}`, X(f.x), Y(f.y), { scale: sc });
+          // Najwyżej BIG_BOOMS naraz: 20-30 nałożonych robiło płachtę i zajmowało piątą część klatki.
+          if (f.kind === 'boom' && sc >= 3 && own) {
+            if (vis(f.x, f.y) && booms++ < BIG_BOOMS) r.withAlpha(0.5, () => drawSprite(g, `${f.kind}@${fr}`, X(f.x), Y(f.y), { scale: sc }));
+          } else drawSprite(g, `${f.kind}@${fr}`, X(f.x), Y(f.y), { scale: sc });
           break;
         }
         case 'fade': {
@@ -895,12 +1007,14 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
     if (e.boss && e.invuln <= 0) drawBossTell(r, run, e, ex, ey, X(p.x), Y(p.y));
   }
   // Kręgi uderzeń z ziemi (pioruny burzy, Ostrzał bossa, moździerz Thornlinga): ciemny obszar, rosnące wypełnienie, obwódka.
+  // Miga na biało tylko krąg, który zaraz trafi (wcześniej migały wszystkie naraz i nie było widać kolejności).
   for (const s of run.strikes) {
     const sx = X(s.x), sy = Y(s.y), col = s.seed ? C.lime : s.foe ? C.orange : C.cyan, R = (s.r ?? BAL.levelEvents.stormR) * ZOOM;
     const k = Math.max(0, 1 - s.t / (s.seed ? BAL.biomeEnemies.mortarDelay : BAL.levelEvents.stormWarn));
+    const soon = s.t < STRIKE_SOON;
     r.withAlpha(RD.tellShade, () => r.circle(sx, sy, R, C.black, true));
-    r.withAlpha(0.3, () => r.circle(sx, sy, R * k, col, true));
-    tellRing(r, sx, sy, R, !run.reduceFlash && run.step % 8 < 4 ? C.white : col, 1);
+    r.withAlpha(soon ? 0.45 : 0.25, () => r.circle(sx, sy, R * k, col, true));
+    tellRing(r, sx, sy, R, soon && !run.reduceFlash && run.step % 8 < 4 ? C.white : col, soon ? 1 : 0.75);
   }
   // Zapowiedź sytuacji: znaczniki w miejscach pojawienia się (w polu widzenia), krąg wokół gracza przy pierścieniach.
   if (run.situation) {
@@ -916,28 +1030,19 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
 
   // Pociski wrogów: nad wszystkim, co rysuje gracz (ataki, efekty, liczby obrażeń, przyciemnienie ultimate, wydarzenie, pogoda;
   // 0.62, playtest: ginęły w meteorach, wybuchach i kościach). Najpierw poświaty (pełne efekty, do 600 pocisków), potem
-  // krótki ślad (dwa bledsze odbicia wstecz wzdłuż lotu, do 700), jasna obwódka (widać je na ciemnym tle lochu i Pustki),
-  // ciemna obwódka (Ustawienia: Wyraźne pociski; odcina je od jasnych efektów), kula i biały rdzeń. Wrogie pociski są okrągłe,
-  // pociski gracza wydłużone.
+  // krótkie ślady (drawTrail, do 700) pod wszystkimi kulami i na końcu kule (bulletBody: jasna obwódka widoczna na ciemnym
+  // tle lochu i Pustki, ciemna tarcza odcinająca od jasnych efektów, biały rdzeń). Wrogie pociski są okrągłe, gracza wydłużone.
   if (fancy && run.bullets.count < 600) {
     lit(g, (glow) => {
       for (const b of run.bullets.items) if (vis(b.x, b.y)) glow(X(b.x), Y(b.y), b.radius * ZOOM + 8, BULLET_GLOW[b.sprite] ?? C.red, 0.55);
     });
   }
-  const trails = run.bullets.count < 700;
-  for (const b of run.bullets.items) {
+  if (run.bullets.count < 700) for (const b of run.bullets.items) {
     if (!vis(b.x, b.y)) continue;
-    const bx = X(b.x), by = Y(b.y);
-    if (trails) {
-      const sp = Math.hypot(b.vx, b.vy) || 1, k = Math.min(1, 60 / sp) * 0.045 * ZOOM;
-      r.withAlpha(0.18, () => drawSprite(g, b.sprite, bx - b.vx * k * 2, by - b.vy * k * 2));
-      r.withAlpha(0.38, () => drawSprite(g, b.sprite, bx - b.vx * k, by - b.vy * k));
-    }
-    const rim = bulletRim(b.radius * ZOOM, run.bulletOutline, res), rs = rim.width / res;
-    g.drawImage(rim, bx - rs / 2, by - rs / 2, rs, rs);
-    drawSprite(g, b.sprite, bx, by);
-    r.rect(bx - 0.67, by - 0.67, 1.34, 1.34, C.white);
+    const len = Math.min(3, Math.round(Math.hypot(b.vx, b.vy) / 20));
+    if (len) drawTrail(g, b.sprite, dirOf(b.vx, b.vy), len, X(b.x), Y(b.y), res);
   }
+  for (const b of run.bullets.items) if (vis(b.x, b.y)) stamp(g, bulletBody(b.sprite, b.radius * ZOOM, run.bulletOutline, res), X(b.x), Y(b.y), res);
   // Rdzeń trafienia (BAL.playerBulletR) nad pociskami, gdy któryś jest blisko — wiadomo, jak blisko można go minąć.
   if (run.outcome !== 'dead' && run.bullets.items.some((b) => (b.x - p.x) ** 2 + (b.y - p.y) ** 2 < CORE_SHOW * CORE_SHOW)) {
     r.withAlpha(0.85, () => { r.rect(px - 1.5, py - 1.5, 3, 3, C.black); r.rect(px - 0.5, py - 0.5, 1, 1, C.white); });
@@ -1025,6 +1130,17 @@ function drawNet(r: Renderer, x: number, y: number, R0: number, t: number, life:
   });
 }
 
+/**
+ * Wróg zaraz strzeli albo elita użyje zdolności: samo miganie na biało wygląda jak trafiony wróg, więc dostaje znak nad głową.
+ * Czekający na wolne miejsce w limicie pocisków (shootT ≤ 0) znaku nie mają, bo stałby nad połową tłumu.
+ */
+function firesSoon(run: Run, e: Enemy): boolean {
+  const sh = e.def.shoot, A = BAL.eliteAbility, d2 = (r: number) => (e.x - run.player.x) ** 2 + (e.y - run.player.y) ** 2 < r * r;
+  if (e.hidden || e.stunT > 0) return false;
+  if (sh?.windup && e.shootT > 0 && e.shootT < sh.windup && d2(sh.range)) return true;
+  return !!e.elite && e.def.behavior !== 'warden' && e.def.behavior !== 'flee' && e.abilT > 0 && e.abilT < A.windup && d2(A.range);
+}
+
 /** Zachowania wrogów z zapowiedzią ataku w drawTell (bossowie mają własną w drawBossTell). */
 const TELL_KINDS = new Set(['charger', 'orbiter', 'warden', 'leaper', 'burrow', 'flamer', 'sniper']);
 /** Wrogowie z możliwą zapowiedzią w tej klatce (zbierani w pętli wrogów, rysowani w warstwie zapowiedzi). */
@@ -1053,11 +1169,29 @@ function tellOval(r: Renderer, x: number, y: number, rx: number, ry: number, col
 
 /**
  * Zapowiedzi ataków wrogów biomów (0.30): linia szarży (Dzik), cień lądowania (Ropucha), zmarszczki i bulgotanie
- * pod ziemią (Topielec), stożek płomienia (Salamandra), linia celownika (Skorpion), linia cięcia (Odbicie).
+ * pod ziemią (Topielec), stożek płomienia (Salamandra), linia celownika (Skorpion), linia cięcia (Odbicie);
+ * pas szarży elity, zasięg wybuchu Kamikaze i wykrzyknik przed salwą.
  * Rysowane w warstwie zapowiedzi nad efektami gracza; czerwień = obszar trafienia.
  */
 function drawTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number): void {
   const B = BAL.biomeEnemies;
+  // Wykrzyknik nad głową (u elit nad paskiem życia i ikoną cechy).
+  if (firesSoon(run, e)) drawSprite(r.g, 'tellmark', ex, ey - e.radius * ZOOM * e.scale - (e.elite ? 17 : 7));
+  if (e.dashT > 0 && !e.boss && !TELL_KINDS.has(e.def.behavior)) {
+    if (e.elite) {
+      // Szarża elity wręcz: pas szerokości wroga na całą drogę, linia dorasta do końca w chwili startu.
+      if (e.dashT <= ELITE_CHARGE.move) return;
+      const L = ELITE_CHARGE.move * ZOOM, k = 1 - (e.dashT - ELITE_CHARGE.move) / (ELITE_CHARGE.total - ELITE_CHARGE.move), q = L * Math.min(1, k + 0.15);
+      r.withAlpha(0.22, () => r.line(ex, ey, ex + e.dvx * L, ey + e.dvy * L, C.red, e.radius * 2 * ZOOM));
+      tellLine(r, ex, ey, ex + e.dvx * q, ey + e.dvy * q, C.red, 2, 0.85);
+    } else if (e.def.behavior === 'kamikaze') {
+      // Lont Kamikaze: krąg wybuchu wypełnia się do końca lontu.
+      const N = BAL.newEnemies, R = N.kamikazeR * ZOOM, k = 1 - e.dashT / N.kamikazeFuse;
+      r.withAlpha(0.3, () => r.circle(ex, ey, R * k, C.red, true));
+      tellRing(r, ex, ey, R, C.red, 0.9);
+    }
+    return;
+  }
   switch (e.def.behavior) {
     case 'charger':
     case 'orbiter': {
@@ -1118,13 +1252,30 @@ function drawTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number): void
       return;
     }
     case 'sniper': {
-      // Linia celownika grubsza po zablokowaniu kąta (wtedy już tylko zejść z linii).
       if (e.dashT <= 0) return;
-      const L = 260 * ZOOM, locked = e.dashT <= B.snipeAim * 0.4;
-      tellLine(r, ex, ey, ex + Math.cos(e.shootA) * L, ey + Math.sin(e.shootA) * L, locked ? C.red : C.salmon, locked ? 3 : 2, locked ? 1 : 0.85);
+      const ux = Math.cos(e.shootA), uy = Math.sin(e.shootA), d = Math.hypot(run.player.x - e.x, run.player.y - e.y) * ZOOM;
+      if (e.dashT > B.snipeAim * 0.4) {
+        // Celuje i śledzi gracza (uskok jeszcze nic nie daje): cienka przerywana linia tylko do gracza. Pełna i długa jak przy
+        // strzale robiła z kilku Skorpionów pajęczynę, w której nie było widać, który zaraz strzeli.
+        const g = r.g;
+        r.withAlpha(0.7, () => {
+          g.strokeStyle = PAL[C.salmon];
+          g.lineWidth = 1;
+          g.setLineDash([4, 5]);
+          g.beginPath();
+          g.moveTo(ex, ey);
+          g.lineTo(ex + ux * (d - 12), ey + uy * (d - 12));
+          g.stroke();
+          g.setLineDash([]);
+        });
+        return;
+      }
+      // Kąt zablokowany (zejść z linii): gruba czerwona linia do miejsca za graczem, dalej cienka.
+      const L = 260 * ZOOM, near = Math.min(L, d + 40);
+      r.withAlpha(0.5, () => r.line(ex + ux * near, ey + uy * near, ex + ux * L, ey + uy * L, C.red, 1));
+      tellLine(r, ex, ey, ex + ux * near, ey + uy * near, C.red, 3, 1);
       // Celownik na linii w odległości gracza (0.63, weteran: zginął od Skorpiona, którego linii nie widział w efektach).
-      const d = Math.hypot(run.player.x - e.x, run.player.y - e.y) * ZOOM;
-      if (locked) tellRing(r, ex + Math.cos(e.shootA) * d, ey + Math.sin(e.shootA) * d, 7, C.red, 0.9);
+      tellRing(r, ex + ux * d, ey + uy * d, 7, C.red, 0.9);
       return;
     }
   }
