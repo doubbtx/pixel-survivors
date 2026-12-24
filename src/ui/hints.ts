@@ -20,7 +20,7 @@ export const HINTS = {
   ult: 'Ultimate gotowy! Wciśnij R. Ładuje się zabójstwami.',
   chest: 'Skrzynia na ziemi! Podejdź, żeby ją podnieść. Kolor poświaty to jakość przedmiotu.',
   loot: 'Nowy przedmiot: załóż go albo schowaj do plecaka. I otwiera ekwipunek w każdej chwili.',
-  cards: 'Karta: rzadsze i mocniejsze ulepszenie. Tagi na dole budują synergie (zestawy bonusów).',
+  cards: 'Card: a rarer, stronger upgrade. On the right: the synergies (set bonuses) it builds.',
   elite: 'Elita (żółty krąg): silniejszy wróg, ale daje skrzynię i kartę.',
   boss: 'Boss! Pokonaj go, żeby ukończyć poziom. Uważaj na jego salwy.',
   synergy: 'Synergy active! Tags and tiers: Pause (Esc) > Synergies.',

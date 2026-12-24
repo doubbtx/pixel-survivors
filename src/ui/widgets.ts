@@ -232,20 +232,118 @@ export function cardFrame(r: Renderer, x: number, y: number, w: number, h: numbe
   if (selected) r.roundFrame(x - 2, y - 2, w + 4, h + 4, UI.radius + 2, C.gold, 1);
 }
 
-/** Plakietka na środku górnej krawędzi karty („Recommended”, „New!”). */
-export function cardBadge(r: Renderer, cx: number, y: number, text: string, col: number): void {
-  const bw = textWidth(text) * smallS() + 10;
-  r.roundRect(cx - bw / 2, y - 5, bw, 10, 3, C.navy, C.black);
-  r.roundFrame(cx - bw / 2 + 0.5, y - 4.5, bw - 1, 9, 3, col, 0.75);
-  drawText(r.g, text, cx, y - 3, col, { align: 'center', scale: smallS() });
-}
-
 /** Ikona karty (×2) w ciemnym kole z poświatą i obręczą w kolorze kategorii. */
 export function cardIcon(r: Renderer, icon: string, cx: number, cy: number, col: number, ring: number = col): void {
   r.withAlpha(0.2, () => r.circle(cx, cy, 20, col, true));
   r.withAlpha(0.6, () => r.circle(cx, cy, 16, C.black, true));
   r.circle(cx, cy, 17, ring);
   drawSprite(r.g, icon, cx, cy, { scale: 2 });
+}
+
+/**
+ * Lista wyboru „duże wiersze” (karty, moc bossa, relikwie; wzór: ui/levelup.ts): opcja to wiersz przez całą szerokość,
+ * kolumny w tych samych miejscach (ikona, tekst od `text`, prawa kolumna od `lead`), a cały wiersz jest przyciskiem.
+ */
+export const PICK = { x: 6, w: W - 12, y: 26, h: 218, gap: 4, text: 62, textW: 250, lead: 322, leadW: 140, btnY: H - 20, btnH: 18 } as const;
+
+export interface PickRow {
+  icon: string;
+  name: string;
+  /** Kolor paska i obręczy ikony (rzadkość, stan). */
+  col: number;
+  /** Rodzaj obok nazwy i jego kolor (domyślnie `col`). */
+  kind?: string;
+  kindCol?: number;
+  /** Pigułki po prawej stronie nazwy („Nowa!”, „Masz x2”). */
+  pills?: [string, number][];
+  /** Odcień całego wiersza (przeklęta karta). */
+  tint?: number;
+}
+
+/** Stan listy wyboru: zaznaczenie, wejście (klawisze, pad, mysz, dotyk) i wjazd wierszy. */
+export class PickList {
+  sel = 0;
+  private readonly born = performance.now();
+  /** Ostatni ruch myszy (null przed pierwszą klatką): kursor odpoczywający nad wierszem nie nadpisuje wyboru klawiaturą/padem. */
+  private lastMouse: number | null = null;
+
+  /** `head`: liczba wierszy nad opcjami, których nie da się wybrać (nowa relikwia przy wymianie). */
+  constructor(private readonly head = 0) {}
+
+  /** Prostokąt wiersza `i` z `n` opcji (-1 = wiersz nad opcjami). */
+  rect(i: number, n: number): [number, number, number, number] {
+    const all = Math.max(3, n + this.head), h = (PICK.h - (all - 1) * PICK.gap) / all;
+    return [PICK.x, PICK.y + (i + this.head) * (h + PICK.gap), PICK.w, h];
+  }
+
+  /** Sekundy od otwarcia. */
+  get age(): number {
+    return (performance.now() - this.born) / 1000;
+  }
+
+  /** Zwraca indeks wybranej opcji albo -1. */
+  update(input: Input, n: number): number {
+    const m = input.mouse, moved = this.lastMouse !== null && m.lastMove !== this.lastMouse;
+    this.lastMouse = m.lastMove;
+    this.sel = Math.min(this.sel, n - 1);
+    const step = (input.pressed('right') || input.pressed('down') ? 1 : 0) - (input.pressed('left') || input.pressed('up') ? 1 : 0);
+    if (step) { this.sel = (this.sel + step + n) % n; sfx.play('hover'); }
+    if (input.pressed('confirm')) return this.sel;
+    const nums = ['n1', 'n2', 'n3', 'n4'] as const;
+    for (let i = 0; i < Math.min(n, nums.length); i++) if (input.pressed(nums[i])) return this.sel = i;
+    for (let i = 0; i < n; i++) {
+      if (!inside(m.x, m.y, ...this.rect(i, n))) continue;
+      if (moved || input.pressed('click')) this.sel = i;
+      if (input.pressed('click')) return i;
+    }
+    return -1;
+  }
+
+  /** Wiersze wsuwają się z lewej jeden po drugim (jak przy awansie); `draw` rysuje treść na gotowym tle. */
+  render(r: Renderer, rows: PickRow[], draw: (i: number, x: number, y: number, h: number) => void): void {
+    rows.forEach((o, i) => {
+      const k = Math.max(0, Math.min(1, (this.age - i * 0.07) / 0.22));
+      if (k <= 0) return;
+      const [x0, y, w, h] = this.rect(i, rows.length), x = x0 - Math.round((1 - k) ** 3 * 30);
+      hovered(x0, y, w, h);
+      r.withAlpha(k, () => { pickRow(r, o, String(i + 1), x, y, h, i === this.sel); draw(i, x, y, h); });
+    });
+  }
+}
+
+/** Tło wiersza wyboru: pasek w kolorze kategorii, numer, ikona, nazwa z rodzajem i pigułkami, linia prawej kolumny. */
+export function pickRow(r: Renderer, o: PickRow, mark: string, x: number, y: number, h: number, selected: boolean): void {
+  const g = r.g, tx = x + PICK.text;
+  if (selected) ember(r, x, y, PICK.w, h, 4);
+  r.roundRect(x, y, PICK.w, h, 4, selected ? C.slate : C.navy);
+  if (o.tint !== undefined) r.withAlpha(0.16, () => r.roundRect(x, y, PICK.w, h, 4, o.tint!));
+  r.roundFrame(x, y, PICK.w, h, 4, selected ? C.white : o.tint ?? C.slate, selected ? 1.5 : 0.75);
+  r.rect(x + 1.5, y + 4, 3, h - 8, o.col);
+  drawText(g, mark, x + 12, y + h / 2 - 8, selected ? C.white : C.lavender, { align: 'center', scale: 1.3 });
+  cardIcon(r, o.icon, x + 39, y + h / 2, o.col);
+  let right = tx + PICK.textW;
+  for (const [t, col] of o.pills ?? []) right -= pill(r, right, y + 5, t, col, 'right') + 3;
+  const kind = o.kind ?? '', ks = kind ? textWidth(kind) + 8 : 0, ns = Math.min(1.4, (right - tx - ks - 4) / textWidth(o.name));
+  drawText(g, o.name, tx, y + 3 + (1.4 - ns) * 6, C.white, { scale: ns });
+  if (kind) drawText(g, kind, tx + textWidth(o.name) * ns + 8, y + 6, o.kindCol ?? o.col);
+  r.rect(x + PICK.lead - 6, y + 6, 0.5, h - 12, selected ? C.dgray : C.slate);
+}
+
+/** Akapity (tekst, kolor) łamane do `w`, w największym kroju, w którym całość mieści się w wysokości `h`: nic nie jest ucinane. */
+export function fitText(r: Renderer, parts: [string, number][], x: number, y: number, w: number, h: number): void {
+  const at = (k: number) => parts.flatMap(([t, col]) => wrapText(t, w / k).map((l): [string, number] => [l, col]));
+  const sc = [1.1, 1, 0.9].find((k) => at(k).length * 11 * k <= h) ?? 0.8;
+  at(sc).forEach(([l, col], i) => drawText(r.g, l, x, y + i * 11 * sc, col, { scale: sc }));
+}
+
+/** Tło, tytuł z dopiskiem (znika pod podpowiedzią) i nagłówek prawej kolumny ekranu z listą `PickList`. */
+export function pickHeader(r: Renderer, title: string, note: string, lead: string, col: number, hint: boolean): void {
+  r.withAlpha(0.84, () => r.cover(C.black));
+  drawText(r.g, title, PICK.x + 4, 3, col, { scale: 1.6, outline: C.black });
+  if (hint) return;
+  const nx = PICK.x + 12 + textWidth(title) * 1.6, room = (lead ? PICK.x + PICK.lead - 8 : W - 60) - nx;
+  if (note) drawText(r.g, note, nx, 11, C.lavender, { scale: Math.min(1, room / textWidth(note)) });
+  if (lead) drawText(r.g, lead, PICK.x + PICK.lead, 11, C.lavender);
 }
 
 /** Pulsująca strzałka-trójkąt: w tym kierunku jest więcej treści (`dir` 1 = w prawo, -1 = w lewo). */

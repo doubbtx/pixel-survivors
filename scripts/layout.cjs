@@ -46,25 +46,33 @@ const MENU = [
 const GAME = [
   go('menus', 'HeroSelect', ",'expedition'"), { k: 'Enter', w: 1500, chk: 'map' }, { k: 'ArrowDown', w: 400, chk: 'map2' }, { k: 'Digit4', w: 400, chk: 'map_tier4' },
   { k: 'Enter', w: 3000, js: `(()=>{${R}r.player.hp=1e6;r.stats.maxHp=1e6;})()`, chk: 'play' },
-  { k: 'F6', w: 900, chk: 'levelup' }, { k: 'Digit1', w: 500 },
-  { js: `(()=>{${R}r.stats.choices=1;})()` }, { k: 'F6', w: 900, chk: 'levelup4' }, { k: 'Digit1', w: 500 },
+  { k: 'F6', w: 900, chk: 'levelup', on: 'levelup' }, { k: 'Digit1', w: 500 },
+  { js: `(()=>{${R}r.stats.choices=1;r.levelGapT=0;})()` }, { k: 'F6', w: 900, chk: 'levelup4', on: 'levelup' }, { k: 'Digit1', w: 500 },
   { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 }, { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 }, { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 },
-  { js: `(()=>{${R}r.pendingLoot.push(r.rollLoot('boss'));})()` }, { k: 'KeyD', w: 900, chk: 'loot' }, { k: 'Enter', w: 500 },
-  { js: `(()=>{${R}for(let i=0;i<4;i++)r.pendingLoot.push(r.rollLoot('boss'));})()` }, { k: 'KeyD', w: 900, chk: 'loot2' },
+  { js: `(()=>{${R}r.pendingLoot.push(r.rollLoot('boss'));})()` }, { k: 'KeyD', w: 900, chk: 'loot', on: 'loot' }, { k: 'Enter', w: 500 },
+  { js: `(()=>{${R}for(let i=0;i<4;i++)r.pendingLoot.push(r.rollLoot('boss'));})()` }, { k: 'KeyD', w: 900, chk: 'loot2', on: 'loot' },
   { k: 'ArrowDown', w: 150 }, { k: 'Enter', w: 500, chk: 'loot3' }, { k: 'ArrowDown', w: 150 }, { k: 'Enter', w: 500, chk: 'loot4' }, { k: 'Enter', w: 500 }, { k: 'Enter', w: 500 },
   // Seria łupu przy auto-ekwipunku: zwykłe i magiczne przedmioty od razu do plecaka, jeden komunikat (game-screen batchLoot).
   { js: `(()=>{${R}s.app.save.settings.autoEquip=true;for(let i=0;i<3;i++){const l=r.rollLoot('elite');l.item.rarity=1;delete l.item.super;delete l.item.unique;r.pendingLoot.push(l);}})()`, wait: 400, chk: 'loot_batch' },
   { js: `(()=>{${R}s.app.save.settings.autoEquip=false;})()` },
-  { js: `(()=>{${R}r.pendingCards.push('boss');})()` }, { k: 'KeyD', w: 1200, chk: 'cards' }, { k: 'Digit1', w: 500 },
-  { js: `(()=>{${R}r.pendingPowers++;})()` }, { k: 'KeyD', w: 1200, chk: 'power' }, { k: 'Digit1', w: 500 },
-  { k: 'KeyI', w: 700, chk: 'inventory' }, { k: 'ArrowRight ArrowRight', w: 300, chk: 'inventory2' }, { k: 'Escape', w: 600 },
-  { k: 'KeyC', w: 700, chk: 'build' }, { k: 'ArrowDown', w: 300, chk: 'build2' }, { k: 'Tab', w: 500, chk: 'build_elements' }, { k: 'Escape', w: 600 }, { k: 'Escape', w: 600 },
-  { js: `(()=>{${R}s.openPause&&s.openPause();})()`, wait: 600, chk: 'pause1' }, { k: 'ArrowRight', w: 400, chk: 'pause2' }, { k: 'ArrowRight', w: 400, chk: 'pause3' },
-  { k: 'ArrowDown ArrowDown ArrowDown', w: 200 }, { k: 'Enter', w: 700, chk: 'synergies' }, { k: 'Escape', w: 600 },
-  { js: `(async()=>{${R}const m=await import('/src/data/shop.ts');r.gold=5000;r.shop=m.rollShop(r,r.depth);s.openShop('map');})()`, wait: 900, chk: 'shop' },
+  // Od tego miejsca bez przypadkowych awansów i łupu (przesuwały kolejność okien); "on" pilnuje, że sprawdzany jest właściwy ekran.
+  { js: `(()=>{${R}r.xp=0;r.xpNext=1e12;r.pendingLevels=0;r.pendingLoot.length=0;s.state='play';r.pendingCards.push('boss');})()` }, { k: 'KeyD', w: 1200, chk: 'cards', on: 'cards' },
+  // Najdłuższe treści: przeklęta karta, posiadane kopie i nowe progi synergii z długimi premiami.
+  { js: `(async()=>{${R}const {CARD_BY_ID:C}=await import('/src/data/cards.ts');r.addCard('s_might');Object.assign(r.tagPts,{Tarcze:5,'Życie':8,'Klątwa':1});s.cardPick.cards=[C.g_overheal,C.c_ritual,C.s_might];})()`, wait: 200, chk: 'cards_long', on: 'cards' }, { k: 'Digit3', w: 500 },
+  { js: `(()=>{${R}r.power=null;r.pendingPowers++;})()` }, { k: 'KeyD', w: 1200, chk: 'power', on: 'power' }, { k: 'Digit1', w: 500 },
+  { js: `(()=>{${R}r.pendingPowers++;})()` }, { k: 'KeyD', w: 1200, chk: 'power_change', on: 'power' }, { k: 'KeyX', w: 500 },
+  // Relikwie: wszystkie po trzy (najdłuższe opisy), potem wymiana przy komplecie i licznik nagród w rogu.
+  { js: `(()=>{${R}r.relics=[];r.pendingRelics++;})()` }, { k: 'KeyD', w: 1200, chk: 'relic', on: 'relic' },
+  ...[3, 6].map((n) => ({ js: `(async()=>{${R}const {RELICS}=await import('/src/data/relics.ts');s.relicPick.offer.splice(0,9,...RELICS.slice(${n},${n}+3));})()`, wait: 200, chk: `relic${n}`, on: 'relic' })),
+  { js: `(()=>{${R}r.relics=['warhorn','turncoat','pilgrim'];s.rewardTotal=14;s.rewardDone=3;})()` }, { k: 'Digit1', w: 600, chk: 'relic_swap', on: 'relic' }, { k: 'Escape', w: 500 },
+  { k: 'KeyI', w: 700, chk: 'inventory', on: 'inventory' }, { k: 'ArrowRight ArrowRight', w: 300, chk: 'inventory2' }, { k: 'Escape', w: 600 },
+  { k: 'KeyC', w: 700, chk: 'build', on: 'build' }, { k: 'ArrowDown', w: 300, chk: 'build2' }, { k: 'Tab', w: 500, chk: 'build_elements' }, { k: 'Escape', w: 600 }, { k: 'Escape', w: 600 },
+  { js: `(()=>{${R}s.openPause&&s.openPause();})()`, wait: 600, chk: 'pause1', on: 'pause' }, { k: 'ArrowRight', w: 400, chk: 'pause2' }, { k: 'ArrowRight', w: 400, chk: 'pause3' },
+  { k: 'ArrowDown ArrowDown ArrowDown', w: 200 }, { k: 'Enter', w: 700, chk: 'synergies', on: 'synergies' }, { k: 'Escape', w: 600 },
+  { js: `(async()=>{${R}const m=await import('/src/data/shop.ts');r.gold=5000;r.shop=m.rollShop(r,r.depth);s.openShop('map');})()`, wait: 900, chk: 'shop', on: 'shop' },
   { k: 'ArrowRight', w: 300, chk: 'shop2' }, { k: 'ArrowDown ArrowDown', w: 300, chk: 'shop3' },
-  { js: `(()=>{${R}r.shop=null;s.state='play';s.openAnvil('play');})()`, wait: 900, chk: 'anvil' }, { k: 'Enter', w: 500, chk: 'anvil2' }, { k: 'Escape', w: 500 }, { k: 'KeyB', w: 500, chk: 'anvil_workshop' },
-  { js: `(()=>{${R}s.state='play';r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Strażnik skarbca',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Strażnik skarbca',4321],['Shattered Knight',900],['Kultysta',500],['Bombardment',300],['Kolce',12]]);})()`, wait: 2500, chk: 'end1' }, ...right('end', 5),
+  { js: `(()=>{${R}r.shop=null;s.state='play';s.openAnvil('play');})()`, wait: 900, chk: 'anvil', on: 'anvil' }, { k: 'Enter', w: 500, chk: 'anvil2' }, { k: 'Escape', w: 500 }, { k: 'KeyB', w: 500, chk: 'anvil_workshop' },
+  { js: `(()=>{${R}s.state='play';r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Strażnik skarbca',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Strażnik skarbca',4321],['Shattered Knight',900],['Kultysta',500],['Bombardment',300],['Kolce',12]]);})()`, wait: 2500, chk: 'end1', on: 'end' }, ...right('end', 5),
 ];
 
 const PATCH = () => {
@@ -122,6 +130,7 @@ async function run(lang, name, steps, report, errs, misses) {
     if (st.k) for (const key of st.k.split(' ')) { await p.keyboard.press(key, { delay: 50 }); await p.waitForTimeout(st.w ?? 250); }
     if (st.js) await p.evaluate(st.js);
     if (st.wait) await p.waitForTimeout(st.wait);
+    if (st.on) await p.waitForFunction((on) => window.__screen().state === on, st.on, { timeout: 6000 }).catch(() => {}); // inny ekran zgłasza niżej
     if (!st.chk) continue;
     if (args.touch) await p.evaluate(() => { const i = window.__screen().app.input; i.lastDevice = 'touch'; i.touchControls = true; });
     if (args.pad) await p.evaluate(() => { window.__screen().app.input.lastDevice = 'pad'; });
@@ -129,6 +138,7 @@ async function run(lang, name, steps, report, errs, misses) {
     await p.screenshot({ path: `${dir}/${name}_${st.chk}.png` });
       const texts = items.filter((x) => x.k === 't'), rects = items.filter((x) => x.k === 'r');
       const issues = [];
+      if (st.on) { const at = await p.evaluate(() => window.__screen().state); if (at !== st.on) issues.push(`WRONG SCREEN "${at}" zamiast "${st.on}"`); }
       const E = 0.6;
       // unikalne napisy (cień/obrys = ten sam napis przesunięty)
       const uniq = [];
