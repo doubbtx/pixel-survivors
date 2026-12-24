@@ -26,6 +26,13 @@ const B = ',new M.MainMenu(s.app)';
 const R = 'const s=window.__screen(),r=s.run;';
 /** Rozwój wszystkich bohaterów: poziomy kolejnych wierszy każdej gałęzi i esencja. */
 const META = (levels, essence) => `(async()=>{const T=await import('/src/data/meta.ts'),m=window.__screen().app.save.meta;for(const id in T.HERO_TREES){const h=T.heroMeta(m,id),at={};h.essence=${essence};h.total=54321;h.nodes={};for(const n of T.HERO_TREES[id]){const i=at[n.branch]=(at[n.branch]??-1)+1;h.nodes[n.id]=Math.min(n.max,${levels}[i]);}}})()`;
+/** Kolekcja: co siódma karta i część reszty nieodkryte, komplet banów, zabójstwa i wyczyny na różnych progach. */
+const COLL = `(async()=>{const I=(m)=>import('/src/data/'+m+'.ts'),s=window.__screen().app.save,ids=(l,f)=>l.filter(f).map((x)=>x.id);
+const C=(await I('cards')).CARDS,U=(await I('items')).UNIQUES,X=(await I('secrets')).SECRETS,E=(await I('bestiary')).BESTIARY,A=(await I('achievements')).ACHIEVEMENTS,F=(await I('feats')).FEATS,{BAL}=await I('balance');
+s.collection.seen=ids(C,(_,i)=>i%7);s.collection.banned=s.collection.seen.slice(-BAL.cardBanSlots);s.collection.picks=Object.fromEntries(s.collection.seen.map((id)=>[id,1234]));s.collection.uniques=ids(U,(_,i)=>i%3);s.collection.secrets=ids(X,(_,i)=>i%3);
+s.achievements=ids(A,(_,i)=>i%3);s.bestiary=Object.fromEntries(E.map((b,i)=>[b.id,i%5?b.legend:3]));s.feats=Object.fromEntries(ids(F,(_,i)=>i%2).map((id)=>[id,123]));})()`;
+/** Kolekcja: zaznacza kartę z danym polem (bohatera, z osiągnięcia, przeklętą) - pod kartą jest wtedy najwięcej dopisków. */
+const CARD = (field) => `(async()=>{const s=window.__screen(),C=(await import('/src/data/cards.ts')).CARDS,O={silver:0,gold:1,prism:2},L=[...C].sort((a,b)=>O[a.rarity]-O[b.rarity]||Number(!!a.hero)-Number(!!b.hero));s.sel=L.findIndex((c)=>c['${field}']);})()`;
 const right = (prefix, n) => Array.from({ length: n }, (_, i) => ({ k: 'ArrowRight', w: 300, chk: `${prefix}${i + 2}` }));
 
 const MENU = [
@@ -38,7 +45,11 @@ const MENU = [
   go('meta', 'MetaScreen', B), { chk: 'meta_new' }, { js: META('[0,0,0,0,0]', 25), chk: 'meta_first' }, { js: META('[5,3,2,1,0]', 100) },
   ...Array.from({ length: 7 }, (_, h) => [...(h ? [{ k: 'KeyE', w: 100 }] : []), ...Array.from({ length: 5 }, (_, b) => ({ k: 'ArrowRight', w: 100, chk: `meta${h + 1}_${b + 1}` }))]).flat(),
   { js: META('[5,5,5,5,1]', 123456) }, { k: 'ArrowDown', w: 100, chk: 'meta_full' },
+  // Kolekcja: nowy gracz, potem wszystkie zakładki z prawie pełnym zapisem (część rzeczy nieodkryta) i najdłuższe opisy pod kartą.
   go('collection', 'CollectionScreen', B), { chk: 'collection' }, { k: 'Tab', w: 400, chk: 'arsenal' },
+  { js: COLL }, go('collection', 'CollectionScreen', B), { chk: 'coll_cards' }, { k: 'KeyB', w: 100, chk: 'coll_limit' },
+  ...['arsenal', 'uniques', 'secrets', 'bestiary', 'achievements', 'feats'].map((t) => ({ k: 'Tab', w: 300, chk: `coll_${t}` })), { k: 'Tab', w: 200 },
+  ...['hero', 'unlock', 'cursed'].map((f) => ({ js: CARD(f), wait: 200, chk: `coll_card_${f}` })),
   go('codex', 'CodexScreen', B), { chk: 'codex1' }, ...right('codex', 4),
   go('menus', 'RecordsScreen'), { chk: 'records' },
   go('help', 'HelpScreen', B), { chk: 'help1' }, ...right('help', 8),

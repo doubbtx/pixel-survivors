@@ -1,4 +1,4 @@
-import { W, H } from '../core/renderer';
+import { W } from '../core/renderer';
 import { C } from '../core/palette';
 import { drawText, wrapText, DESC, descS, descLH } from '../core/font';
 import { sfx } from '../core/audio';
@@ -28,9 +28,15 @@ import { PASSIVES, PASSIVE_BY_ID } from '../data/passives';
 import { AUGMENTS, fusionAugments, FUSION_RULES } from '../data/augments';
 import { ELEMENTS, WEAPON_ELEMENT } from '../data/elements';
 
-const COLS = 15, TILE = 17, STEP = 18;
-const GRID_X = 12, GRID_Y = 50;
-const CARD_X = 300, CARD_Y = 40;
+const COLS = 14, TILE = 19, STEP = 20;
+const GRID_X = 11, GRID_Y = 50;
+/** Okno siatki kart (wysokość z liczby kart, żeby ostatni rząd się w nim mieścił) i kolumna po prawej: karta, przycisk bana, dopiski. */
+const GRID_W = 290, GRID_H = GRID_Y - 32 + Math.ceil(CARDS.length / COLS) * STEP + 3;
+const SIDE_X = 302, SIDE_W = W - SIDE_X - 6;
+const CARD_X = SIDE_X + (SIDE_W - 136) / 2, CARD_Y = 40;
+const BAN_BTN = [CARD_X + 18, 210, 100, 18] as const;
+/** Listy Sekretów i Osiągnięć: wiersz `i` na wysokości LIST_Y + i * LIST_STEP. */
+const LIST_Y = 31, LIST_STEP = 15, LIST_H = 14;
 const RARITY_ORDER = { silver: 0, gold: 1, prism: 2 } as const;
 
 /** Unikaty: siatka i przykładowe egzemplarze (poziom 1) do karty przedmiotu. */
@@ -167,7 +173,7 @@ export class CollectionScreen implements Screen {
       if (m.lastMove !== this.lastMouse) this.sel = i;
       if (inp.pressed('click')) this.sel = i;
     }
-    if (inp.pressed('click') && inside(m.x, m.y, CARD_X + 18, 214, 100, 16)) this.toggleBan(ORDERED[this.sel]);
+    if (inp.pressed('click') && inside(m.x, m.y, ...BAN_BTN)) this.toggleBan(ORDERED[this.sel]);
     this.lastMouse = m.lastMove;
   }
 
@@ -288,7 +294,7 @@ export class CollectionScreen implements Screen {
     if (inp.pressed('down')) this.sSel = (this.sSel + 1) % n;
     const m = inp.mouse;
     SECRETS.forEach((_, i) => {
-      if (inside(m.x, m.y, 10, 40 + i * 14, 200, 13) && (m.lastMove !== this.lastMouse || inp.pressed('click'))) this.sSel = i;
+      if (inside(m.x, m.y, 10, LIST_Y + i * LIST_STEP, 200, LIST_H) && (m.lastMove !== this.lastMouse || inp.pressed('click'))) this.sSel = i;
     });
     this.lastMouse = m.lastMove;
   }
@@ -313,7 +319,7 @@ export class CollectionScreen implements Screen {
     if (inp.pressed('down')) this.aSel = (this.aSel + 1) % n;
     const m = inp.mouse;
     ACHIEVEMENTS.forEach((_, i) => {
-      if (inside(m.x, m.y, 10, 36 + i * 13, 220, 12) && (m.lastMove !== this.lastMouse || inp.pressed('click'))) this.aSel = i;
+      if (inside(m.x, m.y, 10, LIST_Y + i * LIST_STEP, 220, LIST_H) && (m.lastMove !== this.lastMouse || inp.pressed('click'))) this.aSel = i;
     });
     this.lastMouse = m.lastMove;
   }
@@ -350,28 +356,29 @@ export class CollectionScreen implements Screen {
   private renderAchievements(): void {
     const r = this.app.r, g = r.g, got = this.app.save.achievements;
     ACHIEVEMENTS.forEach((a, i) => {
-      const y = 36 + i * 13, ok = got.includes(a.id), on = i === this.aSel;
-      listRow(r, 10, y, 220, 12, on);
-      drawText(g, a.name, 18, y, ok ? C.white : C.lgray);
-      if (ok) pill(r, 227, y + 1.5, 'zdobyte', C.lime, 'right');
+      const y = LIST_Y + i * LIST_STEP, ok = got.includes(a.id), on = i === this.aSel;
+      listRow(r, 10, y, 220, LIST_H, on);
+      drawText(g, a.name, 18, y + 1, ok ? C.white : C.lgray);
+      if (ok) pill(r, 227, y + 2, 'zdobyte', C.lime, 'right');
     });
     const a = ACHIEVEMENTS[this.aSel], ok = got.includes(a.id);
     wrapText(a.desc, W - 250).forEach((l, i) => drawText(g, l, 240, 34 + i * 10, ok ? C.lime : C.white));
     drawText(g, ok ? 'Nagroda odblokowana: karta w ofertach' : 'Nagroda: nowa karta w ofertach', 240, 58, ok ? C.lime : C.lavender);
     drawCard(r, CARD_BY_ID[a.card], 290, 72, false, this.step, 0);
-    drawText(g, `Zdobyte ${ACHIEVEMENTS.filter((x) => got.includes(x.id)).length}/${ACHIEVEMENTS.length}`, 10, 36 + ACHIEVEMENTS.length * 13 + 2, C.lavender);
+    drawText(g, `Zdobyte ${ACHIEVEMENTS.filter((x) => got.includes(x.id)).length}/${ACHIEVEMENTS.length}`, 10, LIST_Y + ACHIEVEMENTS.length * LIST_STEP, C.lavender);
   }
 
   /** Zakładka Wyczyny: warunek, nagroda i ile razy zdobyty. */
   private renderFeats(): void {
     const r = this.app.r, g = r.g, got = this.app.save.feats;
     FEATS.forEach((f, i) => {
-      const y = 32 + i * 20, n = got[f.id] ?? 0;
-      listRow(r, 10, y, W - 20, 19, false, n ? C.gold : UI.border);
+      // Dwie pary linijek: nazwa i stan po lewej, warunek i nagroda po prawej (stan na końcu wiersza wchodził na długi warunek).
+      const y = 27 + i * 22, n = got[f.id] ?? 0;
+      listRow(r, 10, y, W - 20, 21, false, n ? C.gold : UI.border);
       drawText(g, f.name, 16, y, n ? C.gold : C.lgray);
-      pill(r, W - 15, y + 1, n ? `zdobyty ${n}x` : 'jeszcze nie', n ? C.gold : C.lavender, 'right');
+      drawText(g, n ? `zdobyty ${n}x` : 'jeszcze nie', 16, y + 9.5, n ? C.yellow : C.lavender);
       drawText(g, f.desc, 112, y, C.white);
-      drawText(g, `Nagroda: ${f.reward}`, 112, y + 9, C.lavender);
+      drawText(g, `Nagroda: ${f.reward}`, 112, y + 9.5, C.lavender);
     });
   }
 
@@ -379,8 +386,8 @@ export class CollectionScreen implements Screen {
   private renderSecrets(): void {
     const r = this.app.r, g = r.g, found = this.col.secrets;
     SECRETS.forEach((s, i) => {
-      const y = 40 + i * 14, known = found.includes(s.id), on = i === this.sSel;
-      listRow(r, 10, y, 200, 13, on);
+      const y = LIST_Y + i * LIST_STEP, known = found.includes(s.id), on = i === this.sSel;
+      listRow(r, 10, y, 200, LIST_H, on);
       drawText(g, s.name, 18, y + 1, known ? C.white : C.lavender);
       if (s.hero) drawText(g, HERO_BY_ID[s.hero].name, 204, y + 1, HERO_BY_ID[s.hero].color, { align: 'right' });
     });
@@ -397,7 +404,7 @@ export class CollectionScreen implements Screen {
     y += 6;
     sectionTitle(r, 'Efekt:', 230, y + 1, W - 250); y += 12;
     for (const l of wrapText(`${s.desc} ${s.while ? 'Działa tylko, dopóki warunek trwa.' : 'Działa do końca runu.'}`, W - 250)) { drawText(g, l, 230, y, known ? C.white : C.lgray); y += 11; }
-    drawText(g, `Odkryte ${SECRETS.filter((x) => found.includes(x.id)).length}/${SECRETS.length}`, 10, 232, C.lavender);
+    drawText(g, `Odkryte ${SECRETS.filter((x) => found.includes(x.id)).length}/${SECRETS.length}`, 10, LIST_Y + SECRETS.length * LIST_STEP, C.lavender);
   }
 
   /** Zakładka Unikaty: siatka (odkryte z ikoną), karta przedmiotu odkrytego unikatu albo znak zapytania. */
@@ -437,7 +444,7 @@ export class CollectionScreen implements Screen {
     if (this.tab === 'arsenal') { this.renderArsenal(); return; }
     if (this.tab === 'uniques') { this.renderUniques(); return; }
     const found = ORDERED.filter((c) => col.seen.includes(c.id)).length;
-    panel(r, 6, 32, 282, 176);
+    panel(r, 6, 32, GRID_W, GRID_H);
     const dw = inlineStat(r, GRID_X, 36, 'Discovered', `${found}/${ORDERED.length}`);
     inlineStat(r, GRID_X + dw + 14, 36, 'Bans', `${col.banned.length}/${BAL.cardBanSlots}`, col.banned.length ? C.salmon : C.white);
     ORDERED.forEach((c, i) => {
@@ -471,9 +478,10 @@ export class CollectionScreen implements Screen {
       cardLock(c.id) ? lockText(this.app.save, [cardLock(c.id)]) : '',
       banned ? 'Zbanowana: nie pojawia się w ofertach' : '',
     ].filter(Boolean);
-    info.forEach((l, i) => drawText(g, l, GRID_X, 213 + i * 10, banned && i === info.length - 1 ? C.salmon : C.lgray));
-    button(r, CARD_X + 18, 214, 100, 16, banned ? 'Odbanuj [B]' : 'Zbanuj [B]', { active: banned, accent: C.red, col: known ? undefined : C.dgray });
-    drawText(g, 'Zbanowane karty nie wypadają w ofertach. Banować można tylko odkryte (widziane w ofercie).', W / 2, 244, C.lavender, { align: 'center' });
-    if (this.noteT > 0) drawText(g, this.note, W / 2, H - 14, C.salmon, { align: 'center', outline: C.black });
+    let iy = 230;
+    info.forEach((l, i) => wrapText(l, SIDE_W).forEach((s) => { drawText(g, s, SIDE_X + SIDE_W / 2, iy, banned && i === info.length - 1 ? C.salmon : C.lgray, { align: 'center' }); iy += 11; }));
+    button(r, ...BAN_BTN, banned ? 'Odbanuj [B]' : 'Zbanuj [B]', { active: banned, accent: C.red, col: known ? undefined : C.dgray });
+    const hint = this.noteT > 0 ? this.note : 'Zbanowane karty nie wypadają w ofertach. Banować można tylko odkryte (widziane w ofercie).';
+    wrapText(hint, GRID_W - 8).forEach((l, i) => drawText(g, l, GRID_X, 32 + GRID_H + 3 + i * 11, this.noteT > 0 ? C.salmon : C.lavender));
   }
 }
