@@ -321,8 +321,8 @@ export class Bot {
   private hookHurt(run: any): void { // eslint-disable-line @typescript-eslint/no-explicit-any
     this.hooked = run;
     const hurt = run.hurtPlayer.bind(run);
-    run.hurtPlayer = (base: number, bullet?: unknown) => {
-      const hit = hurt(base, bullet);
+    run.hurtPlayer = (base: number, src: string, bullet?: unknown) => {
+      const hit = hurt(base, src, bullet);
       if (hit) { this.hurtAll += base; if (bullet) this.hurtShot += base; }
       return hit;
     };

@@ -348,7 +348,7 @@ Pule obiektów + spatial hash (cel: 60 FPS przy ~1000 wrogach i ~2000 pocisków)
   `shop.ts` (ShopView), `anvil.ts` (AnvilView z panelem Kuźni: etap `forge`, animacja młota), `expedition.ts` (ExpeditionMapView), `collection.ts` (zakładki: karty i bany, unikaty, sekrety, bestiariusz, osiągnięcia), `meta.ts` (ekran Rozwój), `synergies.ts` (ekran synergii, lista w HUD, ikony tagów), `powers.ts` (wybór mocy bossa), `pacts.ts` (ekran paktów), `game-screen.ts` (stany: play/levelup/cards/power/relic/loot/inventory/shop/anvil/synergies/build/pause/map/end; `saveSlot`, `overlayReturn`), `skills.ts` (`drawSkills`: opisy umiejętności na wyborze bohatera i w pauzie), `menus.ts` (`MainMenu`, `SlotScreen` per tryb: Ekspedycja i Endless, `HeroSelect` — zakładki Ogólne/Umiejętności/Zasób, przyciski Wstecz i Start, `RecordsScreen`), `whats-new.ts` (ekran nowości po aktualizacji: `NOTES`, `pendingNews`),
   `app.ts` (interfejsy `Screen` i `App`), `build.ts` (bronie i pasywki w trakcie runu), `codex.ts` (Księga ewolucji), `relics.ts` (wybór relikwii), `help.ts`, `hints.ts` (podpowiedzi kontekstowe), `controls.ts` (zmiana klawiszy), `flash-warning.ts`.
 - `game/tutorial.ts` (samouczek: kroki `STEPS`, teksty per urządzenie), `data/unlocks.ts` (odblokowania: `UNLOCKS`, `grantUnlocks`, `heroUnlocked`, `maxTier`),
-  `dev/bot.ts` (bot testowy, tylko serwer deweloperski) i `scripts/bot.cjs` (uruchamia bota w Playwright i wypisuje raport).
+  `dev/bot.ts` (bot testowy, tylko serwer deweloperski), `dev/players.ts` (typy graczy: `PLAYERS`) i `scripts/bot.cjs` (uruchamia bota w Playwright i wypisuje raport).
 
 Przed zmianami sprawdź odpowiednie fragmenty [PROJECT.md](PROJECT.md), gdzie opisano stan gry i plan rozwoju.
 Nowe funkcje i zmiany progresji porównaj z wizją w [PRODUCT.md](PRODUCT.md).
@@ -356,6 +356,14 @@ Przed zmianą przeczytaj w [MISTAKES.md](MISTAKES.md) wpisy o danym obszarze, a 
 
 ## Testowanie
 
+- **Stałe ustalenie gracza (0.65.1): najpierw Ekspedycja, Endless później.** Testy, balans i poprawki zaczynaj od Ekspedycji;
+  Endless ruszaj, gdy gracz o to poprosi albo gdy zmiana dotyczy wspólnego kodu.
+- **Balans i trudność zawsze sprawdzaj na różnych typach graczy**, nie na jednym bocie: Początkujący, Niedzielny, Ekspert,
+  Kombinator (exploity), AFK, Speedrunner, Pechowiec, Kolekcjoner (komplet odblokowań). Te same ziarna przed i po zmianie.
+  Uruchomienie (najpierw `npm run dev`): `node scripts/players.cjs` (wszystkie typy, 3 bohaterów startowych, 2 ziarna),
+  `type=expert,afk hero=kestra seeds=5`, `save=open` (wszystko odblokowane), `type=completionist runs=8` (wyprawy pod rząd na
+  jednym zapisie, z rozwojem), `out=plik.jsonl` (przebieg map, bossowie, źródła obrażeń). Typy: `src/dev/players.ts`, wyniki
+  odniesienia: [BALANCE.md](BALANCE.md). To modele: porównuj typy i wersje między sobą, nie traktuj procentów jak wyników ludzi.
 - Porównanie balansu obu trybów na stałych ziarnach opisuje [BALANCE.md](BALANCE.md).
 
 - `npm test` sprawdza migracje, ochronę zapisu i wznowienie etapu w obu trybach (premie, HP, minibossy).

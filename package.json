@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit",
     "bot": "node scripts/bot.cjs",
     "full": "node scripts/full.cjs",
+    "players": "node scripts/players.cjs",
     "layout": "node scripts/layout.cjs",
     "icons": "node scripts/icons.cjs",
     "store": "node scripts/store.cjs"
