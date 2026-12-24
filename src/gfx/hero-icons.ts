@@ -16,7 +16,6 @@ function dagger(p: Painter, x0: number, y0: number, x1: number, y1: number, blad
   p.stroke(gx + nx * 1.8, gy + ny * 1.8, gx - nx * 1.8, gy - ny * 1.8, C.gold).px(x1, y1, C.white);
 }
 
-/** Słup światła (Sąd) o środku x i wysokości od y0 do y1. */
 /**
  * Katana (Takezo): lekko zakrzywione ostrze z jasną krawędzią tnącą, tsuba (okrągły jelec) i owinięta rękojeść.
  * Od (x0, y0) — koniec rękojeści — do (x1, y1) — sztych. `steel`: rampa ostrza.
@@ -37,6 +36,14 @@ function katana(p: Painter, x0: number, y0: number, x1: number, y1: number, stee
   p.stroke(...at(h - 0.4, -1.5), ...at(h - 0.4, 1.5), C.gold).dot(...at(h - 0.4, -1.2), C.yellow);
 }
 
+/** Głowa w kapturze (Vesper) o środku (x, y) i skali `s`: `ramp` = [cień, płaszcz, światło], w czarnym wnętrzu dwoje różowych oczu. */
+function hood(p: Painter, x: number, y: number, s: number, ramp: readonly number[]): void {
+  const at = (pts: readonly (readonly [number, number])[]): [number, number][] => pts.map(([a, b]) => [x + a * s, y + b * s]);
+  p.poly(at([[-5.6, 7], [-5, 1], [-3, -3.6], [0.6, -6], [3.4, -3.4], [5, 1], [5.6, 7]]), ramp[1]).poly(at([[-5.6, 7], [-5, 1], [-3, -3.6], [0.6, -6], [-1.4, -3], [-3, 1.4], [-3, 7]]), ramp[2]).poly(at([[3.4, -3.4], [5, 1], [5.6, 7], [3, 7], [3.6, 1.6]]), ramp[0]);
+  p.poly(at([[-2.8, 1.4], [-1.4, -2], [0.8, -3], [2.8, -1.4], [3.4, 1.6], [2, 4.4], [0.4, 5.2], [-1.6, 4.2]]), C.black);
+  p.poly(at([[-1.9, 0.2], [0, 1.4], [-1.5, 1.7]]), C.hotpink).poly(at([[2.8, 0.2], [0.9, 1.4], [2.4, 1.7]]), C.hotpink);
+}
+
 /** Łuk cięcia (półksiężyc) wokół (cx, cy) od kąta a0 do a1. */
 function slashArc(p: Painter, cx: number, cy: number, R: number, a0: number, a1: number, c: number, edge: number = C.white): void {
   for (let a = a0; a <= a1; a += 0.05) {
@@ -46,6 +53,7 @@ function slashArc(p: Painter, cx: number, cy: number, R: number, a0: number, a1:
   }
 }
 
+/** Słup światła (Sąd) o środku x i wysokości od y0 do y1. */
 function pillar(p: Painter, x: number, y0: number, y1: number): void {
   p.rect(x - 1, y0, 3, y1 - y0, C.yellow).line(x, y0, x, y1, C.white);
   p.rect(x - 2, y1, 5, 1, C.gold);
@@ -79,16 +87,17 @@ export const HERO_ICONS: Record<string, (p: Painter) => void> = {
 
   // ===================== Vesper =====================
   ab_v_step: (p) => {
-    // Cienisty krok: dwa gasnące cienie (powidoki) i zabójczyni z wysuniętym sztyletem.
-    p.sphere(3, 9, 2, 3, [C.black, C.navy, C.slate]).sphere(6.5, 8.5, 2.4, 3.3, [C.black, C.navy, C.plum]);
-    p.sphere(10, 8, 2.8, 3.6, RAMP.night).px(9.5, 7, C.hotpink).px(11, 7, C.hotpink);
-    p.thin(1, 12.5, 7, 12.5, C.slate).thin(2, 14, 8, 14, C.dgray);
-    dagger(p, 10, 12, 15, 2);
+    // Cios z cienia: zakapturzona postać wyłania się z ciemności, sztylet już w ruchu.
+    for (const [x, y, r] of [[1.8, 13.6, 1.8], [4, 15, 1.6], [13, 14.6, 1.4]] as const) p.sphere(x, y, r, r * 0.8, [C.black, C.navy, C.slate, C.slate]);
+    hood(p, 6.6, 6.6, 1, [C.black, C.navy, C.plum]);
+    dagger(p, 3.6, 14.4, 15.2, 7.4);
   },
   ab_v_step_evo: (p) => {
-    p.sphere(3, 10, 2, 3, RAMP.night).sphere(8, 8, 2, 3, RAMP.night).px(8, 7, C.hotpink);
-    dagger(p, 10, 14, 14, 3, C.lavender);
-    p.px(5, 9, C.slate).px(11, 6, C.white);
+    // Widmowy cios: za zabójczynią dwa widma, które powtarzają jej cios.
+    hood(p, 12.4, 5, 0.66, [C.navy, C.slate, C.dgray]);
+    hood(p, 3.4, 5, 0.66, [C.navy, C.slate, C.dgray]);
+    hood(p, 7.8, 7.4, 0.94, [C.black, C.navy, C.plum]);
+    dagger(p, 4, 15, 15.4, 9.4, C.salmon);
   },
   ab_v_exec: (p) => {
     for (let a = -0.9; a <= 0.9; a += 0.08) p.px(5 + Math.cos(a - 0.6) * 9, 9 + Math.sin(a - 0.6) * 9, C.salmon);
@@ -102,10 +111,10 @@ export const HERO_ICONS: Record<string, (p: Painter) => void> = {
     p.px(2, 3, C.red).px(13, 13, C.red);
   },
   ab_v_vanish: (p) => {
-    // Zniknięcie: kłąb fioletowego dymu, w nim tylko świecące oczy, iskry rozwiewania.
-    for (const [x, y, r] of [[5, 10, 3.6], [10.5, 10, 3.6], [8, 6.5, 3.8], [3.5, 6, 2.2], [12.5, 5.5, 2.2]] as const) p.sphere(x, y, r, r, [C.black, C.slate, C.lavender, C.lgray]);
-    p.poly([[6, 8], [8, 8.5], [6.5, 9.5]], C.black).poly([[10, 8], [8.5, 8.5], [9.5, 9.5]], C.black).px(6.6, 8.7, C.hotpink).px(9.4, 8.7, C.hotpink);
-    p.px(1, 2, C.lavender).px(14.5, 1.5, C.white).px(15, 12, C.lavender);
+    // Zniknięcie: postać w kapturze rozpływa się w kłębach dymu, z prawej rozsypuje się na drobiny.
+    hood(p, 7, 6, 1, [C.navy, C.slate, C.dgray]);
+    for (const [x, y, r] of [[2.6, 11.6, 2.4], [12.4, 11.4, 2.2], [6, 13.2, 2.8], [10, 13.4, 2.6], [8, 11, 2]] as const) p.sphere(x, y, r, r * 0.86, [C.dgray, C.lavender, C.lgray, C.white]);
+    for (const [x, y, s] of [[12, 3, 1.6], [13.6, 6, 1.4], [11.8, 6.8, 1], [14.6, 1.6, 1], [15, 4, 0.7], [14.4, 8.4, 0.7]] as const) p.rect(x, y, s, s, C.lavender);
   },
   ab_v_dance: (p) => {
     for (let k = 0; k < 3; k++) {
@@ -196,12 +205,12 @@ export const HERO_ICONS: Record<string, (p: Painter) => void> = {
     katana(p, 3, 13, 13, 3, [C.dblue, C.blue, C.cyan, C.white]);
   },
   ab_t_step: (p) => {
-    // Praca nóg: geta (drewniany sandał) w ruchu z liniami pędu.
-    for (const y of [7, 9.5, 12]) p.thin(0.5, y, y === 9.5 ? 3.5 : 4.5, y, C.lgray);
-    p.polyShade([[5.5, 9], [15, 8], [15.3, 10], [5.8, 11]], RAMP.wood);
-    p.rect(7, 11, 1.6, 2.6, C.dbrown).rect(12.3, 10.6, 1.6, 2.6, C.dbrown);
-    // Rzemień w kształcie V z węzłem na przedzie.
-    p.stroke(7.5, 9, 10.5, 5.5, C.red).stroke(13.5, 8.5, 10.5, 5.5, C.red).spot(10.2, 5.2, C.salmon);
+    // Praca nóg: stopa w białym tabi na drewnianej gecie, nogawka hakamy i linie pędu.
+    for (const [y, x] of [[5.6, 3.6], [8.4, 4.2], [11.2, 3]] as const) p.stroke(0.6, y, x, y, y === 8.4 ? C.white : C.lavender);
+    p.polyShade([[5.8, 3], [10.6, 3], [10.6, 6.2], [14.4, 8.4], [15.2, 10.4], [5.4, 10.4]], [C.dgray, C.lavender, C.lgray, C.white]).thin(12.4, 8.2, 12.6, 9.8, C.dgray);
+    p.polyShade([[4.4, 0.6], [12.4, 0.6], [11.4, 4.4], [5, 4.4]], RAMP.blue).thin(7, 1, 7, 4, C.navy).thin(9.6, 1, 9.4, 4, C.navy);
+    p.stroke(9.4, 10.2, 12, 7.6, C.red).stroke(12, 7.6, 14.2, 10.2, C.red);
+    p.polyShade([[4.6, 10.4], [15.6, 10.4], [15.6, 12.2], [4.6, 12.2]], RAMP.wood).thin(4.8, 10.6, 15.2, 10.6, C.tan).rect(6.4, 12.2, 1.8, 2.8, C.dbrown).rect(12, 12.2, 1.8, 2.8, C.dbrown);
   },
   ab_t_iai: (p) => {
     // Iai: miecz w pochwie poziomo i jedna cienka linia cięcia przez całą ikonę.
@@ -229,12 +238,12 @@ const ALT_ULT_ICONS: Record<string, (p: Painter) => void> = {
     halo(p, 13, 3, 3, C.yellow);
   },
   ab_b_quake: (p) => {
-    // Trzęsienie ziemi: pęknięta ziemia i trzy łuki fali.
-    p.polyShade([[0.5, 11], [15.5, 11], [15.5, 15.5], [0.5, 15.5]], RAMP.wood);
-    p.thin(8, 11, 6, 13.5, C.black).thin(6, 13.5, 8.5, 15.5, C.black).thin(8, 11, 11, 13, C.black);
-    halo(p, 8, 10, 3, C.orange);
-    halo(p, 8, 10, 5.5, C.brown);
-    halo(p, 8, 10, 7.5, C.tan);
+    // Trzęsienie ziemi: rozdarty grunt z żarem w szczelinie, wyrzucone głazy i łuki fali.
+    for (const [r, c] of [[5.4, C.gold], [7.4, C.tan]] as const) for (let a = Math.PI * 1.12; a < Math.PI * 1.88; a += 0.05) p.spot(8 + Math.cos(a) * r, 8.4 + Math.sin(a) * r, c);
+    p.poly([[5, 8], [11, 8], [9.8, 12], [9.4, 15.4], [6.6, 15.4], [6.6, 12]], C.rust).poly([[6.2, 8], [9.8, 8], [8.8, 11.6], [8.6, 15.4], [7.4, 15.4], [7.6, 11.6]], C.gold);
+    p.polyShade([[0.6, 9.6], [5.2, 6.6], [6.8, 9.4], [5.8, 11.8], [7.2, 15.4], [0.6, 15.4]], RAMP.wood).polyShade([[15.4, 9], [11, 6], [9.2, 9], [10.4, 11.8], [8.8, 15.4], [15.4, 15.4]], RAMP.wood);
+    p.stroke(0.8, 9.4, 5, 6.7, C.green).stroke(11.2, 6.2, 15.2, 8.9, C.green).thin(2.4, 10.4, 3.4, 13.4, C.ddbrown).thin(13, 9.6, 12.4, 13, C.ddbrown);
+    for (const [x, y, w] of [[8, 5.6, 1.5], [4.4, 4.2, 1], [11.6, 3.8, 1.1]] as const) p.polyShade([[x - w, y + w * 0.5], [x - w * 0.5, y - w], [x + w * 0.7, y - w * 0.8], [x + w, y + w * 0.7]], RAMP.wood);
   },
   ab_i_flare: (p) => {
     // Rozbłysk słońca: jasne słońce z promieniami.
@@ -260,9 +269,9 @@ const ALT_ULT_ICONS: Record<string, (p: Painter) => void> = {
     p.px(1, 3, C.red).px(15, 2, C.red).px(2, 2, C.white).px(14, 3, C.white);
   },
   ab_t_mushin: (p) => {
-    // Mushin: pusty krąg (ensō) i miecz w środku.
-    halo(p, 8, 8, 6.5, C.lgray);
-    p.thin(8, 2, 8, 14, C.white).thin(8.5, 2, 8.5, 13, C.cyan).rect(6, 11, 5, 1, C.gold);
+    // Mushin: ensō, krąg jednym pociągnięciem pędzla (grubość gaśnie), i spokojnie uniesiona katana.
+    for (let t = 0; t < 1; t += 0.012) { const a = 0.9 + t * 5.5; p.disc(8 + Math.cos(a) * 6.2, 8 + Math.sin(a) * 6.2, 1.5 - t * 1.1, t < 0.35 ? C.cyan : t < 0.75 ? C.lgray : C.lavender); }
+    katana(p, 3.6, 13.4, 13.2, 2.8);
   },
 };
 for (const [id, fn] of Object.entries(ALT_ULT_ICONS)) {

@@ -8,6 +8,18 @@ import { netIcon, arrowHi } from './icons';
  */
 const TAU = Math.PI * 2;
 
+/** Bagno dusz (E Morwena i ewolucja): czaszka i koścista dłoń wynurzają się z topieli; `ramp` = toń od cienia do brzegu, `glow` = oczy i bąble. */
+export function bog(p: Painter, ramp: readonly number[], glow: number): void {
+  p.sphere(8, 11.6, 7.6, 3.8, [ramp[2], ramp[2], ramp[3], ramp[3]]).sphere(8, 11.8, 6.6, 3, [ramp[0], ramp[1], ramp[1], ramp[2]]);
+  p.sphere(6, 6.8, 3.9, 3.7, RAMP.bone).rect(4, 9, 4.2, 2.4, C.lgray);
+  for (const x of [4.6, 7.4]) p.disc(x, 7.2, 1.1, C.black).dot(x - 0.2, 7, glow);
+  p.rect(5.7, 8.6, 0.7, 0.8, C.black).thin(5.2, 10, 5.2, 11, C.dgray).thin(6.8, 10, 6.8, 11, C.dgray);
+  p.stroke(12.4, 11.6, 12.2, 8, C.cream).disc(12.2, 7.6, 1.1, C.lgray);
+  for (const [x, y] of [[10.4, 5], [12, 4.2], [13.6, 5]] as const) p.stroke(12.2 + (x - 12) * 0.5, 7, x, y, C.cream).dot(x, y, C.white);
+  p.sphere(6, 11.6, 3.6, 0.9, [ramp[1], ramp[1], ramp[2], ramp[2]]).sphere(12.4, 11.8, 1.4, 0.6, [ramp[2], ramp[2], ramp[2], ramp[2]]);
+  for (const [x, y] of [[3, 13], [9.6, 13.4], [14, 10.6]] as const) p.spot(x, y, glow);
+}
+
 export const CARD_ICONS_GFX: Record<string, (p: Painter) => void> = {
   // ---------------- karty ----------------
   cd_echo: (p) => {
@@ -134,9 +146,9 @@ export const CARD_ICONS_GFX: Record<string, (p: Painter) => void> = {
     p.ring(8, 9, 7.5, 1, C.pink);
   },
   ab_m_curse_evo: (p) => {
-    p.sphere(8, 11, 7.5, 4, [C.black, C.plum, C.dgreen, C.lime]);
-    p.line(4, 3, 7, 8, C.yellow).line(7, 8, 6, 9, C.yellow).line(6, 9, 9, 13, C.white);
-    p.sphere(11, 5, 2.4, 2.4, RAMP.bone).px(10, 5, C.black).px(12, 5, C.black);
+    // Przeklęta ziemia: to samo bagno zatrute fioletem, w środek uderza piorun.
+    bog(p, [C.black, C.navy, C.plum, C.pink], C.lime);
+    p.poly([[10.6, 0.4], [14, 0.4], [12, 4], [14.4, 4], [9.4, 11.4], [10.8, 6], [8.6, 6]], C.gold).poly([[11.2, 0.4], [12.6, 0.4], [10.8, 4.8], [12.8, 4.8], [10.2, 9], [11.4, 5.4], [9.6, 5.4]], C.yellow);
   },
   ab_m_legion_evo: (p) => {
     // Legion: sześć klinów (złote i różowe) symetrycznie wokół czaszki z koroną, oczy po obu stronach osi.

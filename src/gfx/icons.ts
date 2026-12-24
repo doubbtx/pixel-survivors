@@ -1,7 +1,7 @@
 import { C, RAMP } from '../core/palette';
 import { Painter } from './painter';
 import { ITEM_ICONS } from './items';
-import { CARD_ICONS_GFX } from './card-icons';
+import { CARD_ICONS_GFX, bog } from './card-icons';
 import { HERO_ICONS } from './hero-icons';
 import { ALT_EVOS, WEAPON_BY_ID, evolvesOf } from '../data/weapons';
 import { PASSIVES } from '../data/passives';
@@ -548,8 +548,12 @@ export const ICON_FNS: Record<string, IconFn> = {
     p.spot(1.5, 9, C.lgray).spot(14, 9.5, C.lgray).spot(2.5, 11.5, C.clay).spot(13.5, 11.8, C.clay);
   },
   ab_b_leap: (p) => {
-    p.polyShade([[5, 3], [10, 3], [10, 9], [14, 11], [14, 14], [4, 14], [4, 9]], RAMP.wood);
-    p.rect(4, 12, 10, 1, C.ddbrown).line(1, 5, 3, 5, C.lgray).line(0, 8, 3, 8, C.white).line(1, 11, 3, 11, C.lgray);
+    // Doskok: ciężki but z futrzanym mankietem w locie, łuk skoku i kurz w miejscu wybicia.
+    for (let a = Math.PI * 1.02; a < Math.PI * 1.5; a += 0.06) p.spot(8 + Math.cos(a) * 7.2, 9.4 + Math.sin(a) * 7.8, a < Math.PI * 1.2 ? C.lavender : C.white);
+    for (const [x, y, r] of [[1.8, 14, 1.6], [4, 14.8, 1.3], [0.9, 12.2, 0.9]] as const) p.sphere(x, y, r, r * 0.8, [C.dgray, C.lavender, C.lgray, C.white]);
+    p.polyShade([[5.6, 5], [11, 4], [11.2, 7.6], [14.6, 8.4], [15.6, 10.4], [15.4, 11.6], [6.8, 13], [6.4, 9]], RAMP.wood).poly([[6.6, 12], [15.6, 10.4], [15.6, 11.8], [6.9, 13.5]], C.ddbrown);
+    p.stroke(6.3, 8.2, 11.2, 7.2, C.dgray).stroke(6.5, 10.4, 12, 9.4, C.dgray).spot(9.8, 7.3, C.gold).spot(10.4, 9.5, C.gold);
+    for (const [x, y] of [[5.6, 4.4], [7.4, 4], [9.2, 3.6], [11, 3.4]] as const) p.sphere(x, y, 1.5, 1.6, RAMP.bone);
   },
   ab_i_fireball: (p) => {
     p.line(1, 15, 6, 10, C.orange).line(2, 15, 7, 10, C.gold).line(1, 13, 5, 9, C.rust);
@@ -586,12 +590,7 @@ export const ICON_FNS: Record<string, IconFn> = {
     p.stroke(1.5, 11.5, 1, 8, C.lgray).stroke(14.5, 11.5, 15, 8.5, C.lgray).spot(1, 7.5, C.white).spot(15, 8, C.white);
     p.px(3, 2, C.lime).px(13.5, 2.5, C.lime).px(8, 1, C.green);
   },
-  ab_m_curse: (p) => {
-    p.sphere(8, 11, 7, 3.5, [C.black, C.teal, C.dgreen, C.green]);
-    p.px(5, 10, C.lime).px(10, 11, C.lime).px(8, 12, C.pink);
-    p.sphere(8, 5, 2.5, 2.5, RAMP.bone).px(7, 5, C.black).px(9, 5, C.black);
-    p.line(4, 2, 5, 4, C.lime).line(12, 2, 11, 4, C.lime);
-  },
+  ab_m_curse: (p) => bog(p, [C.black, C.teal, C.dgreen, C.green], C.lime),
   ab_m_shade: (p) => {
     // Cień: upiorna postać w kapturze z rozwianym dołem, zielone oczy i smugi ruchu.
     p.polyShade([[10, 1.5], [14, 6], [14.5, 11], [12, 15], [10.5, 12.5], [8.5, 15], [6.5, 11], [6.5, 6]], [C.black, C.plum, C.plum, C.pink]);
@@ -704,10 +703,12 @@ export const ICON_FNS: Record<string, IconFn> = {
     p.rect(6, 3, 4, 2, C.white).rect(9, 5, 2, 3, C.white).rect(7, 8, 2, 2, C.white).rect(7, 12, 2, 2, C.white);
   },
   ex_ambush: (p) => {
-    // Zasadzka: pierścień czerwonych oczu w ciemności zamyka się wokół jasnej postaci w środku.
-    p.sphere(8, 8, 7, 7, [C.black, C.black, C.navy, C.dgreen]);
-    for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, x = 8 + Math.cos(a) * 5.4, y = 8 + Math.sin(a) * 5.4; p.px(x - 0.6, y, C.red).px(x + 0.6, y, C.salmon); }
-    p.disc(8, 8, 1.6, C.lime).px(8, 7, C.white);
+    // Zasadzka: gęsty krzak, w ciemnej dziurze dwie pary skośnych oczu, nad liśćmi błyszczy ostrze.
+    p.poly([[10.4, 6], [13.4, 0.6], [14.4, 1.2], [12.4, 6.6]], C.lgray).thin(10.8, 5.6, 13.6, 0.8, C.white);
+    for (const [x, y, r] of [[3.6, 10.4, 3.2], [12.6, 10.4, 3.2], [8, 6.4, 3.8], [4.4, 7, 2.6], [12, 7.4, 2.6], [8, 12, 4]] as const) p.sphere(x, y, r, r * 0.9, [C.black, C.teal, C.dgreen, C.green]);
+    for (const [x, y] of [[3, 5.6], [7, 3.4], [10.4, 4.8], [1.8, 9], [13.6, 9]] as const) p.thin(x, y, x + 1, y - 0.6, C.lime);
+    p.sphere(8, 9.6, 5.4, 3.2, [C.black, C.black, C.black, C.black]);
+    for (const [x, y] of [[5.4, 8.6], [10, 10.2]] as const) p.poly([[x - 1.9, y - 0.9], [x - 0.3, y + 0.2], [x - 1.5, y + 0.7]], C.red).poly([[x + 1.9, y - 0.9], [x + 0.3, y + 0.2], [x + 1.5, y + 0.7]], C.red).dot(x - 1.3, y, C.yellow).dot(x + 1, y, C.yellow);
   },
   ex_hunt: (p) => {
     // Polowanie: czaszka w czerwonym celowniku.
@@ -747,8 +748,11 @@ export const ICON_FNS: Record<string, IconFn> = {
     p.px(6, 8, C.white).px(6, 9, C.white).px(7, 4, C.white);
   },
   mt_void: (p) => {
-    p.sphere(8, 8, 6, 6, RAMP.purple).sphere(8, 8, 3, 3, [C.black, C.navy, C.plum, C.pink]);
-    for (let i = 0; i < 4; i++) { const a = (i / 4) * TAU + 0.4; p.px(8 + Math.cos(a) * 7, 8 + Math.sin(a) * 7, C.white); }
+    // Odłamek Pustki: czarny kryształ z różową krawędzią i gwiazdą uwięzioną w środku, wokół odpryski.
+    p.poly([[8.4, 0.6], [12.4, 5], [11, 12], [7.6, 15.4], [4, 10.6], [4.4, 4.4]], C.plum).poly([[8.4, 0.6], [12.4, 5], [11, 12], [7.6, 15.4], [8, 7]], C.navy).poly([[4, 10.6], [8, 7], [7.6, 15.4]], C.black);
+    p.stroke(8.2, 1, 4.6, 4.6, C.salmon).stroke(4.6, 4.6, 4.3, 10.4, C.pink).thin(8.4, 1, 8, 7, C.pink).thin(8, 7, 4.4, 10.6, C.pink).thin(8, 7, 11.4, 11.4, C.plum).thin(8, 7, 7.6, 15, C.plum);
+    p.poly([[8, 4.4], [8.7, 6.4], [10.6, 7], [8.7, 7.6], [8, 9.6], [7.3, 7.6], [5.4, 7], [7.3, 6.4]], C.lavender).spot(7.7, 6.7, C.white);
+    for (const [x, y, w] of [[2, 3, 1.1], [14, 9.6, 1.2], [13.4, 1.8, 0.8], [2, 13.4, 0.9]] as const) p.poly([[x, y - w * 1.3], [x + w, y], [x, y + w * 1.3], [x - w, y]], C.plum).dot(x - 0.3, y - 0.4, C.pink);
   },
   sc_bless: (p) => {
     p.block(3, 3, 10, 11, RAMP.bone).rect(2, 2, 12, 2, C.tan).rect(2, 13, 12, 2, C.tan);
