@@ -45,7 +45,8 @@ const MENU = [
   go('menus', 'SettingsScreen', B), { chk: 'settings1' }, ...Array.from({ length: 4 }, (_, i) => ({ k: 'Tab', w: 300, chk: `settings${i + 2}` })),
   go('controls', 'ControlsScreen', B), { chk: 'controls' },
   go('pacts', 'PactScreen', B), { chk: 'pacts' },
-  go('whats-new', 'WhatsNewScreen'), { chk: 'whats_new' },
+  // Nowości dwóch ostatnich wersji (zapis testowy „widział” wszystkie, więc ekran był pusty); klawisz = druga strona, jeśli jest.
+  { js: `(()=>{window.__screen().app.save.seenVersion='0.1';})()` }, go('whats-new', 'WhatsNewScreen'), { chk: 'whats_new' }, { k: 'ArrowDown', w: 500, chk: 'whats_new2' },
 ];
 
 const GAME = [
