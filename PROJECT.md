@@ -1,5 +1,19 @@
-## Stan (wersja 0.67.0)
+## Stan (wersja 0.68.0)
 
+- 0.68.0: reszta ekranów w stylu „Duże wiersze”, poprawki telefonu i czytelność walki.
+  - Karty, moce bossów i relikwie: wspólna lista `PickList` (`ui/widgets.ts`). Kowadło i Kuźnia: wiersze działań, tabela
+    „teraz / po” dla każdej wartości przedmiotu, przyciski zmieniające znaczenie mają krótką blokadę.
+    Szansa powodzenia jest pokazana tylko przy próbach, które mogą się nie udać.
+  - Rozwój (`ui/meta.ts`): gałąź = zakładka, w niej pięć wierszy (teraz, po zakupie, koszt albo warunek), kropka = stać cię na coś
+    w gałęzi. Ekran końca mówi, na ile ulepszeń starcza esencji (`affordableUpgrades`).
+  - Telefon: margines na palec wokół małych przycisków (`inside` + `hovered`), wysokie przewijane wiersze Ustawień i Sterowania
+    (`Menu.viewH`), „Nowy przedmiot” tylko informuje, opisy bez klawiszy, cel czytelny przy HUD 150%.
+  - Test układu (`scripts/layout.cjs`) obejmuje wszystkie gałęzie Rozwoju, serie łupów i najdłuższe napisy ekranu końca.
+  - Dotyk sprawdzony tylko w symulacji przeglądarki, nie na prawdziwym telefonie.
+  - Czytelność walki (`game/render.ts`, `gfx/objects.ts`, `gfx/sprites.ts`): czerwony pas = szarża elity, czerwony krąg = Kamikaze,
+    żółty wykrzyknik = zaraz salwa, przerywana linia = Skorpion jeszcze celuje. Pociski, ślady i stany wrogów z gotowych obrazków.
+  - Naprawione: „-N” i błysk paska życia po założeniu przedmiotu z mniejszym maks. HP; opis pasywki bez „na każdy poziom”
+    (wspólny `passiveDesc` w `ui/build.ts`), Żar i Osełka po polsku mieszały języki.
 - 0.67.0: balans Ekspedycji mierzony na typach graczy (wyniki i nietrafione cele: BALANCE.md).
   Uniki: tarcze z zabójstw, leczenia i synergii nie rosną przez `shieldPause` po oberwaniu, tylko część nadmiaru leczenia idzie w tarczę
   (`overhealRate`), a boss po 90 s słabnie, ale bije mocniej (`bossSoften.rage`). Start: poprawione Kestra, Ignara i Takezo, słabsze

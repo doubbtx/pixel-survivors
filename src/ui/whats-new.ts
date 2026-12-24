@@ -18,6 +18,16 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.68',
+    lines: [
+      "Fights are easier to read: elite charges show a red strip, Kamikaze a red blast circle, and a yellow exclamation mark warns of a volley. A dashed line means the Scorpion is still aiming. Enemy bullets stand out more in a crowd.",
+      "Cards, boss powers, relics, the anvil and the forge now use the same big rows as level up: the whole effect is visible without extra clicks. The forge shows every value now and after the strike.",
+      "Progression: each branch is a tab with five big rows. You see what an upgrade gives now and after buying, its cost or what it needs. A dot marks branches where you can afford something, and the end screen says how many upgrades your essence buys.",
+      "Phone: taps just next to a small button count, Settings and Controls have tall rows you can scroll, texts no longer mention keys, and the New item label under the joystick no longer opens the backpack in a fight.",
+      "Fixed: putting on an item with less max HP no longer looks like a hit, and passive descriptions now say that the bonus counts per level.",
+    ],
+  },
+  {
     version: '0.67',
     lines: [
       "A fairer start: every hero now has a similar chance against the first boss. Kestra, Ignara and Takezo are tougher, while Borgun and Aurel can no longer win by standing still.",
