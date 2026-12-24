@@ -79,6 +79,7 @@ export function spawnEnemy(run: Run, id: string, x: number, y: number, o: SpawnO
     // Boss: mnożnik siły (z obrażeń obszarowych) liczy się słabiej — walka ma trwać około minuty uników, nie kilka.
     e.maxHp = e.hp = e.maxHp * (1 + run.flag('bossHp')) * Math.pow(run.powerMul, BAL.bossPowerExp - 1) * (run.expedition && run.levelInfo.boss && !run.dungeon ? byAct(BAL.expedition.bossHp, run.expedition.act) : 1);
     if (!run.dungeon) e.maxHp = e.hp = ttkFloor(run, e.maxHp, run.expedition ? byAct(BAL.expedition.bossTtk, run.expedition.act) : BAL.bossTtk.boss);
+    if (run.expedition && !run.dungeon) e.maxHp = e.hp = ttkCeil(run, e.maxHp, byAct(BAL.expedition.bossCeil, run.expedition.act));
     e.speed = def.speed;
     run.boss = e;
     // Udręka „Bossowie +30% obrażeń” (bossFoeDmg): obrażenia bossa, z nich też jego salwy (systems/enemies.ts).
@@ -101,6 +102,12 @@ export function spawnEnemy(run: Run, id: string, x: number, y: number, o: SpawnO
 function ttkFloor(run: Run, hp: number, sec: number, dps = run.bigDps()): number {
   const K = BAL.bossTtk, step = run.expedition ? run.expedition.act - 1 : Math.max(0, run.depth - 1);
   return Math.max(hp, Math.min(hp * K.maxMul, dps * sec * (1 + K.perAct * step)));
+}
+
+/** Sufit HP bossa Ekspedycji: słaby zestaw nie dostaje walki, której nie da się skończyć (BAL.expedition.bossCeil). */
+function ttkCeil(run: Run, hp: number, sec: number): number {
+  const top = sec * run.bigDps();
+  return top > 0 ? Math.min(hp, Math.max(hp * BAL.expedition.bossCeilMin, top)) : hp;
 }
 
 function freeSlot(run: Run): void {

@@ -621,11 +621,18 @@ export const BAL = {
      *  × BAL.bossTtk.perAct; razem poniżej bossSoften.after, bo dłuższa podłoga karała wściekłością każdego, nie tylko przeczekujących. */
     bossTtk: [30, 40, 55] as number[],
     /**
+     * Sufit HP bossa aktu w sekundach DPS w duże cele (Run.bigDps, 0 = bez sufitu; akt 4 jak 3; 0.67). HP bossa aktu 3 było u wszystkich
+     * podobne, a DPS w jeden cel różnił się 200 razy: do 3 min walki Ekspert wygrywał 10 z 12, powyżej 2 z 22, więc o finale decydowała
+     * wylosowana broń, a nie gra. bigDps zaniża prawdziwy DPS w bossa ok. 4 razy, stąd duża liczba. Najmniej `bossCeilMin` × zwykłe HP.
+     */
+    bossCeil: [0, 0, 700] as number[],
+    bossCeilMin: 0.05,
+    /**
      * Dodatkowe HP i obrażenia wrogów wg aktu (ułamek, akt 4 jak 3; 0.67). Mnożnik siły (BAL.power) ma sufit, a zestaw rośnie dalej,
      * więc akt 3 był łatwiejszy niż akt 2 i 37% Ekspertów kończyło go w pierwszej wyprawie. Akt 1 bez zmian.
      */
     actHp: [0, 0.15, 1.6] as number[],
-    actDmg: [0, 0, 0.35] as number[],
+    actDmg: [0, 0, 0.6] as number[],
     /** Dodatkowy tłum wrogów na mapach Ekspedycji (flaga enemyCount) w akcie. */
     crowd: (act: number) => 0.6 + 0.3 * act,
     /** Pierwszy węzeł wyprawy (playtest 0.43.2: gracze i boty ginęli tu w 50-100 s): cel zabójstw, mniej wrogów (enemyCount), cisza bez sytuacji, zadań i wydarzeń (s), pierwsza elita (s). */

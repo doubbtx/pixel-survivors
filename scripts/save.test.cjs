@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 
 const key = 'pixel-survivors-save';
 const backup = key + '-backup';
-let server, save, Run, featsOnBoss, newExpedition, spawnEnemy, store;
+let server, save, Run, BAL, featsOnBoss, newExpedition, spawnEnemy, store;
 before(async () => {
   const { createServer } = await import('vite');
   server = await createServer({ server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
@@ -11,6 +11,7 @@ before(async () => {
   ({ Run } = await server.ssrLoadModule('/src/game/run.ts'));
   ({ newExpedition } = await server.ssrLoadModule('/src/data/expedition.ts'));
   ({ spawnEnemy } = await server.ssrLoadModule('/src/systems/spawner.ts'));
+  ({ BAL } = await server.ssrLoadModule('/src/data/balance.ts'));
   ({ featsOnBoss } = await server.ssrLoadModule('/src/systems/feats.ts'));
 });
 after(async () => { await server?.close(); });
@@ -185,6 +186,26 @@ test('wznowienie zachowuje trwające wydarzenie poziomu i wściekłość bossa',
   next.boss = { ...boss, age: 0 };
   assert.equal(next.bossSoftMul(next.boss), soft);
   assert.equal(next.bossRageMul(), rage);
+});
+
+test('boss aktu 3: HP zależy od obrażeń w duże cele, także po wznowieniu', () => {
+  const run = new Run('kestra', 'expedition');
+  run.expedition = newExpedition();
+  run.expedition.act = 3;
+  run.bigDmg = 1e3; run.bigTime = 10;
+  run.powerMul = 200;
+  const back = again(run);
+  assert.equal(back.bigDps(), 100);
+  back.powerMul = 200;
+  const hp = (r) => { r.levelInfo = { ...r.levelInfo, boss: true }; const e = spawnEnemy(r, 'boss', 150, 0), v = e.maxHp; r.boss = null; e.dead = true; return v; };
+  const weak = hp(run);
+  assert.equal(weak, 100 * BAL.expedition.bossCeil[2]);
+  assert.equal(hp(back), weak);
+  // Mocniejszy zestaw dostaje więcej HP, a bez pomiaru zostaje pełne HP.
+  run.bigDmg = 1e6;
+  assert.ok(hp(run) > weak);
+  run.bigDmg = run.bigTime = 0;
+  assert.ok(hp(run) > weak);
 });
 
 test('miniboss: zabity nie wraca po wznowieniu, żywy wraca (na Polowaniu z ułamkiem HP)', () => {

@@ -197,6 +197,8 @@ export interface RunSnapshot {
   expedition?: ExpeditionState;
   /** Średni DPS (siła buildu, BAL.power) — żeby po wczytaniu wrogowie nie byli na chwilę za słabi. */
   dpsEma?: number;
+  /** DPS w duże cele [obrażenia, czas]: od niego zależy HP bossa. */
+  big?: [number, number];
   /** Augmenty broni. */
   augments?: string[];
   /** Zasób bohatera (od 0.13). */
@@ -1317,7 +1319,7 @@ export class Run {
   }
 
   /**
-   * DPS w duże cele (podłoga HP bossa i minibossa, BAL.bossTtk); 0, dopóki gracz nie walczył z elitą. Miniboss bierze
+   * DPS w duże cele (podłoga HP bossa i minibossa, BAL.bossTtk, sufit HP bossa aktu 3); 0, dopóki gracz nie walczył z elitą. Miniboss bierze
    * większy z tego i DPS buildu × `emaFrac` (systems/spawner.ts).
    */
   bigDps(): number {
@@ -2496,6 +2498,7 @@ export class Run {
       } : undefined,
       expedition: this.expedition ? structuredClone(this.expedition) : undefined,
       dpsEma: this.dpsEma,
+      big: [this.bigDmg, this.bigTime],
       augments: [...this.augments],
       resource: this.res,
       power: this.power ? [this.power.id, this.power.level] : undefined,
@@ -2574,6 +2577,7 @@ export class Run {
     run.anvilLevel = s.anvilLevel ?? 1;
     run.expedition = s.expedition ? structuredClone(s.expedition) : null;
     run.dpsEma = s.dpsEma ?? 0;
+    [run.bigDmg, run.bigTime] = s.big ?? [0, 0];
     run.augments = (s.augments ?? []).filter((id) => AUGMENT_BY_ID[id]);
     if (s.power && BOSS_POWER_BY_ID[s.power[0]]) run.power = { id: s.power[0], level: s.power[1] };
     run.indexAugments();
