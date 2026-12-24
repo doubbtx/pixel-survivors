@@ -319,6 +319,12 @@ export class Painter {
     return this;
   }
 
+  /** Zamiana wybranych kolorów na inne (odmiany wrogów): klucz = kolor, wartość = nowy kolor; reszta zostaje. */
+  swap(map: Record<number, number>): this {
+    for (let i = 0; i < this.d.length; i++) this.d[i] = map[this.d[i]] ?? this.d[i];
+    return this;
+  }
+
   /** Obraz w pikselach obrazu (w·res × h·res); `canvasRes` zwraca jego `res` (rozmiar logiczny = obraz / res). */
   canvas(): HTMLCanvasElement {
     const c = document.createElement('canvas');

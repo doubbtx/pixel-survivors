@@ -3,12 +3,11 @@ import { C, PAL } from '../core/palette';
 import { drawLabel } from '../core/font';
 import { rng } from '../core/rng';
 import { drawSprite, drawShadow, getSprite, queueWarm, warmStep, STREAKS } from '../gfx/sprites';
-import { ANIM, DEATH_STYLE } from '../gfx/actors';
+import { ANIM, DEATH_STYLE, animFrame, biomeLook } from '../gfx/actors';
 import { ENEMIES, ELITE_MODS } from '../data/enemies';
 import { LANDMARK_KINDS } from '../gfx/landmarks';
 import { CHUNK, groundChunk, groundBase, groundFrame, groundReady } from '../gfx/ground';
 import { drawScenery } from './scenery';
-import { animFrame } from '../gfx/actors';
 import { FX_FRAMES, ARROW_DIRS, PROP_KINDS } from '../gfx/world';
 import { effectiveStats, orbitRadius, auraRadius } from '../systems/weapons';
 import { itemColor } from '../data/items';
@@ -233,11 +232,10 @@ function getVignette(): HTMLCanvasElement {
  * w powiększeniu ZOOM: sx = x·ZOOM − kamera. Kolejność warstw: podłoże → strefy → cienie →
  * znajdźki → wrogowie → ataki gracza → efekty → bohater → pogoda → liczby obrażeń → zapowiedzi ataków wrogów → pociski wrogów → znaczniki.
  */
-/** Buduje z góry klatki efektów wybuchów, żeby pierwszy wybuch w runie nie przycinał gry. */
-
 /** Kolor kropli przy rozprysku (śmierć 'splat'). */
-const SPLAT_COL: Record<string, number> = { goldslime: C.gold, lurker: C.cyan, toad: C.green, toadqueen: C.green };
+const SPLAT_COL: Record<string, number> = { goldslime: C.gold, lurker: C.cyan, toad: C.green, toadqueen: C.green, 'slime.1': C.clay, 'slime.2': C.lavender, 'slime.3': C.salmon, 'slime.4': C.lavender };
 
+/** Buduje z góry klatki efektów wybuchów, żeby pierwszy wybuch w runie nie przycinał gry. */
 export function warmFx(): void {
   for (const [kind, n] of Object.entries(FX_FRAMES)) for (let f = 0; f < n; f++) getSprite(`${kind}@${f}`);
 }
@@ -251,7 +249,7 @@ function queueBiomeWarm(run: Run, biome: number): void {
   for (let k = 0; k < PROP_KINDS; k++) names.push(`prop${biome}@${k}`);
   for (let k = 0; k < LANDMARK_KINDS; k++) names.push(`lm${biome}@${k}`);
   for (const sprite of new Set([...Object.values(ENEMIES).map((e) => e.sprite), run.heroSprite.split('~')[0]])) {
-    for (const f of new Set(ANIM[sprite]?.seq ?? [0])) names.push(`${sprite}@${f}`);
+    for (const f of new Set(ANIM[sprite]?.seq ?? [0])) names.push(`${biomeLook(sprite, biome)}@${f}`);
   }
   queueWarm(names);
 }
@@ -670,7 +668,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
     if (e.hidden) {
       // Cień (R3): półprzezroczysta sylwetka i znacznik miejsca, w którym się pojawi.
       if (e.elite?.includes('phase')) {
-        r.withAlpha(0.3, () => drawSprite(g, `${e.sprite}@0`, ex, ey, { scale: e.scale, flipX: e.x > p.x }));
+        r.withAlpha(0.3, () => drawSprite(g, `${biomeLook(e.sprite, biome)}@0`, ex, ey, { scale: e.scale, flipX: e.x > p.x }));
         r.withAlpha(0.7, () => r.circle(X(e.tx), Y(e.ty), e.radius * e.scale * ZOOM, C.lavender));
       }
       continue;
@@ -690,7 +688,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
       r.rect(ex - 1, by - bs, 2, bs * 2, C.gold);
       r.rect(ex - 1, by - 1, 2, 2, C.white);
     }
-    drawSprite(g, `${e.sprite}@${animFrame(e.sprite, run.step, e.uid * 7)}`, ex, ey - e.z * ZOOM, { hit: e.flash > 0, scale: e.scale, flipX: e.x > p.x });
+    drawSprite(g, `${biomeLook(e.sprite, biome)}@${animFrame(e.sprite, run.step, e.uid * 7)}`, ex, ey - e.z * ZOOM, { hit: e.flash > 0, scale: e.scale, flipX: e.x > p.x });
     // Tarczownik: łuk tarczy w kierunku, w którym patrzy.
     if (e.def.behavior === 'shield') {
       const R = (e.radius + 4) * ZOOM * e.scale, arc = BAL.newEnemies.shieldArc;
@@ -881,13 +879,14 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
         case 'fade': {
           // Znikający wróg według materiału (DEATH_STYLE): rozprysk, bryły spadające, odłamki na boki; reszta blednie i unosi się.
           const sc = f.r, flash = k > 0.7 && !run.reduceFlash, flipX = f.a0 === 1, t = 1 - k;
-          const style = DEATH_STYLE[f.sprite.slice(0, f.sprite.indexOf('@'))] ?? 'fade', x = X(f.x), y = Y(f.y);
+          const id = f.sprite.slice(0, f.sprite.indexOf('@')), look = biomeLook(id, biome), body = `${look}@0`;
+          const style = DEATH_STYLE[id] ?? 'fade', x = X(f.x), y = Y(f.y);
           if (style === 'splat') {
             // Spłaszcza się i rozlewa, kilka kropli w bok.
-            r.withAlpha(k, () => drawSprite(g, f.sprite, x, y, { hit: flash, scale: sc, flipX, squash: [1 + t * 0.9, Math.max(0.15, 1 - t * 1.1)] }));
+            r.withAlpha(k, () => drawSprite(g, body, x, y, { hit: flash, scale: sc, flipX, squash: [1 + t * 0.9, Math.max(0.15, 1 - t * 1.1)] }));
             for (let i = 0; i < 4; i++) {
               const a = Math.PI + (i + 0.5) * (Math.PI / 4), d = t * 10 * sc;
-              r.withAlpha(k, () => r.rect(x + Math.cos(a) * d * (i % 2 ? 1 : -1), y + 4 * sc - Math.sin(a) * d * 0.6 + t * t * 8, 2, 2, SPLAT_COL[f.sprite.slice(0, f.sprite.indexOf('@'))] ?? C.lime));
+              r.withAlpha(k, () => r.rect(x + Math.cos(a) * d * (i % 2 ? 1 : -1), y + 4 * sc - Math.sin(a) * d * 0.6 + t * t * 8, 2, 2, SPLAT_COL[look] ?? C.lime));
             }
           } else if (style !== 'fade') {
             // Cztery ćwiartki sprite'a: bryły rozjeżdżają się lekko i spadają, odłamki rozlatują się szybko na boki.
@@ -898,7 +897,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
               g.beginPath();
               g.rect(x + ox + (qx < 0 ? -R : 0), y + oy + (qy < 0 ? -R : 0), R, R);
               g.clip();
-              r.withAlpha(shatter ? k : Math.min(1, k * 1.6), () => drawSprite(g, f.sprite, x + ox, y + oy, { hit: flash, scale: sc, flipX }));
+              r.withAlpha(shatter ? k : Math.min(1, k * 1.6), () => drawSprite(g, body, x + ox, y + oy, { hit: flash, scale: sc, flipX }));
               g.restore();
             }
             if (shatter) for (let i = 0; i < 6; i++) {
@@ -907,7 +906,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
             }
           } else {
             const up = t * 4;
-            r.withAlpha(k * 0.8, () => drawSprite(g, f.sprite, x, y - up, { hit: flash, scale: sc, flipX }));
+            r.withAlpha(k * 0.8, () => drawSprite(g, body, x, y - up, { hit: flash, scale: sc, flipX }));
           }
           break;
         }

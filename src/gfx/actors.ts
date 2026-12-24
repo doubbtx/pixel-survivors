@@ -370,7 +370,7 @@ const angel = (f: number) => angelOf(f, false);
 const angelbig = (f: number) => angelOf(f, true);
 
 /** Szlam w kolorach rampy (zielony zwykły, złoty — rzadki Złoty szlam): galareta z bąbelkami, odblaskiem i kroplą. */
-function slimeOf(f: number, ramp: readonly number[], mouth: number): Painter {
+function slimeOf(f: number, ramp: readonly number[], mouth: number, deco?: (p: Painter, cy: number, ry: number) => void): Painter {
   const p = new Painter(20, 17, HI);
   const rx = 7 + [0, 0.8, 0, -0.5][f], ry = 5.6 + [0, -0.8, 0, 0.6][f];
   const cy = 15 - ry;
@@ -385,6 +385,7 @@ function slimeOf(f: number, ramp: readonly number[], mouth: number): Painter {
   const ey = cy - 0.6;
   for (const ex of [7.2, 12.2]) p.rect(ex, ey, 1.5, 2, C.white).rect(ex + 0.5, ey + 0.5, 1, 1.5, C.black).dot(ex + 0.5, ey + 0.5, C.white);
   p.rect(9.2, ey + 3, 2.5, 0.5, mouth).dot(9, ey + 2.5, mouth).dot(11.7, ey + 2.5, mouth);
+  deco?.(p, cy, ry);
   return p.outline();
 }
 
@@ -392,7 +393,7 @@ const slime = (f: number) => slimeOf(f, [C.dgreen, C.green, C.lime, C.lime], C.t
 const goldslime = (f: number) => slimeOf(f, [C.dbrown, C.orange, C.gold, C.yellow], C.dbrown);
 
 /** Nietoperz: błoniaste skrzydła z kośćmi palców, futrzane ciało, uszy, kły i żarzące się oczy. */
-function bat(f: number): Painter {
+function bat(f: number, deco?: Deco): Painter {
   const p = new Painter(23, 17, HI);
   const lift = [0, -3, 2][f];
   const wing: [number, number][] = [[9, 7], [2, 3 + lift], [3, 7 + lift / 2], [1, 11 + lift], [4, 10], [5, 12.5], [7, 11]];
@@ -409,6 +410,7 @@ function bat(f: number): Painter {
   // Oczy z poświatą i kły.
   for (const ex of [9.6, 11.8]) p.dot(ex, 8.6 + by, C.white).dot(ex + 0.5, 8.6 + by, C.hotpink).dot(ex, 9.1 + by, C.hotpink).dot(ex + 0.5, 9.1 + by, C.dred);
   p.dot(10, 10.8 + by, C.white).dot(10, 11.3 + by, C.white).dot(12, 10.8 + by, C.white).dot(12, 11.3 + by, C.white);
+  deco?.(p, f);
   return p.outline();
 }
 
@@ -453,19 +455,19 @@ function golem(f: number, deco?: Deco): Painter {
 }
 
 /** Oko: gałka z żyłkami, tęczówka z pierścieniem, źrenica i odblaski; powieka mruga (f=1 przymknięta, f=2 zamknięta). */
-function eye(f: number): Painter {
+function eye(f: number, iris: readonly number[] = RAMP.blue, skin: readonly number[] = [C.plum, C.pink, C.salmon, C.salmon]): Painter {
   const p = new Painter(18, 18, HI);
   p.sphere(9, 9, 7, 7, RAMP.bone);
   // Żyłki z rozgałęzieniami.
   for (const [x0, y0, x1, y1] of [[2.5, 7, 5.5, 8.2], [5.5, 8.2, 6, 7], [14.5, 12.5, 12, 11], [12, 11, 12.5, 12.5], [4.5, 13.5, 6.2, 11.2], [13, 4, 11.8, 5.6]] as const) p.thin(x0, y0, x1, y1, C.salmon);
-  p.sphere(10, 9, 3.6, 3.6, RAMP.blue);
-  p.ring(10, 9, 3.6, 0.5, C.dblue).ring(10, 9, 2.2, 0.5, C.cyan);
+  p.sphere(10, 9, 3.6, 3.6, iris);
+  p.ring(10, 9, 3.6, 0.5, iris[1]).ring(10, 9, 2.2, 0.5, iris[3]);
   p.disc(10.3, 9.2, 1.3, C.black);
   p.dot(8.6, 7.6, C.white).dot(9, 7.6, C.white).dot(8.6, 8, C.white).dot(11.5, 10.5, C.lgray);
   // Powieka (cieniowana jak skóra) z rzęsami.
   if (f > 0) {
     const edge = f === 1 ? 8 : 10;
-    const lid = new Painter(18, 18, HI).sphere(9, 9, 7, 7, [C.plum, C.pink, C.salmon, C.salmon]);
+    const lid = new Painter(18, 18, HI).sphere(9, 9, 7, 7, skin);
     // Kopiowanie powieki co drobny piksel (środki pikseli 1/HI): krok 0.5 zostawiał kratkę.
     const copy = (y0: number, y1: number) => {
       for (let j = Math.round(y0 * HI); j < y1 * HI; j++) for (let i = 0; i < 18 * HI; i++) {
@@ -1146,10 +1148,87 @@ const MINIBOSSES: Record<string, (f: number) => Painter> = {
   }),
 };
 
+/** Bryła lodowatego kryształu na barku golema: ostrze o podstawie (x, y), wysokości `h`, pochylone o `lean`. */
+function shard(p: Painter, x: number, y: number, h: number, lean: number): void {
+  p.poly([[x - 1.2, y], [x + lean, y - h], [x + 0.2, y]], C.salmon).poly([[x + 0.2, y], [x + lean, y - h], [x + 1.3, y]], C.pink);
+}
+
+/**
+ * Odmiany pospolitych wrogów w biomach 1-4 (biom 0 = wygląd podstawowy): ta sama sylwetka, rozmiar i klatki,
+ * inny materiał i dodatki, dobrane tak, żeby odcinały się od podłoża. Kolor pocisków się nie zmienia.
+ */
+const LOOKS: Record<string, ((f: number) => Painter)[]> = {
+  slime: [
+    // Bagno: szlam z mułu, na grzbiecie kępa rzęsy.
+    (f) => slimeOf(f, [C.ddbrown, C.dbrown, C.brown, C.brown], C.ddbrown, (p, cy, ry) => {
+      for (const [x, d] of [[8, 0.94], [10.6, 0.98], [13, 0.86], [14.8, 0.68]] as const) p.sphere(x, cy - ry * d + 0.3, 1.8, 0.9, [C.teal, C.dgreen, C.green, C.lime]);
+      p.spot(5, cy + 1.6, C.green).spot(15.4, cy - 0.4, C.green).spot(9, cy + 3.8, C.dgreen);
+    }),
+    // Pustkowie: szlam z popiołu, w środku żarzą się węgle.
+    (f) => slimeOf(f, [C.slate, C.dgray, C.lavender, C.lgray], C.slate, (p, cy) => {
+      for (const [x, y] of [[5, cy + 1.4], [14.4, cy + 2.6], [9.6, cy - 2.8], [11, cy + 3.8]] as const) p.sphere(x, y, 1.1, 0.9, [C.rust, C.orange, C.orange, C.gold]);
+    }),
+    // Otchłań: różowa galareta z odłamkami kryształu na grzbiecie.
+    (f) => slimeOf(f, [C.plum, C.pink, C.salmon, C.salmon], C.plum, (p, cy, ry) => {
+      for (const [x, h, l] of [[11.4, 2.6, 0.2], [13.8, 2, 1]] as const) p.poly([[x - 1.1, cy - ry * 0.74], [x + l, cy - ry * 0.74 - h], [x + 0.2, cy - ry * 0.74]], C.white).poly([[x + 0.2, cy - ry * 0.74], [x + l, cy - ry * 0.74 - h], [x + 1.2, cy - ry * 0.7]], C.lavender);
+    }),
+    // Pustka: mglista galareta z uwięzionymi gwiazdami.
+    (f) => slimeOf(f, [C.slate, C.dgray, C.lavender, C.lavender], C.navy, (p, cy) => {
+      for (const [x, y] of [[5, cy + 1.6], [14.6, cy + 2.4], [10, cy - 3], [11.4, cy + 3.8]] as const) p.thin(x - 0.8, y, x + 0.8, y, C.white).thin(x, y - 0.8, x, y + 0.8, C.white);
+    }),
+  ],
+  bat: [
+    (f) => bat(f, (p) => p.swap({ [C.navy]: C.ddbrown, [C.black]: C.ddbrown, [C.plum]: C.brown, [C.pink]: C.clay, [C.salmon]: C.tan })),
+    (f) => bat(f, (p) => p.swap({ [C.navy]: C.black, [C.plum]: C.navy, [C.pink]: C.slate, [C.salmon]: C.dgray, [C.hotpink]: C.gold, [C.dred]: C.orange })),
+    (f) => bat(f, (p) => p.swap({ [C.navy]: C.dgray, [C.black]: C.slate, [C.plum]: C.lavender, [C.pink]: C.lgray, [C.salmon]: C.white })),
+    (f) => bat(f, (p) => p.swap({ [C.navy]: C.plum, [C.black]: C.plum, [C.plum]: C.pink, [C.pink]: C.salmon, [C.salmon]: C.peach })),
+  ],
+  eye: [
+    (f) => eye(f, [C.teal, C.dgreen, C.green, C.lime], [C.teal, C.dgreen, C.green, C.lime]),
+    (f) => eye(f, [C.dred, C.rust, C.orange, C.yellow], [C.ddbrown, C.dbrown, C.dbrown, C.brown]),
+    (f) => eye(f, [C.navy, C.plum, C.pink, C.salmon], [C.slate, C.dgray, C.lavender, C.lavender]),
+    (f) => eye(f, [C.black, C.navy, C.slate, C.lavender], [C.navy, C.plum, C.plum, C.pink]),
+  ],
+  golem: [
+    // Bagno: porośnięty mchem, na barkach świecące grzyby.
+    (f) => golem(f, (p, k) => {
+      const b = k % 2 ? -1 : 0, sw = [0, 1, 0, -1][k];
+      p.swap({ [C.dblue]: C.dgreen, [C.blue]: C.green, [C.cyan]: C.lime });
+      const moss = [C.teal, C.dgreen, C.green, C.lime];
+      for (const [x, y, w] of [[4.4, 7 + sw + b, 3], [20.4, 7 - sw + b, 3], [12.6, 2 + b, 2.8], [9.4, 17 + b, 1.8], [16, 9 + b, 1.6]] as const) p.sphere(x, y, w, 1.1, moss);
+      for (const [x, y] of [[2.2, 9 + sw + b], [6, 8.6 + sw + b], [22.4, 9 - sw + b], [18, 13 + b]] as const) p.thin(x, y - 1.4, x, y + 1.8, C.green);
+      for (const [x, y] of [[3.6, 5.8 + sw + b], [21.6, 5.8 - sw + b]] as const) p.rect(x - 0.4, y - 1, 0.8, 1.6, C.lgray).sphere(x, y - 1.6, 1.7, 1.1, [C.dblue, C.blue, C.cyan, C.white]);
+    }),
+    // Pustkowie: bazalt z żarem w szczelinach.
+    (f) => golem(f, (p, k) => {
+      const b = k % 2 ? -1 : 0, sw = [0, 1, 0, -1][k];
+      p.swap({ [C.navy]: C.black, [C.slate]: C.navy, [C.dgray]: C.navy, [C.lavender]: C.slate, [C.lgray]: C.dgray, [C.white]: C.lavender, [C.dblue]: C.rust, [C.blue]: C.orange, [C.cyan]: C.gold, [C.green]: C.slate, [C.lime]: C.dgray });
+      for (const [x0, y0, x1, y1] of [[8, 9.4, 9.8, 11], [9.8, 11, 9, 14.6], [17, 9, 15.4, 12], [15.4, 12, 16.6, 15], [11.6, 16, 13, 17.4]] as const) p.stroke(x0, y0 + b, x1, y1 + b, C.orange).thin(x0, y0 + b, x1, y1 + b, C.gold);
+      p.stroke(3, 9.6 + sw + b, 5.6, 11 + sw + b, C.orange).stroke(22, 9.6 - sw + b, 19.6, 11 - sw + b, C.orange);
+    }),
+    // Otchłań: z barków i głowy wyrastają kryształy.
+    (f) => golem(f, (p, k) => {
+      const b = k % 2 ? -1 : 0, sw = [0, 1, 0, -1][k];
+      p.swap({ [C.green]: C.lavender, [C.lime]: C.lgray, [C.dblue]: C.plum, [C.blue]: C.pink, [C.cyan]: C.salmon });
+      for (const [x, y, h, l] of [[2.6, 8.4 + sw + b, 3.6, -1.2], [5, 7.4 + sw + b, 5, -0.4], [22.4, 8.4 - sw + b, 3.6, 1.2], [20, 7.4 - sw + b, 5, 0.4]] as const) shard(p, x, y, h, l);
+    }),
+    // Pustka: kamień z innego świata, jasne pęknięcia i zimny rdzeń.
+    (f) => golem(f, (p, k) => {
+      const b = k % 2 ? -1 : 0;
+      p.swap({ [C.navy]: C.black, [C.slate]: C.plum, [C.dgray]: C.plum, [C.lavender]: C.pink, [C.lgray]: C.salmon, [C.green]: C.pink, [C.lime]: C.salmon, [C.dblue]: C.navy, [C.blue]: C.lavender, [C.cyan]: C.white, [C.orange]: C.lgray, [C.yellow]: C.white });
+      for (const [x0, y0, x1, y1] of [[8, 9.4, 9.8, 11], [9.8, 11, 9, 14.6], [17, 9, 15.4, 12], [15.4, 12, 16.6, 15]] as const) p.thin(x0, y0 + b, x1, y1 + b, C.white);
+    }),
+  ],
+};
+
+/** Sprite wroga w danym biomie: '<wróg>.<biom>', gdy ma tam własną odmianę, inaczej bez zmian. */
+export const biomeLook = (sprite: string, biome: number): string => (LOOKS[sprite]?.[biome - 1] ? `${sprite}.${biome}` : sprite);
+
 export const ACTORS: Record<string, (f: number) => Painter> = {
   kestra, borgun, ignara, morwen, vesper, aurel, takezo, wraith, wraithbig, angel, angelbig, slime, goldslime, bat, golem, eye, wisp, spinner, cultist, sentinel, mimic, stag,
   shieldbearer, summoner, kamikaze, blinker, weaver, boar, thornling, toad, lurker, salamander, scorpion, splitter, mirror,
   ...MINIBOSSES,
+  ...Object.fromEntries(Object.entries(LOOKS).flatMap(([id, fns]) => fns.map((fn, i) => [`${id}.${i + 1}`, fn]))),
 };
 
 /** Bossowie biomów 1-4 (biom 0: Władca Otchłani, `lich`). Wszyscy 37×38, 4 klatki: oddech / puls / ruch detali. */
