@@ -81,11 +81,23 @@ function shield(p: Painter, ramp: readonly number[], emblem: number): void {
   p.line(8, 4, 8, 11, emblem).line(5, 6, 11, 6, emblem);
 }
 
-/** Skrzydło: pełna sylwetka od barku (prawa góra) do końca lotek (lewo), falista tylna krawędź, rysy między lotkami, jasna krawędź natarcia. */
+/** Skrzydło: wachlarz lotek opadających w lewo i w dół, na nich krótsze pokrywy, wzdłuż góry jasne ramię; `ramp` od cienia do światła. */
 function wing(p: Painter, ramp: readonly number[]): void {
-  p.polyShade([[14.5, 1], [10, 1.8], [5.5, 4.5], [1, 9], [3.2, 9.6], [1.8, 12.5], [5, 11.5], [4.8, 14.5], [7.8, 12], [9, 14], [10.8, 10.2], [12.8, 11], [13.6, 6.5], [15, 4]], ramp);
-  for (const [x0, y0, x1, y1] of [[11, 4.5, 3.2, 9.6], [11.8, 6, 5, 11.5], [12.4, 7.5, 7.8, 12], [13, 8.5, 10.8, 10.2]] as const) p.thin(x0, y0, x1, y1, ramp[1]);
-  p.thin(14, 1.3, 5.5, 4.7, C.white).thin(5.5, 4.7, 1.5, 8.8, ramp[3]);
+  const feather = (x: number, y: number, a: number, l: number, w: number, c: number): void => {
+    const ux = Math.cos(a), uy = Math.sin(a), at = (k: number, s: number): [number, number] => [x + ux * k - uy * s * w, y + uy * k + ux * s * w];
+    p.poly([at(0, 1), at(l * 0.86, 1), at(l, 0.2), at(l * 0.9, -1), at(0, -1)], c).stroke(...at(0, -1), ...at(l * 0.9, -1), ramp[0]);
+  };
+  for (let i = 5; i >= 0; i--) feather(9.6 + i * 0.75, 3.6 + i * 1.15, Math.PI * (1 - i * 0.075), [9, 10, 10, 9, 7.6, 6][i], 1.25, ramp[2]);
+  for (let i = 4; i >= 0; i--) feather(10.4 + i * 0.8, 3.4 + i * 1.3, Math.PI * (0.98 - i * 0.085), 4.8, 1.15, ramp[3]);
+  p.poly([[15, 12.4], [12.6, 9.6], [9.4, 5], [8.8, 2.8], [10.4, 1.2], [12.8, 3], [15, 7.6]], ramp[2]).stroke(10.2, 1.6, 12.8, 3.4, ramp[3]).stroke(12.8, 3.4, 14.8, 8, ramp[3]);
+}
+
+/** Głowica topora w prawym górnym rogu ikony: obuch przy trzonku i półksiężyc z jasną krawędzią `edge`. */
+function axeHead(p: Painter, ramp: readonly number[], edge: number): void {
+  p.poly([[6.8, 1.6], [9.6, 0.6], [12, 3.6], [10.4, 5.6], [8, 4]], ramp[1]);
+  p.poly([[9.6, 2.6], [12.6, 0.6], [15.4, 3.4], [15.6, 7.6], [13.6, 11], [9.6, 11.6], [10.4, 8.4], [9.2, 5.6]], ramp[2]).poly([[9.6, 11.6], [10.4, 8.4], [9.2, 5.6], [11.6, 6.6], [12.4, 9.4]], ramp[1]);
+  p.stroke(12.8, 0.8, 15.2, 3.6, edge).stroke(15.2, 3.6, 15.2, 7.4, edge).stroke(15.2, 7.4, 13.2, 10.8, edge).stroke(13.2, 10.8, 9.8, 11.4, edge);
+  p.spot(9.4, 3, ramp[0]);
 }
 
 function flame(p: Painter, cx: number, cy: number, s: number): void {
@@ -164,7 +176,14 @@ export const ICON_FNS: Record<string, IconFn> = {
     p.px(9, 7, C.white);
     sparkle(p, 3, 12);
   },
-  ic_arrow: (p) => { arrow(p, 2, 13, 12, 3); p.poly([[10, 2], [14, 2], [14, 6]], C.lgray).px(13, 2, C.white); },
+  ic_arrow: (p) => {
+    // Strzała: stalowy grot z grzbietem, drzewce i dwie smukłe lotki.
+    const u = Math.SQRT1_2, at = (k: number, s: number): [number, number] => [1.8 + (k + s) * u, 14.2 + (s - k) * u];
+    p.poly([at(-1, -0.9), at(14, -0.9), at(14, 0.9), at(-1, 0.9)], C.brown).thin(...at(0, -0.7), ...at(14, -0.7), C.tan).thin(...at(0, 0.8), ...at(14, 0.8), C.dbrown);
+    p.poly([at(1.4, -0.9), at(0, -3), at(4.6, -3), at(7, -0.9)], C.salmon).poly([at(1.4, 0.9), at(0, 3), at(4.6, 3), at(7, 0.9)], C.dred);
+    for (const k of [2.6, 4.4]) p.thin(...at(k, -1.2), ...at(k - 1.2, -2.8), C.red).thin(...at(k, 1.2), ...at(k - 1.2, 2.8), C.red);
+    p.poly([at(18.8, 0), at(12.4, -2.8), at(13.6, 0)], C.white).poly([at(18.8, 0), at(12.4, 2.8), at(13.6, 0)], C.lavender).thin(...at(18, 0), ...at(13.6, 0), C.dgray);
+  },
   ic_arrow_evo: (p) => {
     p.line(4, 2, 2, 7, C.brown).line(2, 7, 2, 9, C.brown).line(2, 9, 4, 14, C.brown).px(3, 4, C.clay).px(2, 8, C.clay);
     p.line(4, 2, 4, 14, C.lgray);
@@ -237,10 +256,11 @@ export const ICON_FNS: Record<string, IconFn> = {
     p.sphere(10, 10, 4.5, 4.5, RAMP.red).px(9, 8, C.salmon).px(11, 11, C.ddbrown);
   },
   ic_boomerang: (p) => {
-    // Bumerang: wygięte ramiona z jaśniejszą krawędzią, słoje drewna i łuk ruchu.
-    p.polyShade([[1.5, 9], [7.5, 2.5], [9.5, 3.5], [5, 9], [9.5, 13], [14.5, 12], [13, 14.5], [7.5, 15], [3.5, 12]], RAMP.wood);
-    p.thin(2.5, 9, 7.5, 3.5, C.tan).thin(5, 10, 9, 13.8, C.clay).spot(6, 7, C.dbrown).spot(8.5, 12.5, C.dbrown);
-    for (let a = -1.4; a < 0.2; a += 0.14) p.spot(10 + Math.cos(a) * 5.5, 8 + Math.sin(a) * 5.5, C.lgray);
+    // Bumerang: dwa gładkie ramiona z malowanymi pasami i łuk ruchu.
+    p.poly([[1.6, 7.4], [8.4, 1], [10.8, 1.6], [10.6, 3.6], [5.6, 8.6], [11.2, 12.6], [12, 14.4], [10.4, 15.4], [2.4, 10.6]], C.brown);
+    p.poly([[1.6, 7.4], [8.4, 1], [10.8, 1.6], [10.4, 2.4], [8.8, 2.2], [3.2, 7.6], [3.6, 9.4], [2.4, 10.6]], C.clay).poly([[5.6, 8.6], [11.2, 12.6], [12, 14.4], [10.4, 15.4], [9.4, 14.6], [10.4, 13.6], [4.4, 9.4]], C.dbrown);
+    p.poly([[6.2, 3], [7.4, 2], [9.2, 4.8], [8, 6]], C.red).poly([[7, 12.6], [8.6, 10.8], [9.8, 11.6], [8.4, 13.6]], C.red).thin(6.2, 3.2, 7.2, 2.2, C.salmon).thin(2.2, 7.4, 8.4, 1.4, C.tan);
+    for (let a = -1; a < 1.1; a += 0.1) p.spot(9.4 + Math.cos(a) * 5.4, 8 + Math.sin(a) * 5.2, a > 0.5 ? C.lavender : C.lgray);
   },
   ic_boomer_evo: (p) => {
     for (let k = 0; k < 3; k++) {
@@ -251,10 +271,11 @@ export const ICON_FNS: Record<string, IconFn> = {
     p.sphere(8, 8, 1.8, 1.8, RAMP.stone);
   },
   ic_laser: (p) => {
-    // Laser: fioletowy kryształ-emiter i szeroka wiązka z jasnym rdzeniem, iskry na końcu.
-    p.line(4.5, 3.5, 15, 14, C.plum).line(3.5, 4.5, 14, 15, C.plum).line(4, 4, 14.5, 14.5, C.pink).thin(4.3, 4.3, 14.5, 14.5, C.white).thin(4.8, 4.3, 15, 14.5, C.white);
-    p.polyShade([[3, 0.5], [6.5, 3.5], [3.5, 6.5], [0.5, 3]], RAMP.purple).px(2.5, 2.5, C.white);
-    p.px(15, 12, C.white).px(12, 15, C.pink).px(15, 15, C.salmon);
+    // Laser: kryształ w złotej oprawie i rozszerzająca się wiązka z białym rdzeniem.
+    p.poly([[5, 6.4], [6.4, 5], [15.6, 11.4], [15.6, 15.6], [11.4, 15.6]], C.plum).poly([[5, 6], [6, 5], [15.6, 12.6], [15.6, 15.6], [12.6, 15.6]], C.pink).poly([[5.4, 5.8], [5.8, 5.4], [15.6, 14], [15.6, 15.6], [14, 15.6]], C.white);
+    p.polyShade([[4, 0.6], [7.4, 4], [4, 7.4], [0.6, 4]], [C.plum, C.pink, C.pink, C.salmon]).poly([[4, 0.6], [4, 4], [0.6, 4]], C.white).poly([[4, 4], [7.4, 4], [4, 7.4]], C.plum);
+    p.stroke(3.6, 8.6, 8.6, 3.6, C.gold).spot(3, 8.6, C.yellow).spot(8.6, 3, C.yellow);
+    p.dot(12, 9, C.salmon).dot(9, 12.4, C.salmon).dot(14.6, 9.6, C.pink);
   },
   ic_laser_evo: (p) => {
     p.polyShade([[8, 2], [13, 12], [3, 12]], [C.slate, C.lavender, C.lgray, C.white]);
@@ -271,13 +292,22 @@ export const ICON_FNS: Record<string, IconFn> = {
     p.spot(5.5, 10.5, C.slate).spot(10.5, 10.5, C.slate);
   },
   ic_mines_evo: (p) => {
-    p.polyShade([[1, 14.5], [6, 5], [10, 5], [15, 14.5]], RAMP.wood);
-    p.rect(6, 5, 4, 2, C.orange).poly([[7, 5], [5, 0.5], [9, 3], [11, 0.5], [9, 5]], C.red).line(7, 7, 6, 12, C.orange).px(8, 9, C.gold);
+    // Pole minowe jako wulkan: stożek z ciemnych skał, jęzory lawy i wyrzucane odłamki.
+    p.polyShade([[0.6, 14.8], [4.6, 7], [11.4, 7], [15.4, 14.8]], [C.black, C.ddbrown, C.dbrown, C.brown]);
+    p.poly([[4.4, 7.2], [11.6, 7.2], [10.8, 9.4], [9.4, 8.6], [9, 12.4], [7.6, 14.6], [6.6, 12], [7, 9], [5.4, 10]], C.rust).poly([[5.6, 7.2], [10.4, 7.2], [8.6, 8.6], [8.2, 12], [7.6, 13], [7.4, 9]], C.gold);
+    p.poly([[5.6, 7], [4.6, 3.4], [6.6, 4.6], [7.8, 0.6], [9.2, 4.2], [11.2, 2.8], [10.4, 7]], C.red).poly([[6.6, 7], [6.4, 5], [7.4, 5.6], [8, 2.8], [9, 5.6], [9.8, 5], [9.4, 7]], C.orange).poly([[7.2, 7], [8, 4.8], [8.8, 7]], C.yellow);
+    for (const [x, y] of [[2, 3.6], [13.6, 1.8], [14, 5.6]] as const) p.rect(x, y, 1.4, 1.4, C.ddbrown).dot(x, y, C.orange);
   },
-  ic_axe: (p) => { p.line(3, 14, 10, 5, C.brown).polyShade([[8.5, 1], [14.5, 3], [13.5, 10], [9, 7]], RAMP.stone); p.line(14, 3, 13, 9, C.white); },
+  ic_axe: (p) => {
+    // Topór: szeroki półksiężyc ostrza z jasną krawędzią, obuch, owinięty trzonek.
+    p.poly([[2, 15.4], [0.8, 14.2], [9.6, 3], [11.2, 4.2]], C.brown).thin(1.8, 14, 10, 3.6, C.clay).thin(2.8, 14.6, 11, 4.4, C.dbrown);
+    for (const [x, y] of [[3, 12.6], [4.4, 10.8]] as const) p.thin(x - 0.6, y - 0.4, x + 1.2, y + 1, C.ddbrown);
+    axeHead(p, RAMP.stone, C.white);
+  },
   ic_axe_evo: (p) => {
-    p.line(3, 14, 10, 5, C.ddbrown).polyShade([[8.5, 1], [14.5, 3], [13.5, 10], [9, 7]], RAMP.red);
-    p.line(14, 3, 13, 9, C.salmon).px(11, 11, C.red).px(11, 12, C.dred).px(5, 13, C.red);
+    p.poly([[2, 15.4], [0.8, 14.2], [9.6, 3], [11.2, 4.2]], C.dbrown).thin(1.8, 14, 10, 3.6, C.brown).thin(2.8, 14.6, 11, 4.4, C.ddbrown);
+    axeHead(p, RAMP.red, C.salmon);
+    p.poly([[11, 11], [11.9, 13], [11, 14], [10.1, 13]], C.red).dot(10.7, 12.8, C.salmon).poly([[14, 12], [14.6, 13.4], [14, 14.2], [13.4, 13.4]], C.dred);
   },
 
   // ===================== hybrydy z fuzji =====================
@@ -423,9 +453,13 @@ export const ICON_FNS: Record<string, IconFn> = {
     p.poly([[8, 1], [9.2, 2.6], [8, 4.2], [6.8, 2.6]], C.cyan).px(7.6, 2.2, C.white);
   },
   pi_crit: (p) => {
-    p.poly([[1, 8], [5, 4], [11, 4], [15, 8], [11, 12], [5, 12]], C.cream);
-    p.sphere(8, 8, 3.2, 3.2, RAMP.gold).rect(7, 7, 2, 2, C.black).px(7, 6, C.white);
-    p.line(4, 3, 12, 2, C.dbrown);
+    // Oko sokoła: głowa drapieżnika z profilu z ostrą brwią i złotym okiem.
+    p.poly([[1, 15], [1.4, 7], [4, 2.8], [8.6, 1.4], [12.2, 3.4], [13, 6.6], [10.4, 9.4], [10.8, 15]], C.brown).poly([[1, 15], [1.4, 7], [4, 2.8], [8.6, 1.4], [6, 4], [3.6, 8.4], [3.4, 15]], C.clay);
+    p.poly([[5.4, 8.8], [10.4, 9], [11.4, 15], [4.4, 15]], C.cream).poly([[8.6, 9.6], [10.4, 9], [11.4, 15], [9.4, 15]], C.tan);
+    for (const [x, y] of [[5.6, 11], [7.6, 12.6], [5.8, 13.8], [9.4, 11.4]] as const) p.thin(x, y, x + 0.4, y + 1, C.dbrown);
+    p.poly([[11, 4.6], [14.2, 5.6], [15.4, 8.6], [14.4, 11.4], [13.4, 9], [10.4, 8.8]], C.gold).poly([[13.4, 9], [15.4, 8.6], [14.4, 11.4]], C.dgray).thin(11.2, 5, 14, 5.9, C.yellow).thin(10.8, 7.6, 13.6, 8, C.orange);
+    p.sphere(8.4, 6, 1.9, 1.8, [C.orange, C.gold, C.yellow, C.yellow]).rect(8, 5.4, 1.2, 1.4, C.black).dot(8, 5.4, C.white);
+    p.poly([[5, 4], [11.4, 4.6], [11, 5.4], [5.4, 4.9]], C.ddbrown);
   },
   pi_hourglass: (p) => {
     p.rect(3, 1, 10, 2, C.brown).rect(3, 13, 10, 2, C.brown).rect(3, 1, 10, 1, C.clay).rect(3, 13, 10, 1, C.clay);
@@ -442,27 +476,26 @@ export const ICON_FNS: Record<string, IconFn> = {
     p.px(12, 12, C.white).px(13, 13, C.lime);
   },
   pi_fury: (p) => {
-    // Furia: zaciśnięta pięść w czerwonej aurze, płomienie gniewu.
-    p.sphere(8, 9, 7, 6.5, [C.ddbrown, C.dred, C.dred, C.red]);
-    for (const [x, y] of [[3, 3], [8, 1], [13, 3]] as const) p.polyShade([[x, y], [x + 1.6, y + 4], [x - 1.6, y + 4]], RAMP.fire);
-    p.polyShade([[4.5, 6], [11.5, 6], [12, 10], [11, 13.5], [5, 13.5], [4, 10]], RAMP.skin);
-    for (const x of [6.3, 8.2, 10.1]) p.thin(x, 6.3, x, 9, C.dbrown);
-    p.thin(4.5, 9.5, 11.5, 9.5, C.dbrown).thin(5, 6.5, 11, 6.5, C.peach);
+    // Furia: pięść uniesiona w ogniu, kciuk zagięty na palcach.
+    p.poly([[1.4, 10], [0.8, 4.6], [3.2, 6.4], [4, 1], [6.6, 4], [8.4, 0.2], [10.4, 3.8], [13, 1.4], [13, 6.4], [15.2, 5], [14.4, 11], [11.6, 14.6], [4, 14.6]], C.dred);
+    p.poly([[2.6, 10], [2.6, 7], [4.2, 7.4], [4.8, 3.6], [6.8, 5.6], [8.4, 2.4], [9.8, 5.4], [12, 4], [12, 7.6], [13.6, 7.4], [13, 11], [11, 13.4], [4.6, 13.4]], C.orange);
+    p.polyShade([[5.2, 11], [10.8, 11], [10.6, 15.4], [5.6, 15.4]], RAMP.skin);
+    for (let i = 0; i < 4; i++) p.polyShade([[3.8 + i * 2.1, 6.2 + (i === 0 || i === 3 ? 0.5 : 0)], [5.9 + i * 2.1, 6.2 + (i === 0 || i === 3 ? 0.5 : 0)], [5.9 + i * 2.1, 10], [3.8 + i * 2.1, 10]], RAMP.skin).thin(3.8 + i * 2.1, 6.8, 3.8 + i * 2.1, 9.6, C.dbrown);
+    p.polyShade([[4, 9.6], [10.6, 9.2], [11, 11], [9.6, 12.2], [4.4, 12]], RAMP.skin).thin(4.4, 9.6, 10.4, 9.2, C.peach).thin(5, 12, 9.4, 12.2, C.dbrown).rect(5.4, 14, 5.4, 1.2, C.dbrown);
   },
   pi_ember: (p) => {
-    // Żar: rozgrzany węgielek w kształcie kropli z płomykami i iskrami.
-    for (const [x, y, h] of [[5, 6, 4], [8, 3, 5.5], [11, 6, 4]] as const) p.polyShade([[x - 1.8, y + h], [x, y], [x + 1.8, y + h]], RAMP.fire);
-    p.sphere(8, 10.5, 5, 4.2, [C.ddbrown, C.dred, C.rust, C.orange]);
-    p.thin(5.5, 9.5, 8, 12, C.gold).thin(8, 12, 10.5, 9.8, C.gold).thin(7, 8.5, 9, 10, C.yellow);
-    p.dot(5.4, 8.4, C.peach).spot(2.5, 3, C.gold).spot(13.2, 2.4, C.yellow);
+    // Żar: spękana bryła węgla, rozgrzana od środka, i spokojny płomień nad nią.
+    p.poly([[4.4, 9], [3.6, 5.4], [5.6, 6.4], [7.6, 0.8], [9.6, 5], [11.4, 3.8], [12, 9]], C.red).poly([[5.6, 9], [5.6, 7], [6.8, 7.4], [7.8, 3.6], [9.2, 6.8], [10.4, 6.2], [10.6, 9]], C.orange).poly([[7, 9], [8, 6], [9.2, 9]], C.yellow);
+    p.poly([[1.4, 11], [3.6, 8.4], [7, 8], [11.4, 8.2], [14.4, 10.6], [14.6, 13.4], [11.6, 15.2], [4.4, 15.2], [1.6, 13.6]], C.ddbrown).poly([[1.4, 11], [3.6, 8.4], [7, 8], [5.8, 10.6], [3, 12]], C.dbrown).poly([[11.4, 8.2], [14.4, 10.6], [14.6, 13.4], [11.8, 11.4]], C.black);
+    for (const [x0, y0, x1, y1] of [[7, 8.4, 5.8, 10.8], [5.8, 10.8, 8.2, 12.6], [8.2, 12.6, 7.6, 14.8], [8.2, 12.6, 11.6, 11.2], [11.6, 11.2, 11.4, 8.8], [5.8, 10.8, 2.6, 12.2], [11.6, 11.2, 13.8, 13]] as const) p.stroke(x0, y0, x1, y1, C.rust).thin(x0, y0, x1, y1, C.gold);
+    p.spot(2.4, 5, C.gold).spot(13, 2.6, C.yellow).dot(14, 6, C.orange);
   },
   pi_whetstone: (p) => {
-    // Osełka: szary kamień ukośnie, po nim ostrze z jasną krawędzią i iskrą szlifu.
-    p.polyShade([[1.5, 11], [10, 4.5], [13, 7.5], [4.5, 14]], RAMP.stone);
-    p.thin(2.5, 11, 10, 5.3, C.white).thin(4.8, 13.2, 12.4, 7.6, C.slate);
-    p.polyShade([[6, 8.5], [14.5, 0.8], [15.2, 1.5], [7.2, 9.6]], [C.slate, C.lavender, C.lgray, C.white]);
-    p.thin(6.6, 8.6, 14.6, 1.2, C.white);
-    p.spot(5, 6.5, C.yellow).dot(4, 5.6, C.gold).dot(6.2, 5.2, C.gold);
+    // Osełka: dwubarwny kamień na dole, nad nim ostrze noża ciągnięte po krawędzi, snop iskier.
+    p.polyShade([[1, 10.4], [12.6, 10.4], [15, 12], [3.4, 12]], [C.lavender, C.lavender, C.lgray, C.lgray]).polyShade([[1, 10.4], [3.4, 12], [3.4, 15.4], [1, 13.6]], RAMP.stone).rect(3.4, 12, 11.6, 1.8, C.dgray).rect(3.4, 13.8, 11.6, 1.6, C.slate).thin(3.6, 12, 14.8, 12, C.white);
+    p.poly([[3, 9.8], [11.6, 2], [13, 3.4], [6.4, 10.4]], C.lavender).poly([[3, 9.8], [11.6, 2], [12.2, 2.7], [4.6, 10]], C.white).thin(6.4, 10.4, 13, 3.4, C.dgray);
+    p.poly([[11, 1.8], [13.4, 4], [15.6, 1.6], [13.8, 0.2]], C.dbrown).thin(12, 1.8, 14, 0.6, C.brown).stroke(10.6, 1.8, 13.4, 4.4, C.gold);
+    for (const [x, y, c] of [[1.4, 7, C.yellow], [3, 5.4, C.gold], [4.8, 6.4, C.yellow], [0.8, 4.4, C.orange], [4.4, 3.2, C.orange]] as const) p.spot(x, y, c);
   },
   pi_horseshoe: (p) => {
     // Podkowa otwarta ku górze (żelazo z jasną krawędzią), otwory na gwoździe i złota iskra szczęścia.
