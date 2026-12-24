@@ -1,86 +1,64 @@
-import { W, type Renderer } from '../core/renderer';
-import { isTouch, type Input } from '../core/input';
+import { W, H, type Renderer } from '../core/renderer';
+import type { Input } from '../core/input';
 import { C } from '../core/palette';
-import { drawText, wrapText, textWidth, descS, smallS } from '../core/font';
+import { drawText, wrapText, textWidth } from '../core/font';
+import { tr } from '../core/i18n';
 import { sfx } from '../core/audio';
 import { drawSprite } from '../gfx/sprites';
 import { RARITIES } from '../data/items';
-import { WEAPON_BY_ID, roleInfo } from '../data/weapons';
+import { SYNERGY_BY_TAG, tierOf } from '../data/synergies';
 import { generateOptions, offerCount, applyOption, canBanish, optionScore, reachesThreshold, type Option, type Recipe } from '../systems/levelup';
 import type { Run } from '../game/run';
-import { button, dim, inside, slot, cardFrame, cardBadge, cardIcon, pill, REROLL_GUARD } from './widgets';
-import { hintShowing } from './hints';
-import { label } from './theme';
-import { drawTagGain } from './synergies';
-
-const CARD_W = 108;
-const CARD_H = 160;
-const CARD_Y = 42;
-const BTN_Y = 210;
-const BTN_W = 120;
+import { button, inside, slot, cardIcon, ember, REROLL_GUARD } from './widgets';
+import { nextThreshold } from './synergies';
 
 /**
- * Karta ulepszenia: rodzaj i poziom, ikona, nazwa, co daje, podpowiedź (ewolucje) na fioletowo
- * i na dole tagi synergii z postępem po wyborze (zielony = nowy próg). `recommended` = znaczek "Polecane".
+ * Awans jako lista: każda opcja to duży wiersz przez całą szerokość, czytany od lewej (co to jest, co daje, do czego prowadzi).
+ * Kolumny są w tych samych miejscach w każdym wierszu, a cały wiersz jest przyciskiem (wygodnym dla kciuka).
  */
-function drawOptionCard(r: Renderer, run: Run, o: Option, x: number, y: number, selected: boolean, warn: boolean, recommended: boolean): void {
-  const q = o.quality ?? 0;
-  // Jakość ulepszenia broni: ramka w kolorze jakości, Epickie i Legendarne pulsują jaśniej.
-  const qCol = q >= 3 && !run.reduceFlash && Math.floor(performance.now() / 250) % 2 ? C.white : RARITIES[q].color;
-  const cx = x + CARD_W / 2;
-  const isNew = o.kind === 'weaponNew' || o.kind === 'passiveNew';
-  const evolve = o.kind === 'evolve' || o.kind === 'abilityEvolve' || o.kind === 'passiveEvolve' || o.kind === 'fusion';
-  // Brakujący składnik ewolucji (prośba gracza): złota ramka i napis zamiast rodzaju karty.
-  const piece = !!o.evoPiece;
-  cardFrame(r, x, y, CARD_W, CARD_H, warn ? C.red : q ? qCol : evolve || piece ? C.gold : C.slate, selected);
-  const augment = o.kind === 'augment';
-  const tagCol = q ? RARITIES[q].color : evolve ? C.yellow : isNew ? C.white : augment ? C.cyan : C.lavender;
-  // Rodzaj karty jako pigułka statusu (BoardUI) w kolorze jakości / kategorii; za szeroka (polski) zwykłym napisem.
-  const kind = piece ? 'Evolution piece!' : o.tag;
-  if (textWidth(kind) * smallS() + 8 <= CARD_W - 10) pill(r, cx, y + 7, kind, piece ? C.gold : tagCol, 'center');
-  else drawText(r.g, kind, cx, y + 6, piece ? C.gold : tagCol, { align: 'center', shadow: C.black, scale: Math.min(1, (CARD_W - 8) / textWidth(kind)) });
-  // Znaczek "Polecane" na górnej krawędzi karty (plakietka zamiast napisu nad kartą, który wchodził na wstęgę tytułu).
-  if (recommended) cardBadge(r, cx, y, 'Polecane', C.yellow);
-  cardIcon(r, o.icon, cx, y + 36, q ? RARITIES[q].color : evolve || piece ? C.gold : isNew ? C.lgray : augment ? C.cyan : C.dgray);
-  let ly = y + 60;
-  for (const line of wrapText(o.name, CARD_W - 12)) {
-    drawText(r.g, line, cx, ly, o.color, { align: 'center', shadow: C.black });
-    ly += 12;
-  }
-  ly += 4;
-  // Z przepisem (ikony) podpowiedź tylko, gdy mieści się w jednej linii — ikony mówią to samo.
-  const hintAll = o.hint ? wrapText(o.hint, CARD_W - 12) : [];
-  // Pasywka bez posiadanej broni do ewolucji: ścieżki ewolucji obrazkami (broń > ewolucja) w miejscu przepisu.
-  const evoRow = !o.recipe && o.evolves?.length ? o.evolves : null;
-  const big = wrapText(o.desc, CARD_W - 14), room = o.recipe || evoRow ? 3 : o.tags.length ? 5 : 6;
-  // Duży tekst (Ustawienia): opis zawsze w pełnym rozmiarze, podpowiedź ustępuje miejsca opisowi.
-  let hint = o.recipe ? (hintAll.length === 1 ? hintAll : []) : hintAll.slice(0, 2);
-  if (descS() >= 1 && big.length > room - hint.length) hint = [];
-  const descMax = room - hint.length;
-  // Opis, który się nie mieści: zwykle małym tekstem (więcej linii w tym samym miejscu), przy dużym tekście ucięty z „...”.
-  const small = big.length > descMax && descS() < 1;
-  // Duży tekst: najpierw o stopień mniejszy (85%), a ucięty „...” dopiero, gdy i tak się nie mieści.
-  const mid = big.length > descMax && descS() >= 1 ? wrapText(o.desc, (CARD_W - 14) / 0.85) : null;
-  const fitsMid = !!mid && mid.length <= Math.floor((descMax * 11) / 10);
-  const sc = small ? 0.75 : fitsMid ? 0.85 : 1, lh = small ? 9 : fitsMid ? 10 : 11;
-  const lines = small ? wrapText(o.desc, (CARD_W - 14) / 0.75).slice(0, Math.floor((descMax * 11) / 9))
-    : fitsMid ? mid! : big.length > descMax ? [...big.slice(0, descMax - 1), `${big[descMax - 1]}...`] : big;
-  for (const line of lines) {
-    drawText(r.g, line, cx, ly, C.lgray, { align: 'center', scale: sc });
-    ly += lh;
-  }
-  for (const line of hint) {
-    drawText(r.g, line, cx, ly + 2, C.lavender, { align: 'center' });
-    ly += 11;
-  }
-  // Przepis ewolucji / fuzji ikonami, nad tagami synergii; ta sama wysokość na każdej karcie (niżej zasłaniał numer karty).
-  if (o.recipe) drawRecipe(r, o.recipe, cx, y + CARD_H - 38);
-  else if (evoRow) drawEvoRow(r, evoRow, cx, y + CARD_H - 38);
-  // Tagi synergii, które wzmacnia ta opcja, z postępem po wyborze.
-  if (o.tags.length) drawTagGain(r, run, o.tags, cx, y + CARD_H - 14);
-  // Rola broni (0.61): plakietka na dolnej krawędzi karty (opcje broni mają id broni).
-  const wd = o.kind === 'weaponNew' || o.kind === 'weaponUp' || o.kind === 'evolve' || o.kind === 'fusion' ? WEAPON_BY_ID[o.id] : undefined;
-  if (wd) { const ri = roleInfo(wd.role); label(r, ri.name, cx, y + CARD_H - 4, ri.color); }
+const ROW_X = 6, ROW_W = W - 12, LIST_Y = 26, LIST_H = 218, ROW_GAP = 4;
+/** Kolumny wiersza (od jego lewej krawędzi): ikona, tekst, „prowadzi do”. */
+const TEXT_X = 62, LEAD_X = 322;
+const BTN_Y = H - 20, BTN_H = 18;
+
+/** Kolor kategorii opcji: jakość ulepszenia, ewolucja i brakujący składnik na złoto, nowość jasna. */
+function accentOf(o: Option): number {
+  if (o.quality) return RARITIES[o.quality].color;
+  if (o.evoPiece || ['evolve', 'abilityEvolve', 'passiveEvolve', 'fusion'].includes(o.kind)) return C.gold;
+  return o.kind === 'augment' ? C.cyan : o.kind === 'weaponNew' || o.kind === 'passiveNew' ? C.white : C.lavender;
+}
+
+/** Wiersz jednej opcji. */
+function drawRow(r: Renderer, run: Run, o: Option, i: number, x: number, y: number, h: number, selected: boolean, best: boolean, warn: boolean): void {
+  const g = r.g, col = accentOf(o), tx = x + TEXT_X, tw = LEAD_X - TEXT_X - 10, small = h < 60;
+  if (selected) ember(r, x, y, ROW_W, h, 4);
+  r.roundRect(x, y, ROW_W, h, 4, selected ? C.slate : C.navy);
+  r.roundFrame(x, y, ROW_W, h, 4, warn ? C.red : selected ? C.white : C.slate, selected ? 1.5 : 0.75);
+  r.rect(x + 1.5, y + 4, 3, h - 8, col);
+  drawText(g, String(i + 1), x + 12, y + h / 2 - 8, selected ? C.white : C.lavender, { align: 'center', scale: 1.3 });
+  cardIcon(r, o.icon, x + 39, y + h / 2, col);
+  // Nazwa duża, za nią rodzaj w kolorze jakości; pod nimi pełny opis i powód polecenia.
+  const kind = o.evoPiece ? 'Evolution piece!' : o.tag, ks = textWidth(kind), ns = Math.min(1.4, (tw - ks - 8) / textWidth(o.name));
+  drawText(g, o.name, tx, y + 3 + (1.4 - ns) * 6, C.white, { scale: ns });
+  drawText(g, kind, tx + textWidth(o.name) * ns + 8, y + 6, col);
+  const why = best ? `Recommended: ${recommendWhy(run, o)}` : '', top = y + 20, room = h - 22 - (why ? 12 : 0);
+  const sc = [1.1, 1, 0.9].find((k) => wrapText(o.desc, tw / k).length * 11 * k <= room) ?? 0.8;
+  wrapText(o.desc, tw / sc).forEach((l, k) => drawText(g, l, tx, top + k * 11 * sc, C.white, { scale: sc }));
+  if (why) drawText(g, why, tx, y + h - 14, C.yellow, { scale: Math.min(1, tw / textWidth(why)) });
+  // Do czego prowadzi: przepis obrazkami, pod nim zdanie albo synergie słowami.
+  const lx = x + LEAD_X, lw = ROW_W - LEAD_X - 6;
+  r.rect(lx - 6, y + 6, 0.5, h - 12, selected ? C.dgray : C.slate);
+  const pics = !!o.recipe || !!o.evolves?.length;
+  let ly = y + (small ? 3 : 5);
+  if (o.recipe) drawRecipe(r, o.recipe, lx, ly);
+  else if (o.evolves?.length) drawEvoRow(r, o.evolves, lx, ly, 2);
+  if (pics) ly += 20;
+  const syn = o.tags.slice(0, 2).map((t) => {
+    const def = SYNERGY_BY_TAG[t], after = run.tagPts[t] + 1, tier = tierOf(def, after), up = tier > tierOf(def, after - 1);
+    return { t: `${tr(t)} ${after}/${up ? def.thresholds[tier - 1] : nextThreshold(def, tier)}${up ? ` ${tr('new tier!')}` : ''}`, col: up ? C.lime : C.lgray };
+  });
+  const lines = [...syn, ...(o.hint ? wrapText(o.hint, lw).map((t) => ({ t, col: C.lgray })) : [])];
+  lines.slice(0, Math.floor((y + h - 2 - ly) / 11)).forEach((l, k) => drawText(g, l.t, lx, ly + k * 11, l.col, { scale: Math.min(1, lw / textWidth(l.t)) }));
 }
 
 /** Dlaczego karta jest „Polecana” (te same powody co optionScore w systems/levelup.ts, od najważniejszego). */
@@ -95,52 +73,26 @@ function recommendWhy(run: Run, o: Option): string {
   return o.kind === 'weaponUp' ? 'levels up a weapon you already use' : 'the strongest option in this offer';
 }
 
-/**
- * Wyjaśnienie zaznaczonej karty pod przyciskami (0.62, playtest nowicjusza: „Hybrid”, „Crowd”, „Magic 2/8”, liczby przy
- * ikonach i „Recommended” bez wyjaśnienia): najwyżej dwie linie z powodu polecenia, roli broni, jakości i tagów synergii.
- */
-function explain(run: Run, o: Option, recommended: boolean): string[] {
-  const out: string[] = [];
-  if (o.evoPiece) out.push(`Evolution piece: you already have ${o.evoPiece}, at max level they evolve`);
-  if (recommended) out.push(`Recommended: ${recommendWhy(run, o)}`);
-  const wd = o.kind === 'weaponNew' || o.kind === 'weaponUp' || o.kind === 'evolve' || o.kind === 'fusion' ? WEAPON_BY_ID[o.id] : undefined;
-  if (wd) out.push(roleInfo(wd.role).desc);
-  if (o.quality) out.push(`${o.tag}: upgrade quality (extra bonus stats), then level after the pick / max level`);
-  if (o.tags.length) out.push('Icons with numbers: synergy tags, points after the pick / next tier');
-  return out.slice(0, 2);
-}
-
-/**
- * Ścieżki ewolucji pasywki: do dwóch par „broń > ewolucja” (ewolucja w złotej ramce), przy większej liczbie same ewolucje.
- */
-function drawEvoRow(r: Renderer, pairs: [string, string][], cx: number, y: number): void {
+/** Ścieżki ewolucji pasywki: pary „broń > ewolucja” (najwyżej `max`), przy większej liczbie same ewolucje. Zwraca prawą krawędź. */
+function drawEvoRow(r: Renderer, pairs: [string, string][], x: number, y: number, max: number): number {
   const S = 18;
-  if (pairs.length <= 2) {
-    const pw = S * 2 + 8, gap = 6, w = pairs.length * pw + (pairs.length - 1) * gap;
-    let x = cx - w / 2;
-    for (const [base, into] of pairs) {
+  for (const [base, into] of pairs) {
+    if (pairs.length <= max) {
       slot(r, x, y, S, C.slate);
       drawSprite(r.g, base, x + S / 2, y + S / 2);
-      drawText(r.g, '>', x + S + 4, y + 4, C.yellow, { align: 'center', outline: C.black });
-      slot(r, x + S + 8, y, S, C.gold);
-      drawSprite(r.g, into, x + S + 8 + S / 2, y + S / 2);
-      x += pw + gap;
+      drawText(r.g, '>', x + S + 5, y + 4, C.yellow, { align: 'center' });
+      x += S + 10;
     }
-    return;
-  }
-  const w = pairs.length * (S + 3) - 3;
-  pairs.forEach(([, into], i) => {
-    const x = cx - w / 2 + i * (S + 3);
     slot(r, x, y, S, C.gold);
     drawSprite(r.g, into, x + S / 2, y + S / 2);
-  });
+    x += S + 4;
+  }
+  return x - 4;
 }
 
-/** „A + B → C”: małe gniazda z ikonami składników, plus, strzałka i wynik w złotej ramce. */
-function drawRecipe(r: Renderer, rc: Recipe, cx: number, y: number): void {
-  const S = 18, gap = 9, n = rc.parts.length;
-  const w = (n + 1) * S + n * gap + 4;
-  let x = cx - w / 2;
+/** „A + B → C”: małe gniazda z ikonami składników, plus, strzałka i wynik w złotej ramce. Zwraca prawą krawędź. */
+function drawRecipe(r: Renderer, rc: Recipe, x: number, y: number): number {
+  const S = 18, gap = 10, n = rc.parts.length;
   rc.parts.forEach((icon, i) => {
     slot(r, x, y, S, C.slate);
     drawSprite(r.g, icon, x + S / 2, y + S / 2);
@@ -148,8 +100,9 @@ function drawRecipe(r: Renderer, rc: Recipe, cx: number, y: number): void {
     drawText(r.g, i < n - 1 ? '+' : '>', x + gap / 2, y + 5, i < n - 1 ? C.lgray : C.yellow, { align: 'center', outline: C.black });
     x += gap;
   });
-  slot(r, x + 4, y, S, C.gold);
-  drawSprite(r.g, rc.result, x + 4 + S / 2, y + S / 2);
+  slot(r, x, y, S, C.gold);
+  drawSprite(r.g, rc.result, x + S / 2, y + S / 2);
+  return x + S;
 }
 
 /**
@@ -187,18 +140,18 @@ export class LevelUpView {
     return Math.max(0, scores.indexOf(Math.max(...scores)));
   }
 
-  private cardX(i: number): number {
-    const n = this.options.length;
-    const total = n * CARD_W + (n - 1) * 10;
-    return (W - total) / 2 + i * (CARD_W + 10);
+  /** Górna krawędź i wysokość wiersza opcji. */
+  private rowY(i: number): [number, number] {
+    const n = Math.max(3, this.options.length), h = (LIST_H - (n - 1) * ROW_GAP) / n;
+    return [LIST_Y + i * (h + ROW_GAP), h];
   }
 
-  private buttons(): { label: string; x: number; act: () => boolean }[] {
-    const run = this.run;
+  private buttons(): { label: string; x: number; w: number; act: () => boolean }[] {
+    const run = this.run, w = [106, 66, 66], x0 = W - 4 - w[0] - w[1] - w[2] - 6;
     return [
-      { label: `Reroll (${run.rerolls}) [R]`, x: W / 2 - BTN_W * 1.5 - 10, act: () => this.reroll() },
-      { label: `Skip (${run.skips}) [X]`, x: W / 2 - BTN_W / 2, act: () => this.skip() },
-      { label: `Banish (${run.banishes}) [B]`, x: W / 2 + BTN_W / 2 + 10, act: () => this.toggleBanish() },
+      { label: `Reroll (${run.rerolls}) [R]`, x: x0, w: w[0], act: () => this.reroll() },
+      { label: `Skip (${run.skips}) [X]`, x: x0 + w[0] + 3, w: w[1], act: () => this.skip() },
+      { label: `Banish (${run.banishes}) [B]`, x: x0 + w[0] + w[1] + 6, w: w[2], act: () => this.toggleBanish() },
     ];
   }
 
@@ -246,8 +199,8 @@ export class LevelUpView {
     const moved = this.lastMouse !== null && input.mouse.lastMove !== this.lastMouse;
     this.lastMouse = input.mouse.lastMove;
     const n = this.options.length;
-    if (input.pressed('left')) this.sel = (this.sel - 1 + n) % n;
-    if (input.pressed('right')) this.sel = (this.sel + 1) % n;
+    if (input.pressed('left') || input.pressed('up')) this.sel = (this.sel - 1 + n) % n;
+    if (input.pressed('right') || input.pressed('down')) this.sel = (this.sel + 1) % n;
     if (input.pressed('confirm')) return this.choose(this.sel);
     const nums = ['n1', 'n2', 'n3', 'n4'] as const;
     for (let i = 0; i < nums.length; i++) if (input.pressed(nums[i])) return this.choose(i);
@@ -257,50 +210,36 @@ export class LevelUpView {
 
     const m = input.mouse;
     for (let i = 0; i < this.options.length; i++) {
-      if (!inside(m.x, m.y, this.cardX(i), CARD_Y, CARD_W, CARD_H)) continue;
+      const [y, h] = this.rowY(i);
+      if (!inside(m.x, m.y, ROW_X, y, ROW_W, h)) continue;
       if (moved || input.pressed('click')) this.sel = i;
       if (input.pressed('click')) return this.choose(i);
     }
     if (input.pressed('click')) {
-      for (const b of this.buttons()) if (inside(m.x, m.y, b.x, BTN_Y, BTN_W, 20)) return b.act();
+      for (const b of this.buttons()) if (inside(m.x, m.y, b.x, BTN_Y, b.w, BTN_H)) return b.act();
     }
     return false;
   }
 
   render(r: Renderer): void {
-    dim(r);
+    r.withAlpha(0.84, () => r.cover(C.black));
     const title = this.banishMode ? 'Wybierz kartę do wygnania' : `Awans! LV ${this.run.level - this.run.pendingLevels + 1}`;
-    drawText(r.g, title, W / 2, 10, this.banishMode ? C.salmon : C.yellow, { align: 'center', scale: 2, outline: C.black });
-    const best = this.bestIndex();
-    const t = (performance.now() - this.born) / 1000;
+    drawText(r.g, title, ROW_X + 4, 3, this.banishMode ? C.salmon : C.yellow, { scale: 1.6, outline: C.black });
+    drawText(r.g, 'Leads to', ROW_X + LEAD_X, 11, C.lavender);
+    const best = this.options.length > 1 && !this.banishMode ? this.bestIndex() : -1, t = (performance.now() - this.born) / 1000;
     this.options.forEach((o, i) => {
-      // Wjazd kart od dołu jedna po drugiej; zaznaczona lekko uniesiona; rzadkie (Epickie+, ewolucje) z błyskiem.
+      // Wiersze wsuwają się z lewej jeden po drugim; rzadkie (Epickie+, ewolucje) z błyskiem.
       const k = Math.max(0, Math.min(1, (t - i * 0.07) / 0.22));
       if (k <= 0) return;
-      const x = this.cardX(i), y = CARD_Y + Math.round((1 - (1 - (1 - k) ** 3)) * 30) - (i === this.sel ? 3 : 0);
-      r.withAlpha(k, () => {
-        drawOptionCard(r, this.run, o, x, y, i === this.sel, this.banishMode && canBanish(o), !this.banishMode && i === best && this.options.length > 1);
-        drawText(r.g, String(i + 1), x + 8, y + CARD_H - 16, C.lavender);
-      });
+      const [y, h] = this.rowY(i), x = ROW_X - Math.round((1 - k) ** 3 * 30);
+      r.withAlpha(k, () => drawRow(r, this.run, o, i, x, y, h, i === this.sel, i === best, this.banishMode && canBanish(o)));
       const rare = (o.quality ?? 0) >= 3 || o.kind === 'evolve' || o.kind === 'abilityEvolve' || o.kind === 'passiveEvolve';
       const flash = rare ? 0.7 - (t - i * 0.07 - 0.22) * 2.5 : 0;
-      if (flash > 0) r.withAlpha(Math.min(0.7, flash), () => r.rect(x + 2, y + 2, CARD_W - 4, CARD_H - 4, C.white));
+      if (flash > 0) r.withAlpha(Math.min(0.7, flash), () => r.rect(x + 2, y + 2, ROW_W - 4, h - 4, C.white));
     });
     for (const b of this.buttons()) {
       const on = b.label.startsWith('Banish') && this.banishMode;
-      button(r, b.x, BTN_Y, BTN_W, 20, b.label, { active: on, accent: on ? C.red : C.gold, col: on ? C.salmon : undefined });
+      button(r, b.x, BTN_Y, b.w, BTN_H, b.label, { active: on, accent: C.red, col: on ? C.white : undefined, scale: Math.min(1, (b.w - 6) / textWidth(b.label)) });
     }
-    // Podpis na ciemnym tle: pod nim są sloty HUD. Przy podpowiedzi jej ramka stoi w tym miejscu. Zwykle wyjaśnia zaznaczoną
-    // kartę (powód polecenia, rola, jakość, tagi), w trybie wygnania i przy kartach bez oznaczeń: wygnanie i klawisze.
-    if (hintShowing()) return;
-    const sel = this.options[this.sel], rec = !this.banishMode && this.sel === best && this.options.length > 1;
-    const why = sel && !this.banishMode ? explain(this.run, sel, rec) : [];
-    const notes = why.length ? why : [isTouch() ? 'Banishing removes a new weapon or passive from the pool for the rest of the run.   Tap a card: choose' : 'Wygnanie usuwa nową broń lub pasywkę z puli do końca runu.   1-4 / klik: wybór'];
-    // Długa linia (polski, duży tekst) zmniejszana do szerokości ekranu, najwyżej do 0.75.
-    const sc = notes.map((n) => Math.max(0.75, Math.min(1, (W - 24) / textWidth(n))));
-    // Dwie linie mieszczą się między przyciskami (do y 230) a przyciskami podglądu C/I/Y (od y 254).
-    const nw = Math.max(...notes.map((n, i) => textWidth(n) * sc[i])) + 12, nh = notes.length * 10 + 3, ny = notes.length > 1 ? 231 : 235;
-    r.withAlpha(0.85, () => r.roundRect(W / 2 - nw / 2, ny, nw, nh, 4, C.black));
-    notes.forEach((n, i) => drawText(r.g, n, W / 2, ny + 1 + i * 10, i === 0 && rec ? C.yellow : C.lavender, { align: 'center', shadow: C.black, scale: sc[i] }));
   }
 }

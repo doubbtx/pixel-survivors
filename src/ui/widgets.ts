@@ -3,6 +3,7 @@ import type { Input } from '../core/input';
 import { C, PAL, type Ramp } from '../core/palette';
 import { drawText, wrapText, textWidth, LINE_H, smallS, DESC, descS, descLH } from '../core/font';
 import { sfx } from '../core/audio';
+import { tr } from '../core/i18n';
 import { UI, tile } from './theme';
 import { drawSprite } from '../gfx/sprites';
 
@@ -454,4 +455,23 @@ export function rowBg(r: Renderer, x: number, y: number, w: number, h: number, i
 export function tableHead(r: Renderer, x: number, y: number, w: number, cols: [string, number, 'left' | 'right'][]): void {
   r.withAlpha(0.55, () => r.roundRect(x, y, w, 11, 2, C.black));
   for (const [t, cx, align] of cols) drawText(r.g, t, cx, y + 1.5, C.lavender, { align, scale: smallS() });
+}
+
+/** Wiersz „nazwa: opis” listy ryzyka / nagród (dane z ui/node-brief.ts). */
+interface NamedLine { name: string; desc: string; col: number }
+
+/** Lista „nazwa: opis” łamana do szerokości `w`: nazwa w swoim kolorze, opis jasny. Zwraca wysokość treści. */
+export function namedLines(r: Renderer, items: NamedLine[], x: number, y: number, w: number, lh = 11, gap = 2): number {
+  const y0 = y;
+  for (const it of items) {
+    const head = it.desc ? `${tr(it.name)}:` : tr(it.name);
+    wrapText(it.desc ? `${head} ${tr(it.desc)}` : head, w).forEach((l, i) => {
+      drawText(r.g, l, x, y, it.desc ? C.lgray : it.col);
+      // Nazwa w pierwszej linii w swoim kolorze (na wierzchu, tym samym krojem).
+      if (!i && it.desc) drawText(r.g, l.startsWith(head) ? head : l, x, y, it.col);
+      y += lh;
+    });
+    y += gap;
+  }
+  return y - y0;
 }

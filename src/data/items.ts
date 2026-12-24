@@ -122,16 +122,8 @@ const KIND_ABOUT: Record<ItemKind, string> = {
   amulet: 'Amulet daje więcej doświadczenia, więc szybsze awanse.',
 };
 
-/** Opis przedmiotu w ekwipunku: rola slotu, co daje rzadkość, gwiazdka, kowadło. */
-export function itemAbout(it: Item): string[] {
-  const base = BASE_BY_ID[it.base], R = RARITIES[it.rarity];
-  const out = [KIND_ABOUT[base.kind]];
-  if (!it.unique) out.push(`${R.name[base.gender]}: ${R.affixes} random bonus${R.affixes === 1 ? '' : 'es'} (blue), values x${R.power}.`);
-  else out.push('Unikat: stały efekt specjalny, który zmienia zasady gry.');
-  if (it.super) out.push('Gwiazdka: super-bonus (złoty), rzadki efekt specjalny.');
-  out.push(`Kowadło ulepsza do +${BAL.anvil.maxUpgrades}. W nawiasie: twoja suma.`);
-  return out;
-}
+/** Do czego służy slot (opis pustego slotu w ekwipunku). */
+export const slotAbout = (slot: SlotId): string => KIND_ABOUT[slotKind(slot)];
 
 // ============================ afiksy ============================
 

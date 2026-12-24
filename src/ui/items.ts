@@ -1,19 +1,19 @@
 import { W, H, type Renderer } from '../core/renderer';
 import type { Input } from '../core/input';
-import { C } from '../core/palette';
-import { drawText, wrapText, DESC, descS, descLH } from '../core/font';
+import { C, PAL } from '../core/palette';
+import { drawText, wrapText, textWidth } from '../core/font';
 import { sfx } from '../core/audio';
 import { tr } from '../core/i18n';
 import { drawSprite } from '../gfx/sprites';
 import { BAL } from '../data/balance';
 import { fmt } from '../util/format';
 import {
-  RARITIES, BASE_BY_ID, SLOTS, itemAbout, UNIQUE_BY_ID, forgeMul, UNIQUE_COLOR, implicitLine, statLine, statTotal, superLine, compareItems, itemVerdict, salvageGold, salvageShards, itemColor,
+  RARITIES, BASE_BY_ID, SLOTS, slotAbout, slotKind, compareRows, itemScore, UNIQUE_BY_ID, forgeMul, UNIQUE_COLOR, implicitLine, statLine, statTotal, superLine, compareItems, itemVerdict, salvageGold, salvageShards, itemColor,
   type Item, type StatDiff, type LootSource, type SlotId,
 } from '../data/items';
 import type { Run } from '../game/run';
 import type { Stats } from '../entities/types';
-import { button, backButton, backHit, Menu, dim, panel, slot, inside, Scroll, pill, sectionTitle, type Tip } from './widgets';
+import { button, backButton, backHit, Menu, dim, panel, slot, inside, hovered, Scroll, pill, type Tip } from './widgets';
 import { itemTags } from '../data/synergies';
 import { AWAKENINGS } from '../data/forge';
 import { drawTagIcons } from './synergies';
@@ -42,7 +42,7 @@ export function drawItemSlot(r: Renderer, it: Item | null, x: number, y: number,
     // Poziom kuźni (+N), na czerwono gdy pęknięty.
     if (it.upg) drawText(r.g, `+${it.upg}`, x + s - 2, y + s - 11, it.cracked ? C.red : it.upg >= 9 ? C.cyan : C.white, { align: 'right', outline: C.black });
   } else if (ghost) {
-    r.withAlpha(0.22, () => drawSprite(r.g, ghost, x + s / 2, y + s / 2));
+    r.withAlpha(0.4, () => drawSprite(r.g, ghost, x + s / 2, y + s / 2));
   }
   if (selected) {
     r.rect(x - 1, y - 1, s + 2, 1, C.yellow);
@@ -235,52 +235,60 @@ export class LootView {
   }
 }
 
-const CELL = 24;
-const EQ_X = 14, EQ_Y = 44, EQ_DX = 40;
-const BAG_X = 108, BAG_Y = 44, BAG_COLS = 6;
-/** Obszar opisu przedmiotu pod plecakiem (x, y, w, h). */
-const ABOUT_AREA = [BAG_X - 2, 173, BAG_COLS * (CELL + 1) + 2, 52] as const;
-const DET_X = 270, DET_W = 202;
-/** Szerokość przycisku pod szczegółami (dwa obok siebie). */
-const BTN_W = (DET_W - 6) / 2;
-/** Krótkie podpisy slotów (pełne nazwy nie mieszczą się pod gniazdem). */
-const SLOT_LABEL: Record<SlotId, string> = { weapon: 'Broń', helmet: 'Hełm', armor: 'Zbroja', gloves: 'Ręce', boots: 'Buty', ring1: 'Pier. 1', ring2: 'Pier. 2', amulet: 'Amulet' };
 /** Zarys ikony w pustym slocie. */
 const SLOT_GHOST: Record<SlotId, string> = { weapon: 'it_sword', helmet: 'it_helm', armor: 'it_plate', gloves: 'it_gloves', boots: 'it_boots', ring1: 'it_ring', ring2: 'it_ring', amulet: 'it_amulet' };
 
-type Cell = { kind: 'eq'; slot: SlotId } | { kind: 'bag'; i: number };
+/**
+ * Układ „Duże wiersze”: po lewej osiem slotów z nazwami tego, co noszę, po prawej lista przedmiotów pasujących do zaznaczonego
+ * slotu, od najlepszego. Nie trzeba szukać w siatce ikon, co do czego pasuje, ani porównywać przedmiotów z różnych slotów.
+ */
+const SLOT_X = 4, SLOT_W = 168, SLOT_Y = 27, SLOT_H = 27;
+const LIST = [176, 27, W - 180, H - 27 - 27] as const;
+/** Wysokość wiersza przedmiotu bez linii zmian, odstęp i wysokość linii zmian. */
+const ROW_BASE = 30, ROW_GAP = 4, LINE = 11;
+const BTN_Y = H - 22;
+const BEST_BTN = [SLOT_X, BTN_Y, SLOT_W, 18] as const, SALVAGE_BTN = [176, BTN_Y, 110, 18] as const, EQUIP_BTN = [290, BTN_Y, W - 294, 18] as const;
 
 /**
- * Ekran ekwipunku: 8 slotów (2×4), plecak 6×4 i szczegóły zaznaczonego przedmiotu
- * z porównaniem do założonego i sumami statystyk. Enter/klik: załóż/zdejmij, X: rozłóż, Esc/I: wróć.
- * Przekuwanie bonusów jest w kowadle (między poziomami).
+ * Ekran ekwipunku. Góra/dół: przedmiot na liście, lewo/prawo: slot, Enter: załóż / zdejmij, X: rozłóż, R: najlepsze, Esc/I: wróć.
+ * Klik zaznacza, klik w zaznaczony działa jak Enter. Przekuwanie bonusów jest w kowadle (między poziomami).
  */
 export class InventoryView {
-  /** Opis zaznaczonego przedmiotu pod plecakiem: przewijany. */
-  private about = new Scroll();
-  private aboutKey = '';
-  private cx = 0;
-  private cy = 0;
+  private list = new Scroll();
+  private slot = 0;
+  /** Zaznaczony wiersz listy; 0 = założony przedmiot, gdy slot nie jest pusty. */
+  private row = 0;
   private note = '';
   private noteT = 0;
-  private lastMouse = 0;
-  /** Dotyk: komórka (cy*8+cx) zaznaczona pierwszym dotknięciem; drugie dotknięcie w nią działa. -1: brak. */
-  private armed = -1;
 
-  constructor(private readonly run: Run) {}
-
-  /** Kolumny 0–1 to sloty, 2–7 plecak. */
-  private cellAt(cx: number, cy: number): Cell {
-    if (cx < 2) return { kind: 'eq', slot: SLOTS[cy * 2 + cx].id };
-    return { kind: 'bag', i: cy * BAG_COLS + (cx - 2) };
+  constructor(private readonly run: Run) {
+    // Start od slotu z nowym przedmiotem, żeby od razu było widać, co doszło.
+    const fresh = run.bag.find((it) => it.fresh);
+    if (fresh) this.select(SLOTS.findIndex((s) => s.id === run.slotFor(fresh)));
   }
 
-  private cellRect(cx: number, cy: number): [number, number] {
-    return cx < 2 ? [EQ_X + cx * EQ_DX, EQ_Y + cy * (CELL + 14)] : [BAG_X + (cx - 2) * (CELL + 1), BAG_Y + cy * (CELL + 1)];
+  private get slotId(): SlotId {
+    return SLOTS[this.slot].id;
   }
 
-  private itemAt(c: Cell): Item | null {
-    return c.kind === 'eq' ? this.run.equipment[c.slot] : this.run.bag[c.i] ?? null;
+  /** Przedmioty z plecaka pasujące do slotu, od najlepszego. */
+  private fitting(slot: SlotId): Item[] {
+    const cur = this.run.equipment[slot], all = this.run.bag.filter((it) => BASE_BY_ID[it.base].kind === slotKind(slot));
+    const ref = Math.max(1, cur?.ilvl ?? 1, ...all.map((it) => it.ilvl));
+    return all.sort((a, b) => itemScore(b, ref) - itemScore(a, ref));
+  }
+
+  /** Wiersze listy: założony (jeśli jest) i pasujące z plecaka. */
+  private rows(): Item[] {
+    const cur = this.run.equipment[this.slotId], fit = this.fitting(this.slotId);
+    return cur ? [cur, ...fit] : fit;
+  }
+
+  /** Zaznacza slot i najlepszy pasujący przedmiot (albo założony, gdy nic nie pasuje). */
+  private select(slot: number): void {
+    this.slot = (slot + SLOTS.length) % SLOTS.length;
+    this.row = this.run.equipment[this.slotId] && this.rows().length > 1 ? 1 : 0;
+    this.list.reset();
   }
 
   private say(s: string): void {
@@ -290,70 +298,98 @@ export class InventoryView {
 
   /** Najlepszy ekwipunek (przycisk / R): Run.autoEquip. */
   private best(): void {
-    this.armed = -1;
     const n = this.run.autoEquip().length;
     this.say(n ? `${tr('Best gear equipped')} (${n})` : tr('You already wear the best items'));
+    this.select(this.slot);
     sfx.play(n ? 'pickup' : 'select');
   }
 
-  private activate(c: Cell): void {
-    const run = this.run, it = this.itemAt(c);
-    // Plecak się zmienia (przedmioty się przesuwają): następny dotyk znów tylko zaznacza.
-    this.armed = -1;
+  private activate(): void {
+    const run = this.run, it = this.rows()[this.row];
     if (!it) return;
-    if (c.kind === 'eq') {
-      if (!run.unequip(c.slot)) this.say('Plecak pełny');
+    if (it === run.equipment[this.slotId]) {
+      if (!run.unequip(this.slotId)) this.say('Plecak pełny');
     } else {
-      const gold = run.equip(it);
+      const gold = run.equip(it, this.slotId);
       if (gold) this.say(`Plecak pełny, stary przedmiot rozłożony: +${gold} zł`);
     }
+    this.row = 0;
+    this.list.reset();
     sfx.play('select');
   }
 
-  private salvage(c: Cell): void {
-    const it = this.itemAt(c);
-    this.armed = -1;
+  private salvage(): void {
+    const it = this.rows()[this.row];
     if (!it) return;
     this.say(`Rozłożono: +${this.run.salvage(it)} zł`);
+    this.row = Math.max(0, Math.min(this.row, this.rows().length - 1));
     sfx.play('pickup');
+  }
+
+  /** Linie zmian przedmiotu względem założonego: krótkie kawałki „+10% Szybkość ruchu” łamane do szerokości wiersza. */
+  private changes(it: Item): { t: string; col: number; x: number; line: number }[] {
+    const cur = this.run.equipment[this.slotId], worn = it === cur, out: { t: string; col: number; x: number; line: number }[] = [];
+    let x = 0, line = 0;
+    const put = (t: string, col: number) => {
+      const w = textWidth(t);
+      if (x > 0 && x + w > LIST[2] - 50) { x = 0; line++; }
+      out.push({ t, col, x, line });
+      x += w + 10;
+    };
+    for (const d of compareRows(it, worn ? null : cur).filter((r) => r.dir).sort((a, b) => b.dir - a.dir)) put(`${d.delta} ${tr(d.name)}`, worn ? C.lgray : d.dir > 0 ? C.lime : C.salmon);
+    if (!out.length) put(tr('Bez zmian w statystykach.'), C.lavender);
+    const para = (t: string, col: number) => { for (const l of wrapText(tr(t), LIST[2] - 50)) { x = LIST[2]; put(l, col); } };
+    if (it.super) para(superLine(it), C.yellow);
+    if (it.unique) para(UNIQUE_BY_ID[it.unique].desc, UNIQUE_COLOR);
+    if ((it.upg ?? 0) >= 9) { const a = AWAKENINGS[BASE_BY_ID[it.base].kind]; para(`${a.name}: ${a.desc(it.upg! >= 15 ? 2 : 1)}`, C.cyan); }
+    if (it.cracked) para(`Pęknięty: wartości -${Math.round((1 - BAL.forge.crackMul) * 100)}%, napraw w kowadle`, C.salmon);
+    if (!worn && cur?.super && cur.super.id !== it.super?.id) para(`Tracisz: ${superLine(cur).split(':')[0]}`, C.salmon);
+    if (!worn && cur?.unique && cur.unique !== it.unique) para(`Tracisz efekt: ${cur.name}`, C.salmon);
+    return out;
+  }
+
+  /** Wysokość wiersza przedmiotu. */
+  private rowH(it: Item): number {
+    return ROW_BASE + LINE * (1 + Math.max(0, ...this.changes(it).map((c) => c.line)));
   }
 
   /** Zwraca true, gdy ekran ma zostać zamknięty. */
   update(input: Input, dt: number): boolean {
-    this.about.update(input, ...ABOUT_AREA);
+    this.list.update(input, ...LIST);
     this.noteT = Math.max(0, this.noteT - dt);
     if (input.pressed('back') || input.pressed('inventory') || input.pressed('pause') || backHit(input)) return this.close();
-    if (input.pressed('up')) this.cy = (this.cy + 3) % 4;
-    if (input.pressed('down')) this.cy = (this.cy + 1) % 4;
-    if (input.pressed('left')) this.cx = (this.cx + 7) % 8;
-    if (input.pressed('right')) this.cx = (this.cx + 1) % 8;
-    if (input.pressed('confirm')) this.activate(this.cellAt(this.cx, this.cy));
-    if (input.pressed('skip')) this.salvage(this.cellAt(this.cx, this.cy));
+    const n = Math.max(1, this.rows().length);
+    if (input.pressed('left')) this.select(this.slot - 1);
+    if (input.pressed('right')) this.select(this.slot + 1);
+    if (input.pressed('up')) this.reveal((this.row + n - 1) % n);
+    if (input.pressed('down')) this.reveal((this.row + 1) % n);
+    if (input.pressed('confirm')) this.activate();
+    if (input.pressed('skip')) this.salvage();
     if (input.pressed('reroll')) this.best();
+    if (!input.pressed('click')) return false;
     const m = input.mouse;
-    for (let cy = 0; cy < 4; cy++) {
-      for (let cx = 0; cx < 8; cx++) {
-        const [x, y] = this.cellRect(cx, cy);
-        if (!inside(m.x, m.y, x, y, CELL, CELL)) continue;
-        if (m.lastMove !== this.lastMouse) { this.cx = cx; this.cy = cy; }
-        // Dotyk: pierwsze dotknięcie zaznacza (opis i przycisk Rozłóż), drugie zakłada / zdejmuje.
-        // Liczy się komórka uzbrojona poprzednim dotknięciem, nie samo zaznaczenie (nowy widok startuje na broni).
-        if (input.pressed('click')) {
-          const key = cy * 8 + cx;
-          this.cx = cx; this.cy = cy;
-          if (input.lastDevice !== 'touch' || this.armed === key) this.activate(this.cellAt(cx, cy));
-          else this.armed = key;
-        }
-      }
+    if (inside(m.x, m.y, ...EQUIP_BTN)) this.activate();
+    else if (inside(m.x, m.y, ...SALVAGE_BTN)) this.salvage();
+    else if (inside(m.x, m.y, ...BEST_BTN)) this.best();
+    else if (inside(m.x, m.y, SLOT_X, SLOT_Y, SLOT_W, SLOTS.length * SLOT_H)) { this.select(Math.floor((m.y - SLOT_Y) / SLOT_H)); sfx.play('select'); }
+    else if (inside(m.x, m.y, ...LIST)) {
+      let y = LIST[1] - Math.round(this.list.y);
+      this.rows().some((it, i) => {
+        const h = this.rowH(it), hit = m.y >= y && m.y < y + h;
+        y += h + ROW_GAP;
+        if (hit && this.row === i) this.activate();
+        else if (hit) { this.row = i; sfx.play('select'); }
+        return hit;
+      });
     }
-    // Przyciski pod szczegółami (mysz / dotyk).
-    if (input.pressed('click')) {
-      if (inside(m.x, m.y, DET_X, 236, BTN_W, 16)) this.activate(this.cellAt(this.cx, this.cy));
-      if (inside(m.x, m.y, DET_X + BTN_W + 6, 236, BTN_W, 16)) this.salvage(this.cellAt(this.cx, this.cy));
-      if (inside(m.x, m.y, 14, 236, 104, 16)) this.best();
-    }
-    this.lastMouse = m.lastMove;
     return false;
+  }
+
+  /** Zaznacza wiersz i przewija listę tak, żeby był widoczny. */
+  private reveal(i: number): void {
+    this.row = i;
+    const rows = this.rows(), y = rows.slice(0, i).reduce((s, it) => s + this.rowH(it) + ROW_GAP, 0), h = rows[i] ? this.rowH(rows[i]) : 0;
+    this.list.y = Math.min(y, Math.max(this.list.y, y + h - LIST[3]));
   }
 
   /** Zamknięcie: przedmioty w plecaku przestają być „nowe”. */
@@ -364,51 +400,75 @@ export class InventoryView {
 
   render(r: Renderer): void {
     const g = r.g, run = this.run;
-    dim(r);
-    drawText(g, 'Ekwipunek', W / 2, 10, C.yellow, { align: 'center', scale: 2, outline: C.black });
-    panel(r, 6, 34, 94, 196);
-    panel(r, BAG_X - 6, 34, BAG_COLS * (CELL + 1) + 11, 196);
-    const sel = this.cellAt(this.cx, this.cy);
-    for (let cy = 0; cy < 4; cy++) {
-      for (let cx = 0; cx < 8; cx++) {
-        const [x, y] = this.cellRect(cx, cy);
-        const c = this.cellAt(cx, cy);
-        const on = cx === this.cx && cy === this.cy;
-        drawItemSlot(r, this.itemAt(c), x, y, CELL, on, c.kind === 'eq' ? SLOT_GHOST[c.slot] : '');
-        if (c.kind === 'eq') drawText(g, SLOT_LABEL[c.slot], x + CELL / 2, y + CELL + 1, on ? C.yellow : C.lavender, { align: 'center' });
-      }
-    }
-    drawText(g, `Plecak ${run.bag.length}/${BAL.bagSize}`, BAG_X, 148, C.lavender);
-    drawText(g, `${fmt(Math.floor(run.gold))} zł   ${fmt(run.shards)} odł.`, BAG_X + BAG_COLS * (CELL + 1) - 1, 148, C.gold, { align: 'right' });
-    // Opis zaznaczonego przedmiotu (albo slotu) małym tekstem pod plecakiem.
-    const it = this.itemAt(sel), aw = (BAG_COLS * (CELL + 1) - 4) / descS();
-    sectionTitle(r, it ? 'O przedmiocie' : 'Wskazówka', BAG_X, 163, BAG_COLS * (CELL + 1) - 1);
-    const about = it ? itemAbout(it) : [sel.kind === 'eq' ? 'Pusty slot: najedź na przedmiot w plecaku i kliknij, żeby go założyć.' : 'Najedź na przedmiot, żeby zobaczyć opis. Klik: załóż / zdejmij, X: rozłóż na złoto.'];
-    // Opis przewijany (kółko / palec / PageUp-PageDown), od góry przy zmianie zaznaczenia.
-    const key = `${sel.kind}:${this.cx}:${this.cy}`;
-    if (key !== this.aboutKey) { this.aboutKey = key; this.about.reset(); }
-    const oy = this.about.begin(r, ...ABOUT_AREA);
-    let ay = ABOUT_AREA[1] + 1 - oy;
-    for (const para of about) {
-      for (const l of wrapText(para, aw)) { drawText(g, l, BAG_X, ay, C.lgray, DESC); ay += descLH() - 1; }
-    }
-    this.about.end(r, ay + oy - ABOUT_AREA[1], ...ABOUT_AREA);
-    if (it) {
-      const cmp = sel.kind === 'bag' ? run.equipment[run.slotFor(it)] : undefined;
-      drawItemCard(r, it, DET_X, 34, DET_W, 196, cmp, false, run.stats);
-    } else {
-      panel(r, DET_X, 34, DET_W, 196, C.slate);
-      drawText(g, sel.kind === 'eq' ? 'Pusty slot' : 'Puste miejsce', DET_X + DET_W / 2, 124, C.lavender, { align: 'center' });
-    }
-    const btn = (x: number, w: number, label: string, col: number) => {
-      button(r, x, 236, w, 16, label, { col });
-    };
+    r.withAlpha(0.88, () => r.cover(C.black));
     backButton(r);
-    btn(14, 104, 'Best gear [R]', C.lime);
-    if (it) {
-      btn(DET_X, BTN_W, sel.kind === 'eq' ? 'Zdejmij' : 'Załóż', C.white);
-      btn(DET_X + BTN_W + 6, BTN_W, `Rozłóż +${fmt(salvageGold(it, run.stats.greed))}`, C.gold);
+    drawText(g, 'Ekwipunek', 74, 5, C.yellow, { scale: 1.5, outline: C.black });
+    drawText(g, `Plecak ${run.bag.length}/${BAL.bagSize}`, LIST[0] + 4, 9, C.lgray);
+    drawText(g, `${fmt(Math.floor(run.gold))} gold`, W - 6, 9, C.gold, { align: 'right' });
+    drawText(g, `${fmt(run.shards)} shards`, W - 70, 9, C.lgray, { align: 'right' });
+    SLOTS.forEach((s, i) => this.renderSlot(r, s.id, s.name, SLOT_Y + i * SLOT_H, i === this.slot));
+    const rows = this.rows(), it = rows[this.row], worn = !!it && it === run.equipment[this.slotId];
+    if (!rows.length) {
+      panel(r, LIST[0], LIST[1], LIST[2], 62);
+      drawText(g, 'Nothing for this slot yet', LIST[0] + 10, LIST[1] + 6, C.white, { scale: 1.2 });
+      wrapText(slotAbout(this.slotId), LIST[2] - 20).forEach((l, k) => drawText(g, l, LIST[0] + 10, LIST[1] + 26 + k * 12, C.lgray));
     }
-    if (this.noteT > 0) drawText(g, this.note, W / 2, H - 12, C.yellow, { align: 'center', outline: C.black });
+    const oy = this.list.begin(r, LIST[0] - 2, LIST[1] - 1, LIST[2] + 4, LIST[3] + 1);
+    let y = LIST[1] - oy;
+    rows.forEach((x, i) => { const h = this.rowH(x); this.renderRow(r, x, y, h, i === this.row); y += h + ROW_GAP; });
+    this.list.end(r, y + oy - LIST[1], ...LIST);
+    button(r, ...BEST_BTN, 'Best gear [R]', { col: C.lime });
+    if (it) {
+      button(r, ...SALVAGE_BTN, `Rozłóż +${fmt(salvageGold(it, run.stats.greed))}`);
+      button(r, ...EQUIP_BTN, worn ? 'Zdejmij' : 'Załóż', { active: !worn, scale: 1.2 });
+    }
+    if (this.noteT > 0) {
+      const w = textWidth(this.note) + 16;
+      r.roundRect(W / 2 - w / 2, H - 44, w, 16, 3, C.black);
+      drawText(g, this.note, W / 2, H - 42, C.yellow, { align: 'center' });
+    }
   }
+
+  /** Wiersz slotu: ikona, nazwa slotu, nazwa założonego przedmiotu i ile lepszych czeka w plecaku. */
+  private renderSlot(r: Renderer, id: SlotId, name: string, y: number, on: boolean): void {
+    const g = r.g, it = this.run.equipment[id], h = SLOT_H - 3, w = SLOT_W;
+    hovered(SLOT_X, y, w, h);
+    r.roundRect(SLOT_X, y, w, h, 3, on ? C.slate : C.navy);
+    r.roundFrame(SLOT_X, y, w, h, 3, on ? C.white : C.slate, on ? 1.5 : 0.75);
+    drawItemSlot(r, it, SLOT_X + 2, y + 2, 20, false, SLOT_GHOST[id]);
+    drawText(g, name, SLOT_X + 27, y, C.lavender);
+    const better = this.fitting(id).filter((b) => itemVerdict(b, it) > 0).length, bw = better ? 24 : 0;
+    const text = it ? tr(it.name) : tr('empty'), l = wrapText(text, w - 32 - bw);
+    drawText(g, l.length > 1 ? `${l[0]}...` : text, SLOT_X + 27, y + 11, it ? itemColor(it) : C.dgray);
+    if (!better) return;
+    r.roundRect(SLOT_X + w - 26, y + 5, 22, 14, 3, C.black);
+    upMark(r, SLOT_X + w - 19, y + 12);
+    drawText(g, String(better), SLOT_X + w - 9, y + 6, C.lime, { align: 'center' });
+  }
+
+  /** Wiersz przedmiotu: ikona, nazwa, werdykt i kolorowe zmiany. */
+  private renderRow(r: Renderer, it: Item, y: number, h: number, on: boolean): void {
+    const g = r.g, x = LIST[0], w = LIST[2] - 3, cur = this.run.equipment[this.slotId], worn = it === cur, base = BASE_BY_ID[it.base];
+    if (y > LIST[1] + LIST[3] || y + h < LIST[1]) return;
+    r.roundRect(x, y, w, h, 4, on ? C.slate : C.navy);
+    r.roundFrame(x + 0.5, y + 0.5, w - 1, h - 1, 4, on ? C.white : C.slate, on ? 1.5 : 0.75);
+    drawItemSlot(r, it, x + 6, y + 6, 26, false);
+    const v = itemVerdict(it, cur), [text, col] = worn ? ['Worn now', C.lgray] : !cur ? ['Empty slot', C.lime] : v > 0 ? ['Better', C.lime] : v < 0 ? ['Worse', C.salmon] : ['Similar', C.gold];
+    const vw = textWidth(text) * 1.2;
+    drawText(g, text, x + w - 8, y + 3, col, { align: 'right', scale: 1.2 });
+    drawText(g, it.name, x + 38, y + 3, itemColor(it), { scale: Math.min(1.15, (w - 54 - vw) / textWidth(it.name)) });
+    drawText(g, `${it.unique ? 'Unikat:' : RARITIES[it.rarity].name[base.gender]} ${base.name.toLowerCase()}, poz. ${it.ilvl}${it.upg ? `, +${it.upg}` : ''}`, x + 38, y + 15, on ? C.lgray : C.lavender, { scale: 0.9 });
+    for (const c of this.changes(it)) drawText(g, c.t, x + 38 + c.x, y + 27 + c.line * LINE, c.col);
+  }
+}
+
+/** Zielona strzałka w górę: w plecaku czeka coś lepszego. */
+function upMark(r: Renderer, x: number, y: number): void {
+  const tri = (s: number, col: number) => {
+    r.g.fillStyle = PAL[col];
+    r.g.beginPath();
+    r.g.moveTo(x, y - s); r.g.lineTo(x + s, y + s * 0.8); r.g.lineTo(x - s, y + s * 0.8);
+    r.g.fill();
+  };
+  tri(5.5, C.black); tri(3.5, C.lime);
 }

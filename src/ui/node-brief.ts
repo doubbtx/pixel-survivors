@@ -65,7 +65,7 @@ export function nodeBrief(run: Run, row: number, m: MapNode, hidden = false): No
   if (sc) risks.push({ name: sc.name, desc: sc.desc, col: C.yellow });
   const kg = KIND_GAIN[m.kind], rew = mapReward(m);
   if (kg) gains.unshift({ name: kg, desc: '', col: C.gold });
-  if (rew > 0) gains.push({ name: `+${rew}% loot`, desc: `and +${Math.round(rew * X.rewardEssence)}% essence`, col: C.gold });
+  if (rew > 0) gains.push({ name: `+${rew}% loot, +${Math.round(rew * X.rewardEssence)}% essence`, desc: '', col: C.gold });
   if (m.bonus) gains.push({ name: MAP_BONUS_BY_ID[m.bonus].name, desc: MAP_BONUS_BY_ID[m.bonus].desc, col: C.lime });
   const ids = boss ? [] : [...new Set((BIOME_WAVES[lv.biome] ?? []).flatMap((w) => w.mix.map(([id]) => id)))];
   if (m.kind === 'elite' || m.kind === 'secret') ids.unshift(BIOME_MINIBOSS[lv.biome]);

@@ -32,8 +32,6 @@ const GRADE = 0.35;
 const GROUND_BUDGET = 3;
 /** Czas (ms) na wstępne budowanie sprite'ów w jednej klatce. */
 const WARM_BUDGET = 2;
-/** Ile sekund po trafieniu widać mały pasek życia pod bohaterem. */
-const HP_BAR_SHOW = 2;
 /** Przezroczystość bohatera w zgaszonej fazie migania nietykalności (wcześniej znikał całkiem). */
 const HERO_BLINK_A = 0.35;
 /** Ostatnio widziane życie gracza i czas ostatniego trafienia (pasek pod bohaterem). */
@@ -840,15 +838,15 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
     // Tarcza: jeden czytelny pierścień (bez nakładających się poświat).
     r.withAlpha(0.6, () => r.circle(px, py + 1, 13, C.cyan));
   }
-  // Mały pasek HP pod graczem: przez chwilę po trafieniu (wygasa) i stale przy niskim życiu.
+  // Pasek HP pod bohaterem: zawsze widoczny (tam patrzy gracz), po trafieniu chwilę biały, przy niskim życiu z żółtą ramką.
   if (p.hp < hpSeen.hp - 0.5 || hpSeen.run !== run) hpSeen.at = run.totalTime;
   hpSeen.hp = p.hp; hpSeen.run = run;
   const frac = Math.max(0, p.hp / run.stats.maxHp), since = run.totalTime - hpSeen.at;
-  const barA = frac < 0.3 ? 0.85 : since < HP_BAR_SHOW ? Math.min(0.85, (HP_BAR_SHOW - since) * 2) : 0;
-  if (barA > 0 && p.hp < run.stats.maxHp && run.outcome !== 'dead') r.withAlpha(barA, () => {
-    r.rect(px - 8, py + 13, 16, 2, C.black);
-    r.rect(px - 8, py + 13, 16 * frac, 1.5, since < 0.15 ? C.white : C.red);
-  });
+  if (run.outcome !== 'dead') {
+    r.rect(px - 14, py + 13, 28, 5, frac < 0.3 ? C.yellow : C.black);
+    r.rect(px - 13, py + 14, 26, 3, C.navy);
+    r.rect(px - 13, py + 14, 26 * frac, 3, since < 0.15 ? C.white : C.red);
+  }
 
   // Wspólne światło sceny (pełne efekty): korekta barwna biomu mnoży całą scenę (ziemia, postacie, pociski razem),
   // potem ciepłe światło bohatera rozjaśnia okolicę. Napisy i znaczniki rysowane później zostają czyste.

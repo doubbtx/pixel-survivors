@@ -4,36 +4,34 @@ import { itemColor } from '../data/items';
 import { ELEMENTS, WEAPON_ELEMENT } from '../data/elements';
 import { C, PAL } from '../core/palette';
 import type { MapObject, MapObjectKind } from '../systems/events';
-import { drawText, textWidth, smallS } from '../core/font';
+import { drawText, textWidth } from '../core/font';
+import { tr } from '../core/i18n';
 import { drawSprite } from '../gfx/sprites';
 import type { AbilitySlot } from '../data/heroes';
 import { BAL } from '../data/balance';
-import { abilityMaxCd } from '../systems/abilities';
-import { passiveIcon } from '../data/passives';
 import { fmt, fmtTime, hpText } from '../util/format';
 import type { LoopStats } from '../core/loop';
 import { actionKey, abilitySlotPos, ABILITY_SLOT, TOUCH_PAUSE, TOUCH_MENU, TOUCH_BAG_PILL, touchMenuPos, touchColumn, STICK_R, hudScale, type Input } from '../core/input';
 import type { Run } from '../game/run';
-import { drawSynergyHud } from './synergies';
-import { resFrac, resMax } from '../systems/resource';
+import { resFrac } from '../systems/resource';
 import { taskStatus } from '../systems/tasks';
 import { LEVEL_EVENTS, comboGoldMul } from '../systems/levelevents';
 import { powerCd } from '../systems/powers';
 import { BOSS_POWER_BY_ID } from '../data/enemies';
-import { REWARD_LABEL } from '../data/tasks';
 import { drawElemMark } from '../gfx/elemmark';
 import { situationName, situationRing } from '../systems/situations';
-import { UI, SMALL, OUT, tile, meter, iconSlot, cornerTag, label, approach } from './theme';
+import { UI, SMALL, OUT, tile, meter, iconSlot, cornerTag, approach } from './theme';
 import { hintShowing } from './hints';
 import { pointer } from './widgets';
 
 /**
- * HUD (tylko rysowanie; stan gry czyta z `Run`, własny stan animacji trzyma w `HudAnim`; rozmiary i kolory w ui/theme.ts).
- * Układ: cienki pasek XP u góry; lewy górny róg — karta bohatera (portret, życie, zasób, poziom, akt) i pod nią
- * Szał, błogosławieństwa i ikony synergii; środek — zegar, jeden pasek celu z licznikiem, etykiety wydarzenia i kombo;
- * prawy górny róg — zabójstwa i złoto w jednym wierszu, minimapa, zadanie; lewy dół — bronie i pasywki;
- * środek dołu — pasek umiejętności Q/E/Spacja/R (na dotyku prawy dół, większe przyciski).
+ * HUD „Duże wiersze” (tylko rysowanie; stan gry czyta z `Run`, własny stan animacji trzyma w `HudAnim`; kolory w ui/theme.ts).
+ * Ten sam układ na telefonie i komputerze: u góry jeden pełny pasek (poziom i życie, cel, złoto), umiejętności zawsze w prawym
+ * dolnym rogu, rząd broni w lewym. Życie jest też stale pod bohaterem (game/render.ts), bo tam patrzy gracz.
  */
+
+/** Górny pasek: wysokość, koniec bloku życia, szerokość bloku celu; bok gniazda broni. */
+const STRIP = { h: 24, life: 172, goal: 156, cell: 20 };
 
 const ABILITIES: AbilitySlot[] = ['q', 'e', 'dash', 'ult'];
 
@@ -60,8 +58,6 @@ interface HudAnim {
   /** Wyświetlane złoto: dolicza się płynnie do `run.gold` (spadki od razu). */
   goldShown: number;
   goldFlash: number;
-  combo: number;
-  comboText: string;
   ready: Record<AbilitySlot, boolean>;
   readyFlash: Record<AbilitySlot, number>;
 }
@@ -77,7 +73,7 @@ function animFor(run: Run): HudAnim {
     const hp = Math.max(0, run.player.hp / run.stats.maxHp);
     a = {
       last: performance.now(), hp, hpTrail: hp, trailHold: 0, hitFlash: 0, hitT: 0, hitAmt: 0, hpAbs: run.player.hp, xp: run.xp / run.xpNext, level: run.level, levelFlash: 0,
-      gold: run.gold, goldShown: run.gold, goldFlash: 0, combo: 0, comboText: '',
+      gold: run.gold, goldShown: run.gold, goldFlash: 0,
       ready: { q: abilityReady(run, 'q'), e: abilityReady(run, 'e'), dash: abilityReady(run, 'dash'), ult: abilityReady(run, 'ult') },
       readyFlash: { q: 0, e: 0, dash: 0, ult: 0 },
     };
@@ -116,10 +112,6 @@ function tickAnim(run: Run, a: HudAnim): void {
   a.goldShown = run.gold <= a.goldShown ? run.gold : a.goldShown + Math.max(1, (run.gold - a.goldShown) * Math.min(1, dt * 8));
   if (a.goldShown > run.gold) a.goldShown = run.gold;
   a.goldFlash = Math.max(0, a.goldFlash - dt);
-  // Kombo: etykieta pojawia się i wygasza płynnie (tekst zostaje na czas wygaszania).
-  const comboOn = run.combo >= 10;
-  if (comboOn) a.comboText = `Kombo ${run.combo}  +${Math.round((comboGoldMul(run) - 1) * 100)}% zł`;
-  a.combo = approach(a.combo, comboOn ? 1 : 0, dt, comboOn ? 12 : 4);
   // Gotowość umiejętności: jeden krótki rozbłysk przy przejściu w stan gotowy.
   for (const sl of ABILITIES) {
     const ready = abilityReady(run, sl);
@@ -205,8 +197,8 @@ const SECRET_LABEL: Partial<Record<MapObjectKind, string>> = {
 };
 /** Pęknięta ściana pokazywana strzałką z takiej odległości (jednostki świata). */
 const WALL_HINT_R = 400;
-/** Odstęp strzałek od krawędzi ekranu (poziomo, pionowo): poza kartą bohatera, minimapą i slotami. */
-const ARROW_MX = 26, ARROW_MY = 52;
+/** Odstęp strzałek od krawędzi ekranu (poziomo, pionowo): poza paskiem, minimapą i slotami. */
+const ARROW_MX = 26, ARROW_MY = 56;
 
 /**
  * Wysokość komunikatów nad dolnymi blokami HUD-u (komunikat ekranu gry w ui/game-screen.ts, podpowiedź joysticka).
@@ -215,7 +207,7 @@ const ARROW_MX = 26, ARROW_MY = 52;
  */
 export function messageY(): number {
   const k = hudScale();
-  return k > 1 ? H - ARROW_MY * k - 27 : H - 40;
+  return k > 1 ? H - ARROW_MY * k - 27 : H - 47;
 }
 
 /**
@@ -250,13 +242,13 @@ function drawSecretArrows(r: Renderer, run: Run, hk: number): void {
     const s = Math.min((W / 2 - mx) / Math.max(1e-6, Math.abs(dx)), (H / 2 - my) / Math.max(1e-6, Math.abs(dy)));
     let ax = cx + dx * s, ay = cy + dy * s;
     const a = Math.atan2(dy, dx);
-    const text = t.col ? t.label : `${t.label} ${Math.round(Math.sqrt(d2(t.x, t.y)) / 10)}m`, tw = textWidth(text) * smallS() + 8;
+    const text = t.col ? t.label : `${t.label} ${Math.round(Math.sqrt(d2(t.x, t.y)) / 10)}m`, tw = textWidth(text) + 8;
     const labelAt = (): [number, number] => [Math.max(tw / 2 + 2, Math.min(W - tw / 2 - 2, ax - Math.cos(a) * 16)), ay - Math.sin(a) * 12 - 4];
     // Strzałka z napisem omija bloki w górnych rogach (karta bohatera, synergie, liczniki, minimapa) i baner (0.62, playtest:
     // „Wall 37m” leżało na ikonach synergii): przesunięcie w bok albo w dół, które jest mniejsze.
     for (let it = 0; it < 3; it++) {
       const [lx, ly] = labelAt();
-      const x0 = Math.min(ax - 8, lx - tw / 2), x1 = Math.max(ax + 8, lx + tw / 2), y0 = Math.min(ay - 8, ly - 2), y1 = Math.max(ay + 8, ly + 7.5);
+      const x0 = Math.min(ax - 8, lx - tw / 2), x1 = Math.max(ax + 8, lx + tw / 2), y0 = Math.min(ay - 8, ly - 2), y1 = Math.max(ay + 8, ly + 10);
       const R = [...TOP_RECTS, ...BANNER_RECT].find(([a0, b0, c0, d0]) => x0 < c0 && x1 > a0 && y0 < d0 && y1 > b0);
       if (!R) break;
       const down = R[3] + 2 - y0, side = ax < W / 2 ? R[2] + 4 - x0 : R[0] - 4 - x1;
@@ -276,82 +268,48 @@ function drawSecretArrows(r: Renderer, run: Run, hk: number): void {
     if (hintShowing()) continue;
     const [lx, ly] = labelAt();
     // Płytka o 1 px wyższa: kreska nad Ś (Ściana) wystawała nad nią.
-    tile(r, lx - tw / 2, ly - 2, tw, 9.5, undefined, 0.7);
-    drawText(r.g, text, lx, ly - 0.5, t.col ?? C.pink, { align: 'center', ...SMALL });
+    tile(r, lx - tw / 2, ly - 2, tw, 12, undefined, 0.8);
+    drawText(r.g, text, lx, ly - 1.5, t.col ?? C.pink, { align: 'center' });
   }
 }
 
-/** Karta bohatera (lewy górny róg): portret z poziomem, życie z tarczą, zasób, akt/głębia. Zwraca dolną krawędź. */
-function drawHeroCard(r: Renderer, run: Run, a: HudAnim): number {
-  const g = r.g, p = run.player, st = run.stats, { w, h, portrait: ps } = UI.card;
-  const x = UI.edge, y = UI.edge + UI.xpH;
-  tile(r, x, y, w, h);
-  // Portret (przycięty do gniazda) i plakietka poziomu z błyskiem przy awansie.
-  const px = x + 3, py = y + 3;
-  iconSlot(r, px, py, ps, a.levelFlash > 0 ? UI.xp : UI.border, 0.45);
-  g.save();
-  g.beginPath(); g.rect(px, py, ps, ps); g.clip();
-  drawSprite(g, `${run.heroSprite}@0`, px + ps / 2, py + ps / 2 + 2);
-  g.restore();
-  const lv = `LV ${run.level}`, lw = textWidth(lv) * smallS() + 4, flash = a.levelFlash > 0 && (run.reduceFlash || a.levelFlash % 0.2 > 0.1);
-  r.roundRect(px + ps / 2 - lw / 2, py + ps - 4, lw, 7, 1.5, flash ? C.teal : C.black);
-  r.roundFrame(px + ps / 2 - lw / 2, py + ps - 4, lw, 7, 1.5, UI.xp, UI.line);
-  drawText(g, lv, px + ps / 2, py + ps - 4.5, a.levelFlash > 0 ? C.white : UI.xp, { align: 'center', scale: smallS() });
-  // Życie: aktualna i maksymalna wartość na pasku, ślad utraconego życia, tarcza jako cienka linia pod spodem.
-  const bx = px + ps + 4, bw = x + w - 3 - bx;
-  meter(r, bx, py, bw, 8, a.hp, UI.life, a.hpTrail, UI.lifeTrail);
-  if (a.hitFlash > 0 && !run.reduceFlash) r.withAlpha(a.hitFlash / 0.18 * 0.7, () => r.roundRect(bx, py, bw, 8, 1, C.white));
-  if (run.healGlow > 0) r.withAlpha(Math.min(1, run.healGlow * 2), () => r.roundFrame(bx - 0.5, py - 0.5, bw + 1, 9, 1, C.lime, 0.75));
-  if (p.shield > 0) r.rect(bx, py + 8.5, bw * Math.min(1, p.shield / st.maxHp), 1, C.cyan);
-  drawText(g, hpText(p.hp, st.maxHp, ' / '), bx + bw / 2, py + 0.3, C.white, { align: 'center', scale: 0.75, outline: C.black });
+/** Lewa część paska: poziom, życie i pod nim cienki zasób (układ w skali 1 od lewego górnego rogu paska). */
+function drawLife(r: Renderer, run: Run, a: HudAnim): void {
+  const g = r.g, p = run.player, st = run.stats, y = UI.xpH + 3, flash = a.levelFlash > 0;
+  drawText(g, `LV ${run.level}`, 25, y + 0.5, flash ? C.white : UI.xp, { align: 'center', scale: 1.35 });
+  const bx = 50, bw = STRIP.life - bx - 4, low = p.hp / st.maxHp < 0.3;
+  meter(r, bx, y - 0.5, bw, 14, a.hp, UI.life, a.hpTrail, UI.lifeTrail);
+  if (a.hitFlash > 0 && !run.reduceFlash) r.withAlpha(a.hitFlash / 0.18 * 0.7, () => r.roundRect(bx, y - 0.5, bw, 14, 1, C.white));
+  r.roundFrame(bx, y - 0.5, bw, 14, 1, run.healGlow > 0 ? C.lime : low ? C.yellow : C.lavender, 0.75);
+  if (p.shield > 0) r.rect(bx + 1, y + 0.5, (bw - 2) * Math.min(1, p.shield / st.maxHp), 2, C.cyan);
+  drawText(g, hpText(p.hp, st.maxHp, ' / '), bx + bw / 2, y - 0.8, C.white, { align: 'center', scale: 1.2, outline: C.black });
   if (a.hitT > 0) {
     const t = `-${fmt(Math.round(a.hitAmt))}`, up = (0.9 - a.hitT) * 4;
-    r.withAlpha(Math.min(1, a.hitT * 3), () => drawText(g, t, x + w + 3, py - up, C.red, { outline: C.black }));
+    r.withAlpha(Math.min(1, a.hitT * 3), () => drawText(g, t, bx + bw / 2, UI.xpH + STRIP.h + 4 - up, C.red, { align: 'center', scale: 1.2, outline: C.black }));
   }
-  // Zasób bohatera: płaski pasek z nazwą i wartością.
-  const res = run.hero.resource, fr = resFrac(run), ry = py + 11;
-  const hot = res.kind === 'heat' && run.res > BAL.resource.heat.burnFrom;
-  meter(r, bx, ry, bw, 6, fr, RES_COL[res.kind]);
-  if (res.kind === 'heat') r.rect(bx + (bw * BAL.resource.heat.burnFrom) / resMax(run), ry, 0.5, 6, C.yellow);
-  if (fr >= 0.99) r.withAlpha(0.25, () => r.roundRect(bx, ry, bw, 6, 1, C.white));
-  drawText(g, `${res.name} ${Math.floor(run.res)}`, bx + 2, ry - 1, hot ? C.yellow : C.white, SMALL);
-  // Druga linia: akt i głębia (drugorzędnie) i Pakt jako krótki dopisek.
-  const ex = run.expedition;
-  let lx = bx;
-  for (const [text, col] of [[ex ? `Akt ${ex.act}, głębia ${run.depth}` : `Głębia ${run.depth}`, UI.textDim], [run.pactLevel ? `Pakt ${run.pactLevel}` : '', C.red]] as const) {
-    if (!text) continue;
-    // Dopiski, które nie mieszczą się w karcie, są pomijane (pełna informacja jest w pauzie).
-    const tw = textWidth(text) * smallS();
-    if (lx + tw > x + w - 2) break;
-    drawText(g, text, lx, ry + 6.5, col, SMALL);
-    lx += tw + 4;
-  }
-  return y + h;
+  const res = run.hero.resource, fr = resFrac(run), hot = res.kind === 'heat' && run.res > BAL.resource.heat.burnFrom;
+  meter(r, bx, y + 15, bw, 4, fr, hot ? C.yellow : RES_COL[res.kind]);
 }
 
-/** Odbicie (Takezo), Szał (Borgun), Przepływ i błogosławieństwa kapliczek: małe wskaźniki pod kartą bohatera. Zwraca dolną krawędź. */
-function drawStatusRow(r: Renderer, run: Run, x: number, y: number): [number, number] {
-  const chips: { text: string; col: number; frac: number }[] = [];
-  // Mikiri (Takezo): stała szansa na odbicie jako pierwszy wskaźnik (w karcie bohatera nachodziła na nazwę zasobu, playtest 0.62).
-  const parry = run.parryChance();
-  if (parry > 0) chips.push({ text: `Parry ${Math.round(parry * 100)}%`, col: C.cyan, frac: 1 });
-  if (run.rageT > 0) chips.push({ text: `Szał ${Math.ceil(run.rageT)}s`, col: UI.threat, frac: Math.min(1, run.rageT / Math.max(run.rageT, run.rageMax)) });
-  if (run.inBanner) chips.push({ text: `Banner +${Math.round(BAL.eliteTraits.bannerTaken * 100)}% dmg taken`, col: UI.threat, frac: 1 });
-  if (run.flowT > 0) chips.push({ text: run.flowT === Infinity ? 'Flow' : `Flow ${Math.ceil(run.flowT)}s`, col: C.cyan, frac: run.flowT === Infinity ? 1 : run.flowT / run.flowMax });
-  for (const b of run.buffs) chips.push({ text: Number.isFinite(b.t) ? `${b.name} ${Math.ceil(b.t)}s` : b.name, col: UI.reward, frac: 1 });
-  if (!chips.length) return [y - UI.gap - 1, x];
-  const maxX = UI.edge + UI.card.w + 60;
-  let cx = x, right = x;
-  for (const c of chips) {
-    const w = textWidth(c.text) * smallS() + 8;
-    if (cx > x && cx + w > maxX) { cx = x; y += 11; }
-    tile(r, cx, y, w, 10, c.col);
-    if (c.frac < 1) r.rect(cx + 1, y + 8.5, (w - 2) * c.frac, 0.75, c.col);
-    drawText(r.g, c.text, cx + w / 2, y + 0.5, c.col, { align: 'center', ...SMALL });
-    right = Math.max(right, cx + w);
-    cx += w + UI.gap;
+/** Rzeczy na czas pod paskiem, każda w swoim wierszu (Szał, premie, wydarzenie poziomu, kombo). Zwraca dolną krawędź i prawą. */
+function drawTimed(r: Renderer, run: Run, x: number, y: number): [number, number] {
+  const rows: { text: string; col: number }[] = [], ev = run.levelEvent;
+  if (run.inBanner) rows.push({ text: `Banner +${Math.round(BAL.eliteTraits.bannerTaken * 100)}% dmg taken`, col: UI.threat });
+  if (ev) rows.push({ text: `${LEVEL_EVENTS[ev.id].name} ${Math.ceil(ev.t)}s`, col: LEVEL_EVENTS[ev.id].color });
+  if (run.rageT > 0) rows.push({ text: `Szał ${Math.ceil(run.rageT)}s`, col: C.salmon });
+  if (Number.isFinite(run.flowT) && run.flowT > 0) rows.push({ text: `Flow ${Math.ceil(run.flowT)}s`, col: C.cyan });
+  for (const b of run.buffs) if (Number.isFinite(b.t)) rows.push({ text: `${b.name} ${Math.ceil(b.t)}s`, col: UI.reward });
+  if (run.combo >= 10) rows.push({ text: `Combo ${run.combo} (+${Math.round((comboGoldMul(run) - 1) * 100)}% gold)`, col: UI.reward });
+  let right = x;
+  for (const c of rows) {
+    const w = textWidth(c.text) + 10;
+    r.withAlpha(0.8, () => r.rect(x, y, w, 13, C.black));
+    r.rect(x, y, 2, 13, c.col);
+    drawText(r.g, c.text, x + 6, y + 0.5, c.col);
+    right = Math.max(right, x + w);
+    y += 14;
   }
-  return [y + 10, right];
+  return [y, right];
 }
 
 /** Cel poziomu jednym napisem; `kills` = liczba zabójstw (rysowana z ikoną czaszki). */
@@ -365,197 +323,101 @@ function objectiveInfo(run: Run): { text: string; kills: boolean } {
   return { text, kills };
 }
 
-/**
- * Środek górnej krawędzi: zegar, cel albo pasek bossa, wydarzenie i kombo. Zwraca dolną krawędź (baner pod spodem).
- * `left` / `right`: krawędzie bloków w górnych rogach (większy HUD) — pasek bossa z czaszką mieści się między nimi.
- */
-function drawCenter(r: Renderer, run: Run, a: HudAnim, left: number, right: number): number {
-  const g = r.g, cx = W / 2;
-  drawText(g, fmtTime(run.time), cx, UI.edge + UI.xpH - 1, C.white, { align: 'center', scale: 1.5, ...OUT });
-  let y = UI.edge + UI.xpH + 15;
+/** Środek paska: cel mapy dużym napisem z czasem i postępem albo boss z życiem (układ w skali 1, środek w `cx`). */
+function drawGoal(r: Renderer, run: Run, cx: number): void {
+  const g = r.g, w = STRIP.goal, y = UI.xpH + 1, x = cx - w / 2;
   if (run.boss) {
-    const b = run.boss, bw = Math.min(150, 2 * (right - 2 - cx), 2 * (cx - left - 13));
-    drawText(g, run.bossTitle ?? run.levelInfo.bossName, cx, y - 1, C.salmon, { align: 'center', ...SMALL });
-    meter(r, cx - bw / 2, y + 7, bw, 5, b.hp / b.maxHp, C.pink);
-    drawSprite(g, 'ui_skull', cx - bw / 2 - 8, y + 9.5);
-    y += 15;
-    // Boss słabnie (długa walka): mnożnik w osobnej linii pod paskiem (nad paskiem nachodził na nazwę bossa).
-    const soft = run.dungeon ? 1 : run.bossSoftMul(b);
-    if (soft > 1) { drawText(g, `Weakened x${soft.toFixed(1)}`, cx, y - 1, C.yellow, { align: 'center', ...SMALL }); y += 8; }
-    const res = run.resistOf(b);
-    if (res) { drawText(g, `Resists: ${ELEMENTS[res].name}`, cx, y - 1, ELEMENTS[res].color, { align: 'center', ...SMALL }); y += 8; }
-  } else if (!run.bossSpawned && !run.scripted) {
-    const { text, kills } = objectiveInfo(run), bw = 92;
-    meter(r, cx - bw / 2, y, bw, 3, run.objectiveProgress(), UI.reward);
-    const tw = textWidth(text) * smallS() + (kills ? 10 : 0);
-    if (kills) drawSprite(g, 'ui_skull', cx - tw / 2 + 3, y + 8.5);
-    drawText(g, text, cx + (kills ? 5 : 0), y + 4, UI.text, { align: 'center', ...SMALL });
-    y += 14;
+    const b = run.boss, soft = run.dungeon ? 1 : run.bossSoftMul(b), res = run.resistOf(b);
+    const name = `${tr(run.bossTitle ?? run.levelInfo.bossName)}${soft > 1 ? ` x${soft.toFixed(1)}` : ''}`;
+    drawText(g, name, cx, y, soft > 1 ? C.yellow : C.salmon, { align: 'center', scale: Math.min(1, w / textWidth(name)) });
+    meter(r, x, y + 13, w, 8, b.hp / b.maxHp, C.hotpink);
+    // Odporność bossa: znak żywiołu na końcu paska (nazwa w pauzie i na mapie).
+    if (res) { r.rect(x + w - 9, y + 13, 9, 8, C.black); r.rect(x + w - 7, y + 15, 5, 4, ELEMENTS[res].color); }
+    return;
   }
-  // Wydarzenie poziomu (stałe, z czasem) i kombo (pojawia się i wygasza) obok siebie.
-  const ev = run.levelEvent;
-  const items: [string, number, number][] = [];
-  if (ev) items.push([`${LEVEL_EVENTS[ev.id].name} ${Math.ceil(ev.t)}s`, LEVEL_EVENTS[ev.id].color, 1]);
-  if (a.combo > 0.02) items.push([a.comboText, UI.reward, a.combo]);
-  const ws = items.map(([t]) => textWidth(t) * smallS() + 8), total = ws.reduce((s, w) => s + w, 0) + UI.gap * 2 * (items.length - 1);
-  // Większy HUD: gdy obok siebie nie mieszczą się między blokami w rogach, jedna pod drugą.
-  const stack = hudScale() > 1 && items.length > 1 && total > 2 * Math.min(cx - left, right - cx) - 2 * UI.gap;
-  let lx = cx - total / 2;
-  items.forEach(([t, col, al], i) => {
-    // Etykieta wsuwa się lekko z góry przy pojawieniu się i odjeżdża przy wygaszaniu.
-    if (stack) { label(r, t, cx, y - (1 - al) * 3, col, al); y += i < items.length - 1 ? 11 : 0; return; }
-    label(r, t, lx + ws[i] / 2, y - (1 - al) * 3, col, al);
-    lx += ws[i] + UI.gap * 2;
-  });
-  return y + (items.length ? 10 : 0);
+  if (run.bossSpawned || run.scripted) return;
+  const { text, kills } = objectiveInfo(run), time = fmtTime(run.time), side = textWidth(time) + 6, skull = kills ? 18 : 0;
+  const sc = Math.min(1.5, (w - side - skull) / textWidth(text));
+  if (kills) drawSprite(g, 'ui_skull', x + 7, y + 9);
+  drawText(g, text, x + skull, y + 9 - 6 * sc, C.white, { scale: sc });
+  drawText(g, time, x + w, y + 3, C.lgray, { align: 'right' });
+  meter(r, x, y + 18, w, 4, run.objectiveProgress(), UI.reward);
 }
 
-/**
- * Zabójstwa i złoto w jednym wierszu (prawy górny róg, szerokość minimapy). Zwraca lewą i dolną krawędź. W Ekspedycji bez
- * zabójstw całego runu: drugi licznik z czaszką obok celu mapy („187 / 680”) mylił (playtest 0.62); suma jest na ekranie końca.
- */
-function drawCounters(r: Renderer, run: Run, a: HudAnim): [number, number] {
-  const g = r.g, y = UI.edge + UI.xpH, right = W - UI.edge;
-  const kills = run.mode === 'expedition' ? '' : fmt(run.kills), gold = fmt(Math.floor(a.goldShown));
-  const kw = kills ? textWidth(kills) * smallS() : 0, gw = textWidth(gold) * smallS();
-  const x = right - Math.max(kw + gw + 34, UI.minimap.w);
-  tile(r, x, y, right - x, 11);
-  if (kills) {
-    drawSprite(g, 'ui_skull', x + 7, y + 5.5);
-    drawText(g, kills, x + 13, y + 1.5, UI.text, SMALL);
-  }
-  const gx = right - 4 - gw;
-  if (a.goldFlash > 0) r.withAlpha(a.goldFlash, () => r.roundRect(gx - 1, y + 1.5, gw + 2, 8, 1, C.gold));
-  drawSprite(g, 'coin', gx - 6, y + 5.5);
-  drawText(g, gold, right - 4, y + 1.5, a.goldFlash > 0.2 ? C.white : UI.reward, { align: 'right', ...SMALL });
-  return [x, y + 11];
-}
-
-/** Panel zadania (pod minimapą): nazwa, nagroda, postęp i pasek czasu. */
+/** Panel zadania (pod minimapą): nazwa, postęp i pasek czasu. */
 function drawTask(r: Renderer, run: Run, x: number, y: number, w: number): void {
-  const t = run.task!, g = r.g, rw = REWARD_LABEL[t.def.reward];
-  tile(r, x, y, w, 24, t.started ? C.cyan : undefined);
-  drawText(g, t.def.name, x + 3, y + 0.5, C.cyan, SMALL);
-  drawText(g, rw.name, x + w - 3, y + 0.5, rw.color, { align: 'right', ...SMALL });
-  drawText(g, taskStatus(run), x + 3, y + 8, UI.textHi, SMALL);
-  meter(r, x + 3, y + 18, w - 6, 3, t.life / t.max, t.started && t.life < 5 ? UI.threat : C.cyan);
+  const t = run.task!, g = r.g;
+  tile(r, x, y, w, 32, t.started ? C.cyan : undefined, 0.85);
+  drawText(g, t.def.name, x + 5, y + 1, C.cyan, { scale: Math.min(1, (w - 10) / textWidth(t.def.name)) });
+  drawText(g, taskStatus(run), x + 5, y + 12, UI.textHi, { scale: Math.min(1, (w - 10) / textWidth(taskStatus(run))) });
+  meter(r, x + 5, y + 25, w - 10, 4, t.life / t.max, t.started && t.life < 5 ? UI.threat : C.cyan);
 }
 
-/** Szerokość bloku broni i pasywek (z mocą bossa i relikwiami) w skali 1, od lewej krawędzi gniazd. */
-function inventoryW(run: Run): number {
-  const S = UI.slot, step = S + UI.gap;
-  return Math.max(BAL.weaponSlots * step - UI.gap, run.power ? BAL.weaponSlots * step + 3 + S : 0, run.relics.length ? BAL.passiveSlots * step + 3 + run.relics.length * step - UI.gap : 0);
-}
-
-/**
- * Bronie (górny rząd) i pasywki (dolny rząd): ikony, poziom w rogu, puste gniazda przygaszone bez ramek.
- * `k`: skala bloku (rozmiar HUD-u) wokół lewego dolnego rogu — do obszaru dotyku plakietki plecaka.
- */
-function drawInventory(r: Renderer, run: Run, touch: boolean, k: number): void {
-  const g = r.g, S = UI.slot, step = S + UI.gap;
-  const y1 = H - UI.edge - 2 * S - UI.gap, y2 = H - UI.edge - S;
-  for (let i = 0; i < BAL.weaponSlots; i++) {
-    const w = run.weapons[i], x = UI.edge + i * step;
-    if (!w) { iconSlot(r, x, y1, S, undefined, 0.25); continue; }
-    iconSlot(r, x, y1, S, w.def.fused ? C.cyan : w.def.evolved ? UI.reward : UI.border);
-    drawSprite(g, w.def.icon, x + S / 2, y1 + S / 2);
-    const el = WEAPON_ELEMENT[w.def.id];
-    if (el && run.elemShapes) drawElemMark(r, el, x + 4, y1 + 4);
-    else if (el) { r.rect(x + 1.5, y1 + 1.5, 3, 3, C.black); r.rect(x + 2, y1 + 2, 2, 2, ELEMENTS[el].color); }
-    cornerTag(r, w.def.fused ? '+' : w.def.evolved ? '*' : String(w.level), x + S, y1 + S, w.def.fused ? C.cyan : w.def.evolved ? C.yellow : UI.textHi);
-  }
-  for (let i = 0; i < BAL.passiveSlots; i++) {
-    const pa = run.passives[i], x = UI.edge + i * step;
-    if (!pa) { iconSlot(r, x, y2, S, undefined, 0.25); continue; }
-    iconSlot(r, x, y2, S, UI.border);
-    drawSprite(g, passiveIcon(pa), x + S / 2, y2 + S / 2);
-    cornerTag(r, String(pa.level), x + S, y2 + S);
-  }
-  // Moc bossa: gniazdo za bronią, odnowienie od góry, poziom kreskami.
-  if (run.power) {
-    const def = BOSS_POWER_BY_ID[run.power.id], x = UI.edge + BAL.weaponSlots * step + 3;
-    iconSlot(r, x, y1, S, C.pink);
-    drawSprite(g, def.icon, x + S / 2, y1 + S / 2);
-    const fr = Math.max(0, Math.min(1, run.powerT / powerCd(run, def)));
-    if (fr > 0) r.withAlpha(0.6, () => r.rect(x, y1, S, S * fr, C.black));
-    for (let l = 0; l < run.power.level; l++) r.rect(x + 1 + l * 4, y1 - 3, 3, 1.5, C.pink);
-  }
-  // Relikwie (0.42): złote gniazda za pasywkami; Płaszcz przyciemnia się w czasie odnowienia.
-  run.relics.forEach((id, k) => {
-    const def = RELIC_BY_ID[id], x = UI.edge + BAL.passiveSlots * step + 3 + k * step;
-    if (!def) return;
-    iconSlot(r, x, y2, S, C.gold);
-    drawSprite(g, def.icon, x + S / 2, y2 + S / 2);
-    if (id === 'cloak' && run.cloakCd > 0) r.withAlpha(0.6, () => r.rect(x, y2, S, S * Math.min(1, run.cloakCd / BAL.relics.cloakCd), C.black));
+/** Moc bossa i Płaszcz (rzeczy, które się ładują) obok umiejętności; `x` = lewa krawędź pierwszego gniazda, `y` = dolna. */
+function drawCharging(r: Renderer, run: Run, x: number, y: number): void {
+  const S = 20, cells: [string, number, number][] = [];
+  if (run.power) { const def = BOSS_POWER_BY_ID[run.power.id]; cells.push([def.icon, C.pink, run.powerT / powerCd(run, def)]); }
+  if (run.relics.includes('cloak')) cells.push([RELIC_BY_ID.cloak.icon, C.gold, run.cloakCd / BAL.relics.cloakCd]);
+  cells.forEach(([icon, col, cd], i) => {
+    const cx = x + i * (S + 3), fr = Math.max(0, Math.min(1, cd));
+    iconSlot(r, cx, y - S, S, fr > 0 ? C.slate : col, 0.8);
+    r.withAlpha(fr > 0 ? 0.45 : 1, () => drawSprite(r.g, icon, cx + S / 2, y - S / 2));
+    if (fr > 0) r.rect(cx + 2, y - 3, (S - 4) * (1 - fr), 1.5, col);
   });
-  // Nowy przedmiot w plecaku: krótkie przypomnienie nad gniazdami; na dotyku plakietka otwiera plecak (core/input.ts).
+}
+
+/** Rząd broni w lewym dolnym rogu (pasywki pokazuje ekran budowy) i nad nim przypomnienie o nowym przedmiocie. */
+function drawWeapons(r: Renderer, run: Run, touch: boolean, k: number): void {
+  const g = r.g, S = STRIP.cell, y = H - UI.edge - S;
+  run.weapons.forEach((w, i) => {
+    const x = UI.edge + i * (S + 2);
+    iconSlot(r, x, y, S, w.def.fused ? C.cyan : w.def.evolved ? UI.reward : UI.border, 0.85);
+    drawSprite(g, w.def.icon, x + S / 2, y + S / 2);
+    const el = WEAPON_ELEMENT[w.def.id];
+    if (el && run.elemShapes) drawElemMark(r, el, x + 4, y + 4);
+    cornerTag(r, w.def.fused ? '+' : w.def.evolved ? '*' : String(w.level), x + S, y + S, w.def.fused ? C.cyan : w.def.evolved ? C.yellow : UI.textHi);
+  });
   TOUCH_BAG_PILL.on = false;
-  if (run.bag.some((it) => it.fresh)) {
-    const t = touch ? '! New item in your backpack (tap)' : '! Nowy przedmiot w plecaku (I)', tw = textWidth(t) * smallS() + 6;
-    // Wysokość 10: przy dużym tekście (smallS 0.85) napis wystawał o 1 px pod plakietkę.
-    tile(r, UI.edge, y1 - 12, tw, 10, C.lime);
-    drawText(g, t, UI.edge + 3, y1 - 11.5, C.lime, SMALL);
-    // Rysowane w bloku przesuniętym o −OX (szeroki ekran) i skalowanym wokół lewego dolnego rogu: obszar dotyku we współrzędnych ekranu.
-    if (touch) Object.assign(TOUCH_BAG_PILL, { on: true, x: UI.edge - OX, y: H - UI.edge + (y1 - 12 - (H - UI.edge)) * k, w: tw * k, h: 10 * k });
-  }
+  if (!run.bag.some((it) => it.fresh)) return;
+  const t = touch ? 'New item' : 'New item [I]', tw = textWidth(t) + 10, py = y - 17;
+  r.withAlpha(0.85, () => r.rect(UI.edge, py, tw, 14, C.black));
+  r.rect(UI.edge, py, 2, 14, C.lime);
+  drawText(g, t, UI.edge + 6, py + 1, C.lime);
+  // Rysowane w bloku przesuniętym o −OX (szeroki ekran) i skalowanym wokół lewego dolnego rogu: obszar dotyku we współrzędnych ekranu.
+  if (touch) Object.assign(TOUCH_BAG_PILL, { on: true, x: UI.edge - OX, y: H - UI.edge + (py - (H - UI.edge)) * k, w: tw * k, h: 14 * k });
 }
 
 /** Znaki gniazd umiejętności na dotyku (kolejność jak ABILITIES: od lewej). */
 const TOUCH_LABEL: Record<AbilitySlot, string> = { q: 'Q', e: 'E', dash: 'Dodge', ult: 'R' };
 
 /**
- * Pasek umiejętności: odnowienie przez przyciemnienie i licznik, ładunek R od dołu, jeden rozbłysk przy gotowości.
- * Rysowany w skali 1 pod przekształceniem płótna (rozmiar HUD-u `k`): na dotyku wokół prawego dolnego rogu (jak obszary
- * dotyku w core/input.ts), inaczej wokół środka dolnej krawędzi — odsunięty w prawo, gdy zachodziłby na gniazda broni
- * (prawa krawędź `invRight`, współrzędne interfejsu).
+ * Umiejętności w prawym dolnym rogu, tak samo na dotyku i z klawiaturą (miejsca z core/input.ts, skala 1 pod przekształceniem
+ * płótna). Gotowa = pełny kolor i jasna ramka, nieładowana = przygaszona ikona i duży licznik.
  */
-function drawAbilities(r: Renderer, run: Run, a: HudAnim, touch: boolean, k: number, invRight: number): void {
-  if (touch) { corner(r, 0, W + OX - 4, H - 4, k, () => drawAbilityBar(r, run, a, true, 0)); return; }
-  const half = (4 * UI.ability + 3 * UI.abilityGap) / 2 + 3, cx = Math.max(W / 2, invRight + 2 * UI.gap + half * k);
-  corner(r, 0, cx, H - UI.edge, k, () => drawAbilityBar(r, run, a, false, cx));
-}
-
-/** Gniazda umiejętności w skali 1 (pasek na środku `cx` albo na dotyku w miejscach z core/input.ts). */
-function drawAbilityBar(r: Renderer, run: Run, a: HudAnim, touch: boolean, cx: number): void {
-  const g = r.g;
-  const S = touch ? ABILITY_SLOT : UI.ability, step = S + UI.abilityGap;
-  const x0 = Math.round(cx - (4 * S + 3 * UI.abilityGap) / 2), y0 = H - UI.edge - S;
-  if (!touch) r.withAlpha(0.4, () => r.roundRect(x0 - 3, y0 - 4, 4 * step - UI.abilityGap + 6, S + 7, UI.radius + 1, C.black));
+function drawAbilities(r: Renderer, run: Run, a: HudAnim, touch: boolean): void {
+  const g = r.g, S = ABILITY_SLOT;
   ABILITIES.forEach((sl, i) => {
-    const ab = run.abilities[sl];
-    const [x, y] = touch ? abilitySlotPos(i, 1) : [x0 + i * step, y0];
-    const isUlt = sl === 'ult', ready = a.ready[sl];
-    iconSlot(r, x, y, S, ready ? (isUlt ? UI.reward : UI.border) : C.navy, 0.6);
+    const ab = run.abilities[sl], isUlt = sl === 'ult', ready = a.ready[sl], [x, y] = abilitySlotPos(i, 1);
+    r.withAlpha(0.9, () => r.roundRect(x, y, S, S, 3, ready ? C.slate : C.black));
     if (isUlt && !ready) {
-      const fr = Math.min(1, run.ultCharge / run.ultNeed());
-      r.withAlpha(0.5, () => r.rect(x + 1, y + S - 1 - (S - 2) * fr, S - 2, (S - 2) * fr, C.dbrown));
-      r.rect(x + 1, y + S - 1.5, (S - 2) * fr, 1, UI.reward);
+      const h = (S - 2) * Math.min(1, run.ultCharge / run.ultNeed());
+      r.withAlpha(0.7, () => r.rect(x + 1, y + S - 1 - h, S - 2, h, C.dbrown));
     }
-    drawSprite(g, ab.def.icon, x + S / 2, y + S / 2);
-    if (!isUlt && ab.cd > 0) {
-      const fr = Math.min(1, ab.cd / abilityMaxCd(run, sl));
-      r.withAlpha(0.5, () => r.rect(x + 0.5, y + 0.5, S - 1, S - 1, C.black));
-      r.withAlpha(0.35, () => r.rect(x + 0.5, y + 0.5, S - 1, (S - 1) * fr, C.black));
-      drawText(g, ab.cd.toFixed(ab.cd < 1 ? 1 : 0), x + S / 2, y + S / 2 - 6, C.white, { align: 'center', ...OUT });
-    }
-    if (isUlt && ab.activeT > 0) drawText(g, ab.activeT.toFixed(0), x + S / 2, y + S / 2 - 6, C.white, { align: 'center', ...OUT });
+    r.withAlpha(ready ? 1 : 0.35, () => drawSprite(g, ab.def.icon, x + S / 2, y + S / 2 - 2, { scale: 1.25 }));
+    r.roundFrame(x, y, S, S, 3, ready ? (isUlt ? UI.reward : C.white) : C.slate, ready ? 1.25 : 0.75);
+    const wait = isUlt ? (ab.activeT > 0 ? ab.activeT.toFixed(0) : ready ? '' : `${Math.floor((100 * run.ultCharge) / run.ultNeed())}%`) : ab.cd > 0 ? ab.cd.toFixed(ab.cd < 1 ? 1 : 0) : '';
+    if (wait) { const sc = isUlt && !ready ? 1 : 1.6; drawText(g, wait, x + S / 2, y + S / 2 - 3 - 6 * sc, C.white, { align: 'center', scale: sc, ...OUT }); }
     // Rozbłysk gotowości: jasna ramka rozszerza się i znika (raz, bez ciągłego migania).
     const f = a.readyFlash[sl];
     if (f > 0) {
-      const k = f / READY_FLASH, e = (1 - k) * 3;
-      r.withAlpha(k, () => r.roundFrame(x - e, y - e, S + 2 * e, S + 2 * e, UI.radius + e, isUlt ? C.yellow : C.white, 1));
-      r.withAlpha(k * 0.3, () => r.roundRect(x, y, S, S, UI.radius, C.white));
+      const k = f / READY_FLASH, e = (1 - k) * 4;
+      r.withAlpha(k, () => r.roundFrame(x - e, y - e, S + 2 * e, S + 2 * e, 3 + e, isUlt ? C.yellow : C.white, 1.25));
     }
-    // Klawisz: mała plakietka w lewym dolnym rogu; poziom umiejętności kreskami nad gniazdem.
-    // Na dotyku stały znak gniazda (Q, E, Unik, R), żeby samouczek i podpowiedzi mogły się do niego odwołać.
-    {
-      const kl = touch ? TOUCH_LABEL[sl] : sl === 'dash' && actionKey('dash') === 'Space' ? 'Spc' : actionKey(sl), kw = textWidth(kl) * smallS() + 3;
-      const kh = smallS() > 0.75 ? 7.5 : 6.5;
-      r.withAlpha(0.8, () => r.roundRect(x, y + S - kh, kw, kh, 1, C.black));
-      drawText(g, kl, x + 1.5, y + S - kh - (kh > 7 ? 2 : 1), ready ? C.white : UI.textDim, { scale: smallS() });
-    }
-    if (ab.def.maxLevel > 1) for (let l = 0; l < ab.level; l++) r.rect(x + 1 + l * 4, y - 2.5, 3, 1, UI.reward);
+    const kl = touch ? TOUCH_LABEL[sl] : sl === 'dash' && actionKey('dash') === 'Space' ? 'Spc' : actionKey(sl), kw = textWidth(kl) + 5;
+    r.roundRect(x + S / 2 - kw / 2, y + S - 12, kw, 12, 2, C.black);
+    drawText(g, kl, x + S / 2, y + S - 12, ready ? C.white : C.lavender, { align: 'center' });
   });
+  drawCharging(r, run, abilitySlotPos(0, 1)[0], H - UI.edge - S - 6);
 }
 
 /** Statystyki diagnostyczne (F3 lub `): klatki, czas aktualizacji, liczby encji i klawisze testowe. */
@@ -643,48 +505,54 @@ export function renderHud(run: Run, r: Renderer, loop: LoopStats, diag: boolean,
   const touch = input.lastDevice === 'touch';
   // Rozmiar HUD-u (Ustawienia → Czytelność): bloki w rogach skalowane wokół swojego narożnika, środek górnej krawędzi
   // (zegar, cel, pasek bossa, baner) bez zmian — omija bloki w rogach (krawędzie poniżej, współrzędne interfejsu).
-  const k = hudScale(), top = UI.edge + UI.xpH;
+  const k = hudScale(), top = UI.xpH + STRIP.h * k + 3;
   // Prostokąt bloku w skali 1 (x0, y0, x1, y1) przeliczony wokół narożnika (ax, top) i przesunięty o dx.
   const rect = (dx: number, ax: number, x0: number, y0: number, x1: number, y1: number) =>
     TOP_RECTS.push([dx + ax + (x0 - ax) * k, top + (y0 - top) * k, dx + ax + (x1 - ax) * k, top + (y1 - top) * k]);
   TOP_RECTS.length = BANNER_RECT.length = 0;
+  // Pasek przez całą szerokość okna; rośnie z rozmiarem HUD-u.
+  r.withAlpha(0.9, () => r.rect(-OX, UI.xpH, SW, STRIP.h * k, C.black));
+  r.rect(-OX, UI.xpH + STRIP.h * k, SW, 0.75, C.slate);
+  TOP_RECTS.push([-OX, 0, W + OX, UI.xpH + STRIP.h * k]);
+  corner(r, -OX, 0, UI.xpH, k, () => drawLife(r, run, a));
   corner(r, -OX, UI.edge, top, k, () => {
-    const cardBottom = drawHeroCard(r, run, a), sy = cardBottom + UI.gap + 1;
-    const [statusBottom, statusRight] = drawStatusRow(r, run, UI.edge, sy);
-    const synY = statusBottom + UI.gap + 1, synBottom = drawSynergyHud(r, run, UI.edge, synY, UI.card.w);
-    rect(-OX, UI.edge, UI.edge, top, UI.edge + UI.card.w, cardBottom);
-    if (statusBottom > sy) rect(-OX, UI.edge, UI.edge, sy, statusRight, statusBottom);
-    if (synBottom > synY) rect(-OX, UI.edge, UI.edge, synY, UI.edge + UI.card.w, synBottom);
+    const [bottom, right] = drawTimed(r, run, UI.edge, top);
+    if (bottom > top) rect(-OX, UI.edge, UI.edge, top, right, bottom);
   });
-  const leftX = -OX + UI.edge + UI.card.w * k;
-  // Bronie i pasywki: na dotyku blok mniejszy, gdy (z relikwiami) sięgałby pod przyciski umiejętności w prawym dolnym rogu.
-  const invW = inventoryW(run), invK = touch ? Math.min(k, (abilitySlotPos(0)[0] - 2 * UI.gap + OX - UI.edge) / invW) : k;
-  corner(r, -OX, UI.edge, H - UI.edge, invK, () => drawInventory(r, run, touch, invK));
+  corner(r, -OX, UI.edge, H - UI.edge, k, () => drawWeapons(r, run, touch, k));
 
   // Przyciski dotykowe (pauza, build, plecak) na lewo od liczników: w wierszu (środek ich omija) albo w kolumnie (większy HUD;
   // wtedy zachodzą na blok po prawej jak minimapa — baner też je omija). Dolna krawędź kolumny / wiersza (współrzędne ekranu).
   const btnX = Math.min(TOUCH_PAUSE.x, touchMenuPos(TOUCH_MENU.length - 1)[0]);
   const btnBottom = touchMenuPos(TOUCH_MENU.length - 1)[1] + TOUCH_PAUSE.s;
   if (touch) TOP_RECTS.push([btnX, TOUCH_PAUSE.y, TOUCH_PAUSE.x + TOUCH_PAUSE.s, btnBottom]);
-  let rightX = W + OX, taskBottom = top;
+  // Złoto przy prawej krawędzi paska; cel między blokiem życia a złotem (na dotyku: przyciskiem pauzy).
+  const gold = fmt(Math.floor(a.goldShown)), kills = run.mode === 'expedition' ? '' : fmt(run.kills);
+  corner(r, OX, W, UI.xpH, k, () => {
+    drawText(g, gold, W - 6, UI.xpH + 3, a.goldFlash > 0.2 ? C.white : UI.reward, { align: 'right', scale: 1.35 });
+    drawSprite(g, 'coin', W - 13 - textWidth(gold) * 1.35, UI.xpH + 11);
+  });
+  const lifeX = -OX + STRIP.life * k + 4, goldX = W + OX - (20 + textWidth(gold) * 1.35) * k, endX = (touch ? Math.min(goldX, btnX) : goldX) - 6;
+  const kg = Math.min(k, (endX - lifeX) / STRIP.goal), half = (STRIP.goal / 2) * kg, cx = Math.max(lifeX + half, Math.min(endX - half, W / 2));
+  corner(r, 0, cx, UI.xpH, kg, () => drawGoal(r, run, cx));
+  let taskBottom = top;
   corner(r, OX, W - UI.edge, top, k, () => {
-    const [cx, cb] = drawCounters(r, run, a);
-    let ry = cb + UI.gap;
+    let ry = top;
+    if (kills) { drawText(g, `Kills: ${kills}`, W - UI.edge, ry - 1, UI.text, { align: 'right', ...OUT }); ry += 13; }
     const mw = UI.minimap.w;
     if (minimap) { drawMinimap(r, run, W - UI.edge - mw, ry, mw, UI.minimap.h); ry += UI.minimap.h + UI.gap; }
-    // Krawędź liczników z minimapą (panel zadania niżej, z dala od środka górnej krawędzi i banera).
-    rightX = OX + W - UI.edge + (cx - (W - UI.edge)) * k;
-    rect(OX, W - UI.edge, cx, top, W - UI.edge, ry);
+    // Krawędź minimapy (panel zadania niżej, z dala od środka górnej krawędzi i banera).
+    if (minimap) rect(OX, W - UI.edge, W - UI.edge - mw, top, W - UI.edge, ry);
     if (run.task) {
       // Kolumna przycisków dotykowych (bez minimapy stałaby na panelu, który jest szerszy): panel pod kolumną.
       if (touch && touchColumn()) ry = Math.max(ry, top + (btnBottom + UI.gap - top) / k);
-      drawTask(r, run, W - UI.edge - 96, ry, 96);
-      rect(OX, W - UI.edge, W - UI.edge - 96, ry, W - UI.edge, ry + 24);
-      ry += 24 + UI.gap;
+      drawTask(r, run, W - UI.edge - 110, ry, 110);
+      rect(OX, W - UI.edge, W - UI.edge - 110, ry, W - UI.edge, ry + 32);
+      ry += 32 + UI.gap;
     }
     taskBottom = top + (ry - top) * k;
   });
-  const centerBottom = drawCenter(r, run, a, leftX, touch ? Math.min(rightX, btnX) : rightX);
+  const centerBottom = top;
 
   // Baner (zapowiedzi, fazy bossa, elity): wąska wstęga tuż pod środkowym blokiem, wsuwa się i znika. Wysoko, z dala od
   // głowy bohatera, nad którą wylatują napisy serii zabójstw (wcześniej nachodziły na baner).
@@ -706,7 +574,7 @@ export function renderHud(run: Run, r: Renderer, loop: LoopStats, diag: boolean,
 
   // Po banerze: strzałki sekretów omijają bloki HUD-u i baner.
   drawSecretArrows(r, run, k);
-  drawAbilities(r, run, a, touch, k, -OX + UI.edge + invW * invK);
+  corner(r, 0, W + OX - 4, H - 4, k, () => drawAbilities(r, run, a, touch));
 
   // Sterowanie dotykowe: przyciski pauzy, buildu i plecaka oraz wirtualny joystick (gdy palec jest na ekranie).
   if (touch) {
@@ -744,7 +612,7 @@ export function renderHud(run: Run, r: Renderer, loop: LoopStats, diag: boolean,
     if (s) {
       const dx = s.x - s.ox, dy = s.y - s.oy, d = Math.hypot(dx, dy), k = d > STICK_R ? STICK_R / d : 1;
       stick(s.ox, s.oy, dx * k, dy * k, 1);
-    } else stick(UI.edge + STICK_R + 14 - OX, H - UI.edge - (2 * UI.slot + UI.gap) * invK - 32, 0, 0, 0.3); // nad slotami broni
+    } else stick(UI.edge + STICK_R + 14 - OX, H - UI.edge - (STRIP.cell + 20) * k - 30, 0, 0, 0.3); // nad rzędem broni
     if (!s && run.time < 6 && !hintShowing()) {
       // Większy HUD: nad komunikatem ekranu gry (messageY), który stoi nad dolnymi blokami.
       drawText(g, 'Dotknij lewej połowy ekranu i przesuń, żeby chodzić', W / 2, k > 1 ? messageY() - 10 : H - 60, C.lavender, { align: 'center', ...OUT });

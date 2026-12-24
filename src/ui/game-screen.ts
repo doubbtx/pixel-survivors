@@ -592,7 +592,7 @@ export class GameScreen implements Screen {
   }
 
   private peekBtn(i: number): [number, number, number, number] {
-    return [4 + i * 74, H - 16, 72, 14];
+    return [4 + i * 74, H - 20, 72, 18];
   }
 
   private renderPeekBar(r: Renderer): void {

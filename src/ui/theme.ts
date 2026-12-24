@@ -34,12 +34,8 @@ export const UI = {
   threat: C.red,
   /** Rozmiary elementów. */
   xpH: 2,
-  card: { w: 108, h: 31, portrait: 25 },
-  slot: 18,
-  ability: 24,
-  abilityGap: 3,
+  ability: 32,
   minimap: { w: 70, h: 44 },
-  synIcon: 12,
 } as const;
 
 /** Małe napisy HUD (3/4 rozmiaru, czarny obrys). */
