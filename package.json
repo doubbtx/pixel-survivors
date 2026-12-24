@@ -1,7 +1,7 @@
 {
   "name": "pixel-survivors",
   "private": true,
-  "version": "0.65.0",
+  "version": "0.65.1",
   "type": "module",
   "scripts": {
     "test": "node scripts/save.test.cjs",
@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "bot": "node scripts/bot.cjs",
+    "full": "node scripts/full.cjs",
     "layout": "node scripts/layout.cjs",
     "icons": "node scripts/icons.cjs",
     "store": "node scripts/store.cjs"

@@ -3,12 +3,14 @@ const assert = require('node:assert/strict');
 
 const key = 'pixel-survivors-save';
 const backup = key + '-backup';
-let server, save, Run, featsOnBoss, store;
+let server, save, Run, featsOnBoss, newExpedition, spawnEnemy, store;
 before(async () => {
   const { createServer } = await import('vite');
   server = await createServer({ server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
   save = await server.ssrLoadModule('/src/core/save.ts');
   ({ Run } = await server.ssrLoadModule('/src/game/run.ts'));
+  ({ newExpedition } = await server.ssrLoadModule('/src/data/expedition.ts'));
+  ({ spawnEnemy } = await server.ssrLoadModule('/src/systems/spawner.ts'));
   ({ featsOnBoss } = await server.ssrLoadModule('/src/systems/feats.ts'));
 });
 after(async () => { await server?.close(); });
@@ -118,4 +120,58 @@ test('kolejny zapis przed pojawieniem się bossa zachowuje czas i HP', () => {
   assert.equal(again.stage.bossElapsed, 38);
   assert.equal(again.stage.bossHpFrac, 0.25);
   assert.equal(run.toSnapshot(2, false).stage, undefined);
+});
+
+/** Zapis i wczytanie jak w grze: przez JSON (Infinity nie przetrwa go samo z siebie). */
+const again = (run, inProgress = true) => Run.fromSnapshot(JSON.parse(JSON.stringify(run.toSnapshot(run.depth, inProgress))));
+
+test('wznowienie zachowuje premie poziomu, tarczę i jednorazowe losowania', () => {
+  const run = new Run('kestra', 'endless');
+  run.buffs.push({ name: 'Moc run', stats: { might: 0.5 }, t: Infinity }, { name: 'Lekkość', stats: { speedBonus: 0.5 }, t: 7 });
+  run.recomputeStats();
+  run.player.shield = 12;
+  run.swordRolled = true;
+  run.minibossT = 33;
+  const back = again(run);
+  assert.deepEqual(back.buffs, run.buffs);
+  assert.equal(back.stats.might, run.stats.might);
+  assert.equal(back.player.shield, 12);
+  assert.equal(back.swordRolled, true);
+  assert.equal(back.minibossT, 33);
+});
+
+test('wielokrotne wznowienie nie leczy o premię maks. HP', () => {
+  let run = new Run('kestra', 'expedition');
+  run.expedition = newExpedition(0, 0, true);
+  run.expedition.path.push(0);
+  run.expedition.blessing = { id: 'vigor', maps: 3 };
+  run.startLevel(1);
+  const max = run.stats.maxHp;
+  run.player.hp = 20;
+  for (const inProgress of [true, true, false, false]) {
+    run = again(run, inProgress);
+    assert.equal(run.stats.maxHp, max);
+    assert.equal(run.player.hp, 20);
+  }
+  // Posiłek z obozu wybrany na mapie po zapisanym poziomie: +40 raz, jak przy zwykłym wejściu na mapę.
+  run.expedition.camp = 'feast';
+  run = again(run, false);
+  assert.equal(run.player.hp, 60);
+  run = again(run, false);
+  assert.equal(run.player.hp, 60);
+});
+
+test('miniboss: zabity nie wraca po wznowieniu, żywy wraca (na Polowaniu z ułamkiem HP)', () => {
+  const run = new Run('kestra', 'expedition');
+  run.expedition = newExpedition(0, 0, true);
+  run.expedition.path.push(0);
+  run.startLevel(1);
+  run.minibossDone = true;
+  run.eliteKills = 3;
+  assert.equal(again(run).minibossDone, true);
+  assert.equal(again(run).eliteKills, 3);
+  const e = spawnEnemy(run, 'boarking', 50, 0, { elite: [] });
+  e.hp = e.maxHp / 4;
+  assert.equal(again(run).minibossDone, false);
+  assert.equal(again(run).huntHpFrac, 0.25);
 });

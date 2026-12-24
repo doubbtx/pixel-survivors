@@ -2,6 +2,7 @@ import { W, H, type Renderer } from '../core/renderer';
 import type { Input } from '../core/input';
 import { C } from '../core/palette';
 import { drawText, wrapText, textWidth, DESC, descS, descLH, smallS } from '../core/font';
+import { tr } from '../core/i18n';
 import { sfx } from '../core/audio';
 import { drawSprite } from '../gfx/sprites';
 import { WEAPON_BY_ID, FUSIONS, maxLevel, describeLevel, evolvesOf, roleInfo } from '../data/weapons';
@@ -157,7 +158,7 @@ export class BuildView {
       const lost = fusionAugments(d).lost.filter((a) => run.aug(a.id)).map((a) => a.name);
       head('Fuzja', C.pink);
       recipe(r, x, y, [WEAPON_BY_ID[f.a].icon, true], [WEAPON_BY_ID[f.b].icon, true], d.icon);
-      drawText(g, `${WEAPON_BY_ID[f.a].name} +`, x + 86, y, C.white, SMALL);
+      drawText(g, `${tr(WEAPON_BY_ID[f.a].name)} +`, x + 86, y, C.white, SMALL);
       drawText(g, WEAPON_BY_ID[f.b].name, x + 86, y + 9, C.white, SMALL);
       y += 22;
       text(FUSION_RULES, C.lavender);

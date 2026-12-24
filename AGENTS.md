@@ -352,18 +352,23 @@ Pule obiektów + spatial hash (cel: 60 FPS przy ~1000 wrogach i ~2000 pocisków)
 
 Przed zmianami sprawdź odpowiednie fragmenty [PROJECT.md](PROJECT.md), gdzie opisano stan gry i plan rozwoju.
 Nowe funkcje i zmiany progresji porównaj z wizją w [PRODUCT.md](PRODUCT.md).
+Przed zmianą przeczytaj w [MISTAKES.md](MISTAKES.md) wpisy o danym obszarze, a po naprawie powtarzalnego błędu dopisz wniosek.
 
 ## Testowanie
 
 - Porównanie balansu obu trybów na stałych ziarnach opisuje [BALANCE.md](BALANCE.md).
 
-- `npm test` sprawdza migracje, ochronę zapisu i wznowienie etapu w obu trybach.
+- `npm test` sprawdza migracje, ochronę zapisu i wznowienie etapu w obu trybach (premie, HP, minibossy).
 
 - Bot testowy (najpierw `npm run dev`): `node scripts/bot.cjs bot=endless runs=7 time=240 turbo=6` (wszyscy bohaterowie),
   `bot=expedition hero=borgun runs=1 time=5400 turbo=8 god=1 fresh=1` (cała wyprawa jako nowy gracz, lista odblokowań w raporcie),
   `bot=tutorial turbo=2` (samouczek), `lang=pl` (braki tłumaczeń po polsku), `shots=N` (zrzuty co N s do /tmp/bot-shots).
   Raport: runy, błędy, braki tłumaczeń (`missing`), najwolniejszy krok, odwiedzone stany. Kod 1 przy błędach albo brakach.
   W trakcie testu nie zmieniaj plików src (HMR przeładuje stronę i przerwie bota).
+- Pełny test (najpierw `npm run dev`): `node scripts/full.cjs mode=expedition` (wszyscy bohaterowie do końca aktu 4) i
+  `mode=endless time=2400`. Gra bez czekania na klatki (cała wyprawa w ok. 2 min), wciska losowe klawisze w sklepie, kowadle
+  i ekwipunku, porównuje stan po wznowieniu zapisu, szuka NaN, zacięć i wyjątków. Kod 1 przy problemach. Po zmianach w `Run`,
+  zapisie albo trybach. Bot jest nietykalny, więc nie mierzy trudności.
 - Test układu (najpierw `npm run dev`): `node scripts/layout.cjs` (oba języki, `lang=pl`, `only=menu|game`) przechodzi ekrany menu
   i gry i zgłasza napisy poza ekranem, wystające poza okno / kafelek / przycisk albo nachodzące na inne; zrzuty w
   /tmp/layout-shots. Po każdej zmianie UI albo nowych tekstach (polskie są dłuższe). Kod 1 przy problemach.

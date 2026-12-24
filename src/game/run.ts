@@ -182,7 +182,15 @@ export interface RunSnapshot {
   stage?: { time: number; kills: number; eliteT: number; nextEvent: number; bossHpFrac: number; nextBossAt?: number; revivesUsed?: number;
     feat?: Run['feat']; killTimes?: number[]; bossElapsed?: number;
     timers?: Record<AbilitySlot, { cd: number; activeT: number }>; iframes?: number;
+    /** Premie poziomu (błogosławieństwo, obóz, kapliczki, Moc run); `t` null = do końca poziomu (JSON nie zapisuje Infinity). */
+    buffs?: { name: string; stats: Partial<Stats>; t: number | null }[];
+    /** Miniboss i jednorazowe losowania poziomu: bez nich wznowienie dawałoby nagrody drugi raz. */
+    mini?: { t: number; done: boolean; killed: boolean; hpFrac: number; paused: number }; eliteKills?: number; swordRolled?: boolean;
   };
+  /** Maks. HP w chwili zapisu: wznowienie nie leczy o premie, które gracz już miał. */
+  maxHp?: number;
+  /** Tarcza: przechodzi między poziomami, więc także przez zapis. */
+  shield?: number;
   /** Mapa i pozycja Ekspedycji. */
   expedition?: ExpeditionState;
   /** Średni DPS (siła buildu, BAL.power) — żeby po wczytaniu wrogowie nie byli na chwilę za słabi. */
@@ -2433,9 +2441,11 @@ export class Run {
   toSnapshot(nextDepth: number, inProgress: boolean): RunSnapshot {
     const ab = this.abilities;
     const timer = ({ cd, activeT }: AbilityInst) => ({ cd, activeT });
+    // Żywy miniboss po wznowieniu pojawia się ponownie (Polowanie: z ułamkiem HP jak po lochu), zabity już nie.
+    const mini = this.enemies.items.find((e) => !e.dead && BIOME_MINIBOSS.includes(e.def.id));
     return {
       hero: this.hero.id, altUlt: this.altUlt || undefined, mode: this.mode, depth: nextDepth, inProgress,
-      level: this.level, xp: this.xp, gold: this.gold, kills: this.kills, totalTime: this.totalTime, hp: this.player.hp,
+      level: this.level, xp: this.xp, gold: this.gold, kills: this.kills, totalTime: this.totalTime, hp: this.player.hp, maxHp: this.stats.maxHp, shield: this.player.shield,
       weapons: this.weapons.map((w) => [w.def.id, w.level, { ...w.bonus }]),
       passives: this.passives.map((p) => (p.evo ? [p.id, p.level, 1] : [p.id, p.level])),
       abilities: { q: ab.q.level, e: ab.e.level, dash: ab.dash.level, ult: ab.ult.level },
@@ -2455,6 +2465,9 @@ export class Run {
         bossElapsed: this.bossElapsed + (this.boss && !this.dungeon ? this.boss.age : 0),
         timers: { q: timer(ab.q), e: timer(ab.e), dash: timer(ab.dash), ult: timer(ab.ult) },
         iframes: this.player.iframes,
+        buffs: this.buffs.map((b) => ({ ...b, t: Number.isFinite(b.t) ? b.t : null })),
+        mini: { t: this.minibossT, done: this.minibossDone && !mini, killed: this.huntKilled, hpFrac: mini ? Math.min(this.huntHpFrac, mini.hp / mini.maxHp) : this.huntHpFrac, paused: this.huntPaused },
+        eliteKills: this.eliteKills, swordRolled: this.swordRolled,
       } : undefined,
       expedition: this.expedition ? structuredClone(this.expedition) : undefined,
       dpsEma: this.dpsEma,
@@ -2556,6 +2569,16 @@ export class Run {
       else run.feat.start = run.time; // W starym zapisie brak historii wyczynów sprzed wznowienia.
       run.killTimes = [...(s.stage.killTimes ?? [])];
       run.player.iframes = s.stage.iframes ?? run.player.iframes;
+      if (s.stage.mini) {
+        const m = s.stage.mini;
+        run.minibossT = m.t; run.minibossDone = m.done; run.huntKilled = m.killed; run.huntHpFrac = m.hpFrac; run.huntPaused = m.paused;
+      }
+      run.eliteKills = s.stage.eliteKills ?? 0;
+      run.swordRolled = s.stage.swordRolled ?? false;
+      if (s.stage.buffs) {
+        run.buffs = s.stage.buffs.map((b) => ({ ...b, t: b.t ?? Infinity }));
+        run.recomputeStats();
+      }
       if (s.stage.timers) {
         for (const slot of ['q', 'e', 'dash', 'ult'] as const) {
           const timer = s.stage.timers[slot];
@@ -2567,6 +2590,10 @@ export class Run {
       resetScript(run);
       run.showBanner(`Wznowiono poziom ${s.depth}`);
     }
+    // HP z zapisu; rośnie tylko o premie maks. HP, które doszły po zapisie (np. posiłek z obozu wybrany na mapie).
+    const maxHp = run.stats.maxHp;
+    run.player.hp = Math.min(maxHp, s.hp + Math.max(0, maxHp - (s.maxHp ?? maxHp)));
+    run.player.shield = s.shield ?? 0;
     // Sklep przed poziomem, który dopiero się zacznie (zapis między poziomami).
     if (s.shop && !s.inProgress) run.shop = { ...s.shop, items: s.shop.items.map((it) => (known(it) ? it : null)) };
     return run;

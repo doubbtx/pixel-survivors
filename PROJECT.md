@@ -1,4 +1,10 @@
-## Stan (wersja 0.65.0)
+## Stan (wersja 0.65.1)
+
+- 0.65.1: wznowienie runu zachowuje premie poziomu (`stage.buffs`: „Moc run”, kapliczki), tarczę, zegar i stan minibossa
+  (`stage.mini`), licznik elit i losowanie miecza. HP po wznowieniu nie rośnie o premie, które gracz już miał (`RunSnapshot.maxHp`).
+  Zabity miniboss mapy elit nie wraca z nagrodą. Pola opcjonalne, wersja zapisu bez zmian (13). Pełny test: `scripts/full.cjs`.
+  Podgląd hybrydy (ui/build.ts) tłumaczy nazwę pierwszej broni także po angielsku (7 broni było po polsku).
+  Znane błędy i wnioski: [MISTAKES.md](MISTAKES.md).
 
 - 0.65.0: w zwykłych falach Endless waga strzelców rośnie od 0,4 do 1 przez pierwsze 180 s.
   [BALANCE.md](BALANCE.md) zawiera wyniki porównania siedmiu postaci w obu trybach, metodę i ograniczenia prób.
@@ -947,7 +953,7 @@ Stan wyjściowy: wersja 0.26.1 (numery faz przesunięte za wersje 0.24–0.26 z 
 - Wersja wydawana bez narzędzi deweloperskich (zostają w wersji deweloperskiej) — GOTOWE (`npm run build:release`).
 - Automatyczny test brakujących tłumaczeń w obie strony (bot przechodzi grę i zgłasza napisy bez wpisu) — GOTOWE: bot (`missing` w raporcie) i `npm run layout`
   (wszystkie 136 ekranów w obu językach, „bez tłumaczenia” na końcu raportu).
-- Pełny test: Ekspedycja, akt 4, długi Endless (30+ min), samouczek.
+- Pełny test: Ekspedycja, akt 4, długi Endless (30+ min), samouczek — GOTOWE botem (0.65.1, `scripts/full.cjs`); zostaje przejście przez człowieka.
 - Lokalny dziennik runów (czas, przyczyna śmierci, DPS, wybory) i strojenie balansu na runach autora.
 - Potem opakowanie: najpierw Android, potem iOS, na końcu Steam.
 
