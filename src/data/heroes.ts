@@ -284,7 +284,7 @@ export const HEROES: HeroDef[] = [
   },
   {
     id: 'vesper', name: 'Vesper', role: 'Zabójczyni', sprite: 'vesper', color: C.salmon,
-    base: { maxHp: 145, speed: 66, might: 1.08, crit: 0.12, armor: 4, regen: 0.2 },
+    base: { maxHp: 145, speed: 66, crit: 0.12, armor: 4, regen: 0.2 },
     weapon: 'knives',
     tags: ['Krytyk', 'Szybkość'],
     passive: { name: 'Łowczyni', desc: 'Elita albo co 12. zabójstwo od razu odnawia Cios z cienia.', kind: 'killReset', value: 12 },

@@ -325,9 +325,13 @@ export const mapReward = (m: MapNode): number => (m.mods ?? []).reduce((s, id) =
   + (m.affinity?.kind === 'resist' ? BAL.expedition.resistReward : 0);
 
 /** Flagi mapy na czas poziomu: modyfikatory, bonus, nagroda (ilość i jakość łupu). */
+/** Wartość z listy wg aktu (dalsze akty jak ostatni wpis). */
+export const byAct = (list: number[], act: number): number => list[Math.min(act, list.length) - 1];
+
 /** Ekspedycja: większy tłum wrogów niż w kampanii (rośnie z aktem), dodany do modyfikatorów mapy. */
 function crowded(f: Record<string, number>, act: number): Record<string, number> {
-  return { ...f, enemyCount: (f.enemyCount ?? 0) + BAL.expedition.crowd(act) };
+  const X = BAL.expedition;
+  return { ...f, enemyCount: (f.enemyCount ?? 0) + X.crowd(act), enemyHp: (f.enemyHp ?? 0) + byAct(X.actHp, act), enemyDmg: (f.enemyDmg ?? 0) + byAct(X.actDmg, act) };
 }
 
 function mapFlags(m: MapNode): Record<string, number> {
@@ -348,7 +352,7 @@ export function levelAt(act: number, row: number, m: MapNode, torment = 0): Leve
   const biome = m.kind === 'secret' ? VOID_BIOME : actBiome(act);
   const b = BIOMES[biome];
   const boss = m.kind === 'boss';
-  const short = boss ? X.bossScale[Math.min(act, X.bossScale.length) - 1] : X.fightScale;
+  const short = boss ? byAct(X.bossScale, act) : X.fightScale;
   const gentle = act === 1 && row === 0 && m.kind === 'fight' && !torment;
   const objective: Objective = gentle ? { kind: 'kills', count: X.gentle.kills }
     : m.kind === 'hunt' ? { kind: 'hunt', time: X.huntLimit }

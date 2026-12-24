@@ -4,6 +4,7 @@ import { VIEW_W, VIEW_H } from '../core/renderer';
 import { sfx } from '../core/audio';
 import { BAL } from '../data/balance';
 import { ENEMIES, ELITE_MODS, BIOME_MINIBOSS, eliteCompatible } from '../data/enemies';
+import { byAct } from '../data/expedition';
 import { WAVES, EVENTS, BIOME_WAVES } from '../data/waves';
 import type { Enemy } from '../entities/types';
 import type { Run } from '../game/run';
@@ -76,8 +77,8 @@ export function spawnEnemy(run: Run, id: string, x: number, y: number, o: SpawnO
     e.boss = true;
     run.cardState.bossHit = 0;
     // Boss: mnożnik siły (z obrażeń obszarowych) liczy się słabiej — walka ma trwać około minuty uników, nie kilka.
-    e.maxHp = e.hp = e.maxHp * (1 + run.flag('bossHp')) * Math.pow(run.powerMul, BAL.bossPowerExp - 1) * (run.expedition && run.levelInfo.boss && !run.dungeon ? BAL.expedition.bossHp : 1);
-    if (!run.dungeon) e.maxHp = e.hp = ttkFloor(run, e.maxHp, BAL.bossTtk.boss);
+    e.maxHp = e.hp = e.maxHp * (1 + run.flag('bossHp')) * Math.pow(run.powerMul, BAL.bossPowerExp - 1) * (run.expedition && run.levelInfo.boss && !run.dungeon ? byAct(BAL.expedition.bossHp, run.expedition.act) : 1);
+    if (!run.dungeon) e.maxHp = e.hp = ttkFloor(run, e.maxHp, run.expedition ? byAct(BAL.expedition.bossTtk, run.expedition.act) : BAL.bossTtk.boss);
     e.speed = def.speed;
     run.boss = e;
     // Udręka „Bossowie +30% obrażeń” (bossFoeDmg): obrażenia bossa, z nich też jego salwy (systems/enemies.ts).

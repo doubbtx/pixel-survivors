@@ -609,8 +609,16 @@ export const BAL = {
     surviveScale: 0.5,
     /** Mapa „przetrwaj” kończy się też po tylu zabójstwach (× liczby z mapy „pokonaj”). */
     surviveKills: 1,
-    /** HP bossa aktu ponad zwykły wzór (0.37: walki trwały medianę 6-9 s; przy ×4 bot god P50 19 s, P90 119 s — ×3 z zapasem dla słabszych buildów). */
-    bossHp: 3,
+    /** HP bossa aktu ponad zwykły wzór (0.37: walki trwały medianę 6-9 s; przy ×4 bot god P50 19 s, P90 119 s — ×3 z zapasem dla słabszych buildów); w dalszych aktach więcej (0.67). */
+    bossHp: [3, 4, 6] as number[],
+    /** Podłoga HP bossa aktu w sekundach DPS (zamiast BAL.bossTtk.boss; 0.67: boss aktu 3 padał Ekspertowi w 44 s, aktu 1 w 113 s). */
+    bossTtk: [30, 45, 70] as number[],
+    /**
+     * Dodatkowe HP i obrażenia wrogów wg aktu (ułamek, akt 4 jak 3; 0.67). Mnożnik siły (BAL.power) ma sufit, a zestaw rośnie dalej,
+     * więc akt 3 był łatwiejszy niż akt 2 i 37% Ekspertów kończyło go w pierwszej wyprawie. Akt 1 bez zmian.
+     */
+    actHp: [0, 0.4, 1.6] as number[],
+    actDmg: [0, 0.15, 0.35] as number[],
     /** Dodatkowy tłum wrogów na mapach Ekspedycji (flaga enemyCount) w akcie. */
     crowd: (act: number) => 0.6 + 0.3 * act,
     /** Pierwszy węzeł wyprawy (playtest 0.43.2: gracze i boty ginęli tu w 50-100 s): cel zabójstw, mniej wrogów (enemyCount), cisza bez sytuacji, zadań i wydarzeń (s), pierwsza elita (s). */
