@@ -113,7 +113,10 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 ### Model gracza nie widzi tego, co człowiek (0.67)
 - **Przyczyna:** symulowani gracze pomijali ukrytych wrogów razem z kręgiem ugryzienia Topielca, więc ginęli od niego w ponad
   połowie śmierci w akcie 2 i akt wyglądał na trudniejszy, niż jest.
-- **Zasada:** gdy jeden wróg dominuje w śmierciach, sprawdź najpierw, czy `decide` w `dev/players.ts` widzi jego zapowiedź.
+- **Powtórka (0.69):** tak samo pomijał wszystkie ataki po linii (Skorpion, szarże dzika, elit i bossa, płomień Salamandry). Skorpion był
+  głównym zabójcą w akcie 3, a ja szukałem winy w broni Kestry i Ignary.
+- **Zasada:** każda zapowiedź z `drawTell` i `drawBossTell` (`game/render.ts`) musi mieć odpowiednik w `dev/players.ts` (`lanes`, `zones`).
+  Dodajesz wrogowi atak: dopisz oba. Wyników sprzed i po zmianie wzroku modelu nie porównuj.
 
 ### Pełny test mówił „przeszło”, choć run się urwał (0.67)
 - **Przyczyna:** po zmianie plików `src` przy działającym Vite serwer podaje moduł w dwóch wersjach, bot nie rozpoznaje ekranu i kończy

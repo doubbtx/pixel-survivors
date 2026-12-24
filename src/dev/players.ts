@@ -114,6 +114,8 @@ export class SimPlayer {
   private castAt = 0;
   private noticed = new WeakMap<object, { t: number; seen: boolean }>();
   private bites = new WeakMap<object, { x: number; y: number; t: number; r: number }>();
+  /** Zapowiedziane ataki po linii (szarże, strzały Skorpiona, płomienie): jeden wpis na atak, żeby zauważyć go albo przeoczyć raz. */
+  private aims = new WeakMap<object, { t: number }>();
   private seenView: unknown = null;
   private taken = new Set<string>();
   private reloads = 0;
@@ -341,6 +343,7 @@ export class SimPlayer {
       this.bites.set(e, z);
       if (Math.hypot(z.x - p.x, z.y - p.y) < 120 && this.notices(z)) zones.push(z);
     }
+    const lanes = this.lanes(run);
     const goal = this.goal(run), T = [0.25, 0.5, 0.75, 1].map((f) => f * P.horizon);
     const arena = run.arena as { x: number; y: number; r: number } | null;
     let best = stay, top = -Infinity, danger = 0;
@@ -358,6 +361,12 @@ export class SimPlayer {
           if (d < hit) hits += (e.boss ? 1.5 : 0.7) * late; else if (d < hit + 25) s -= (e.boss ? 0.3 : 0.1) * (1 - (d - hit) / 25);
         }
         for (const z of zones) if (Math.hypot(z.x - x, z.y - y) < (z.r ?? BAL.levelEvents.stormR) + p.r) hits += z.t < at + 0.25 ? 1.5 : 0.3;
+        for (const l of lanes) {
+          const rx = x - l.x, ry = y - l.y, along = rx * l.ux + ry * l.uy;
+          if (along < -l.r || along > l.len + l.r) continue;
+          const off = Math.abs(rx * l.uy - ry * l.ux);
+          if (off < l.r) hits += 1.2 * late; else if (off < l.r + 6) s -= 0.12 * late;
+        }
         if (arena && Math.hypot(x - arena.x, y - arena.y) > arena.r - 12) s -= 0.4;
       }
       for (const t of run.terrain) if (t.kind === 'spikes' && Math.hypot(t.x - x0 - dx * 16, t.y - y0 - dy * 16) < t.r + p.r) s -= 0.6;
@@ -370,6 +379,34 @@ export class SimPlayer {
     }
     best.dash = danger >= 1 && this.rnd.chance(P.dash);
     return best;
+  }
+
+  /**
+   * Pasy zapowiedzianych ataków, które widać na ekranie (game/render.ts drawTell, drawBossTell): szarża dzika, Odbicia, elity,
+   * strażnika i bossa, zablokowana linia Skorpiona, stożek Salamandry, a także miejsce lądowania Ropuchy i lont Kamikaze.
+   */
+  private lanes(run: any): { x: number; y: number; ux: number; uy: number; len: number; r: number }[] {
+    const p = run.player, B = BAL.biomeEnemies, out: { x: number; y: number; ux: number; uy: number; len: number; r: number }[] = [];
+    for (const e of run.enemies.items) {
+      if (e.dead || e.hidden || e.dashT <= 0 || Math.hypot(e.x - p.x, e.y - p.y) > 270) { this.aims.delete(e); continue; }
+      const kind = e.def.behavior, body = e.radius * e.scale + p.r + 2, shot = 3 + BAL.playerBulletR + 2;
+      // Skorpion celuje za graczem, więc schodzić z linii warto dopiero po zablokowaniu kąta.
+      if (kind === 'sniper' && e.dashT > B.snipeAim * 0.4) { this.aims.delete(e); continue; }
+      const a = this.aims.get(e) ?? { t: 0 };
+      a.t = e.dashT;
+      this.aims.set(e, a);
+      if (!this.notices(a)) continue;
+      const add = (ang: number, len: number, r: number) => out.push({ x: e.x, y: e.y, ux: Math.cos(ang), uy: Math.sin(ang), len, r });
+      if (kind === 'sniper') add(e.shootA, 260, shot);
+      else if (kind === 'flamer') for (const k of [-0.7, 0, 0.7]) add(e.shootA + k * B.flameCone, 60, shot + 3);
+      else if (kind === 'leaper') out.push({ x: e.tx, y: e.ty, ux: 1, uy: 0, len: 0, r: body });
+      else if (kind === 'kamikaze') out.push({ x: e.x, y: e.y, ux: 1, uy: 0, len: 0, r: BAL.newEnemies.kamikazeR + p.r });
+      else {
+        const go = kind === 'charger' ? B.chargeTime : kind === 'orbiter' ? B.orbitTime : e.elite && kind !== 'warden' && !e.boss ? 0.4 : 0.5;
+        add(Math.atan2(e.dvy, e.dvx), Math.hypot(e.dvx, e.dvy) * Math.min(e.dashT, go), body);
+      }
+    }
+    return out;
   }
 
   /** Pocisk albo strefa: gracz zauważa je raz (pula obiektów, więc po ponownym użyciu losowane od nowa). */
