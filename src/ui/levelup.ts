@@ -11,6 +11,7 @@ import { generateOptions, offerCount, applyOption, canBanish, optionScore, reach
 import type { Run } from '../game/run';
 import { button, inside, slot, cardIcon, ember, REROLL_GUARD } from './widgets';
 import { nextThreshold } from './synergies';
+import { hintShowing } from './hints';
 
 /**
  * Awans jako lista: każda opcja to duży wiersz przez całą szerokość, czytany od lewej (co to jest, co daje, do czego prowadzi).
@@ -57,8 +58,11 @@ function drawRow(r: Renderer, run: Run, o: Option, i: number, x: number, y: numb
     const def = SYNERGY_BY_TAG[t], after = run.tagPts[t] + 1, tier = tierOf(def, after), up = tier > tierOf(def, after - 1);
     return { t: `${tr(t)} ${after}/${up ? def.thresholds[tier - 1] : nextThreshold(def, tier)}${up ? ` ${tr('new tier!')}` : ''}`, col: up ? C.lime : C.lgray };
   });
-  const lines = [...syn, ...(o.hint ? wrapText(o.hint, lw).map((t) => ({ t, col: C.lgray })) : [])];
-  lines.slice(0, Math.floor((y + h - 2 - ly) / 11)).forEach((l, k) => drawText(g, l.t, lx, ly + k * 11, l.col, { scale: Math.min(1, lw / textWidth(l.t)) }));
+  // Gdy wszystko się nie mieści (4 opcje, długie przepisy): synergie w jednym wierszu i mniejszy krój zamiast ucinania.
+  const fit = Math.floor((y + h - 2 - ly) / 11), hintAt = (s: number) => (o.hint ? wrapText(o.hint, lw / s).map((t) => ({ t, col: C.lgray })) : []);
+  const tight = syn.length + hintAt(1).length > fit, ls = tight ? 0.78 : 1;
+  const lines = tight ? [...(syn.length ? [{ t: syn.map((s) => s.t).join(', '), col: syn.some((s) => s.col === C.lime) ? C.lime : C.lgray }] : []), ...hintAt(ls)] : [...syn, ...hintAt(1)];
+  lines.forEach((l, k) => drawText(g, l.t, lx, ly + k * 11 * ls, l.col, { scale: Math.min(ls, lw / textWidth(l.t)) }));
 }
 
 /** Dlaczego karta jest „Polecana” (te same powody co optionScore w systems/levelup.ts, od najważniejszego). */
@@ -225,7 +229,7 @@ export class LevelUpView {
     r.withAlpha(0.84, () => r.cover(C.black));
     const title = this.banishMode ? 'Wybierz kartę do wygnania' : `Awans! LV ${this.run.level - this.run.pendingLevels + 1}`;
     drawText(r.g, title, ROW_X + 4, 3, this.banishMode ? C.salmon : C.yellow, { scale: 1.6, outline: C.black });
-    drawText(r.g, 'Leads to', ROW_X + LEAD_X, 11, C.lavender);
+    if (!hintShowing()) drawText(r.g, 'Leads to', ROW_X + LEAD_X, 11, C.lavender);
     const best = this.options.length > 1 && !this.banishMode ? this.bestIndex() : -1, t = (performance.now() - this.born) / 1000;
     this.options.forEach((o, i) => {
       // Wiersze wsuwają się z lewej jeden po drugim; rzadkie (Epickie+, ewolucje) z błyskiem.

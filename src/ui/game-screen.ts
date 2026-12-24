@@ -1008,12 +1008,12 @@ export class GameScreen implements Screen {
         this.renderEnd();
         break;
     }
-    if (this.state !== 'pause' && this.state !== 'end') this.hints.render(r, HINT_BOX[this.state] ?? null, this.app.input.lastDevice === 'touch');
+    if (this.state !== 'pause' && this.state !== 'end') this.hints.render(r, (this.state === 'map' ? this.map?.hintBox() : HINT_BOX[this.state]) ?? null, this.app.input.lastDevice === 'touch');
   }
 
   /**
-   * Komunikat na mapie Ekspedycji: szeroka płytka tuż pod wstęgą tytułu, na legendzie rodzajów węzłów (playtest 0.62: nad
-   * przyciskami leżał na opisie węzła, na wstędze zasłaniał tytuł aktu). Zwykle jedna linia, najwyżej dwie, wygasa pod koniec.
+   * Komunikat na mapie Ekspedycji: szeroka płytka tuż pod nagłówkiem (playtest 0.62: nad przyciskami leżał na opisie
+   * węzła, na wstędze zasłaniał tytuł aktu). Zwykle jedna linia, najwyżej dwie, wygasa pod koniec.
    */
   private renderMapToast(): void {
     const r = this.app.r, maxW = W - 40, lines = wrapText(this.toast, maxW - 12).slice(0, 2);
@@ -1561,22 +1561,21 @@ function passiveTip(p: { id: string; level: number; evo?: boolean }): Tip {
 }
 
 /**
- * Miejsce podpowiedzi w każdej nakładce: wolny pas pod przyciskami albo obok nich, tak żeby nie zasłaniała tytułu,
+ * Miejsce podpowiedzi w każdej nakładce (na mapie wyprawy podaje je ExpeditionMapView.hintBox): wolny pas pod przyciskami albo obok nich, tak żeby nie zasłaniała tytułu,
  * legendy ani przycisków (podpis z klawiszami pod spodem może przykryć, podpowiedź mówi to samo).
  */
 const HINT_BOX: Partial<Record<string, HintBox>> = {
   // Prawa część dołu: lewy dolny róg zajmują przyciski podglądu C/I/Y (playtest 3).
-  levelup: { x: 232, y: 232, w: W - 240 },
+  // Awans: pasek tytułu nad wierszami (na dole przyciski sięgają pełnej szerokości).
+  levelup: { x: 118, y: 0, w: 316 },
   cards: { x: 232, y: 232, w: W - 240 },
   power: { x: 232, y: 222, w: W - 240 },
-  loot: { x: 8, y: 207, w: 128 },
-  // Mapa: w prawej części panelu szczegółów, nad przyciskami (playtest 0.62: w rogu obszaru mapy zasłaniała węzły i legendę).
-  map: { x: W - 14 - 206, y: H - 24, w: 206, up: true },
+  loot: { x: 3, y: 204, w: 135 },
   shop: { x: 6, y: 232, w: 266, up: true },
   anvil: { x: 10, y: 181, w: 208, up: true },
 };
 
-/** Górna krawędź komunikatu na mapie Ekspedycji: pod wstęgą tytułu, na legendzie (ui/expedition.ts MAP_Y + 2). */
+/** Górna krawędź komunikatu na mapie Ekspedycji: pod nagłówkiem. */
 const MAP_TOAST_Y = 30;
 
 /** Zakładki ekranu końca runu i panel pod nimi. */

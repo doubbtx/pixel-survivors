@@ -70,6 +70,17 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 - **Zasada:** nowe okno wyboru ma opóźnienie (`OVERLAY_DELAY`), `Input.guardCombat`, a mysz zmienia zaznaczenie dopiero po ruchu.
   Z drugiej strony karta ma działać za pierwszym kliknięciem.
 
+### Podpowiedzi opisują ekran, którego już nie ma (0.66)
+- **Przyczyna:** po przebudowie UI teksty nadal mówiły „lista pod portretem” i „ikony na dole karty”, a ramka podpowiedzi stała
+  na nowych przyciskach. Domyślny test układu ma podpowiedzi wyłączone, więc tego nie widział.
+- **Zasada:** po zmianie układu puść też `node scripts/layout.cjs hints=1` (oraz z `touch=1`) i przeszukaj `ui/hints.ts`, `ui/help.ts`
+  i `game/tutorial.ts` pod kątem opisów miejsc na ekranie.
+
+### Przycisk zmienia działanie pod palcem (0.66)
+- **Przyczyna:** po „Załóż” ten sam przycisk staje się „Zdejmij”, więc podwójne stuknięcie cofało wybór; „Rozłóż” przeskakiwało na
+  następny przedmiot.
+- **Zasada:** po działaniu, które zmienia zaznaczenie albo znaczenie przycisku, daj krótką blokadę (`ACT_LOCK` w `ui/items.ts`).
+
 ## Praca i narzędzia
 
 ### „Zacięcie” z testu bywa winą bota

@@ -9,7 +9,7 @@ Przeglądarkowy survivors-like / bullet hell w stylu 16-bit: Canvas 2D + TypeScr
 - Sprite'y generowane w kodzie: `gfx/painter.ts` (cieniowanie rampą ze światłem z lewej-góry, automatyczny obrys), `gfx/actors.ts` (postacie z animacją: chód bohaterów, pulsowanie szlamów, machanie skrzydłami, mruganie, migotanie płomieni, „oddech” bossa), `gfx/icons.ts` (56 ikon 16×16: 20 broni z ewolucjami, 13 pasywek, 8 umiejętności, 4 usługi sklepu, odłamek, 10 tagów kart), `gfx/world.ts` (iskry trafień, obłoki śmierci, eksplozje, strzały w 16 kierunkach, 24 dekoracje terenu — 6 na biom). Gra odwołuje się tylko do nazw sprite'ów (`nazwa@klatka`), więc można je podmienić na sprite sheet bez zmian w logice.
 - Pikselowa czcionka Jersey 10 (`core/font.ts`, pakiet @fontsource/jersey-10, licencja OFL) z cieniem albo obrysem.
 - Okna z fazowaną ramką i gradientem (dithering), paski z połyskiem, kursor-strzałka w menu, winieta, cienie pod postaciami, poświaty pocisków wrogów.
-- HUD: portret bohatera, gniazda broni i pasywek (puste też widoczne), umiejętności z ikonami, odnowieniem i ładunkiem ultimate, ozdobny pasek bossa; karty z narożnymi klejnotami, poświatą ikony i połyskiem kart pryzmatycznych; gradientowe logo.
+- HUD: jeden pasek u góry (poziom, życie, zasób, cel albo boss, złoto), życie także pod bohaterem, broń w lewym dolnym rogu, umiejętności z odnowieniem i ładunkiem ultimate w prawym; karty z narożnymi klejnotami, poświatą ikony i połyskiem kart pryzmatycznych; gradientowe logo.
 
 ```bash
 npm install
@@ -146,7 +146,7 @@ src/
 - **Obrażenia**: nie ma już globalnej nietykalności po trafieniu (z dużym leczeniem nie dało się zginąć). Każdy wróg może uderzyć wręcz raz na 0.7 s (`BAL.contactCooldown`), a pociski trafiają zawsze — tłum i salwy realnie zabijają.
 - **Łup**: wyraźniejsza poświata, rozchodzący się pierścień i słup światła już od Magicznego (wyższy z każdą jakością), z unoszącymi się iskrami.
 - **Minimapa** w prawym górnym rogu (wrogowie, elity, boss, skrzynie w kolorze jakości, widok kamery); wyłączalna w ustawieniach.
-- **Wszechstronność**: nadsynergia za różnorodny build — liczy aktywne synergie (próg I+). 4: +10% obrażeń i HP, 6: +1 pocisk i -10% odnowienia, 8: tęczowy wybuch co 10 s z leczeniem, 10 (wszystkie): Mistrz, +30% obrażeń, +10% krytyka, +1 karta przy awansie. Pasek na ekranie synergii i wpis w HUD.
+- **Wszechstronność**: nadsynergia za różnorodny build — liczy aktywne synergie (próg I+). 4: +10% obrażeń i HP, 6: +1 pocisk i -10% odnowienia, 8: tęczowy wybuch co 10 s z leczeniem, 10 (wszystkie): Mistrz, +30% obrażeń, +10% krytyka, +1 karta przy awansie. Pasek na ekranie synergii.
 - **Przekuwanie myszką** (od kolejnej wersji tylko w kowadle): przycisk „R” przy każdym bonusie, „Przekuj wszystkie” 30% taniej niż po kolei.
 - **Ikony**: każda karta ma własną ikonę (dawniej tylko ikonę tagu), 8 nowych typów przedmiotów (buzdygan, różdżka, maska, płaszcz, szpony, nagolenniki, obrączka, wisior).
 - **Ewolucje umiejętności**: Q, E i R na maks. poziomie + aktywna synergia z opisu ewoluują (podpowiedź przy awansie). Kestra: Burza strzał (Pociski), Lodowa sieć (Obszar), Nawałnica z nieba (Umiejętności). Borgun: Taran tytana (Szybkość), Rozłam (Obszar), Awatar (Życie).

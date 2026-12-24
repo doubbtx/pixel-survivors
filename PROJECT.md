@@ -1,4 +1,12 @@
-## Stan (wersja 0.65.1)
+## Stan (wersja 0.66.0)
+
+- 0.66.0: nowy interfejs „Duże wiersze” (wybrany przez gracza z trzech wariantów) z tabelą porównania przedmiotów z wariantu „Pulpit”.
+  HUD: jeden pasek u góry (poziom, życie, zasób, cel, złoto), broń w lewym dolnym rogu, umiejętności zawsze w prawym, życie stale także
+  pod bohaterem. Pasywki zeszły z HUD-u do ekranu Build (C), a synergie są w pauzie. Awans i mapa wyprawy: listy dużych wierszy, mapa aktu
+  po lewej idzie z dołu do góry. Ekwipunek: slot, a obok pasujące przedmioty od najlepszego; klik zaznacza, drugi zakłada, a po
+  założeniu / rozłożeniu jest 0,35 s przerwy (podwójne stuknięcie zdejmowało przedmiot). Tabela Założone / Nowe / Zmiana
+  (`compareRows`, `compareTable`) jest wspólna dla ekwipunku, łupu i sklepu. Podpowiedzi i pomoc opisują nowe miejsca.
+  Kowadło, karty, moc bossa, pauza, menu i kolekcja mają stary układ.
 
 - 0.65.1: wznowienie runu zachowuje premie poziomu (`stage.buffs`: „Moc run”, kapliczki), tarczę, zegar i stan minibossa
   (`stage.mini`), licznik elit i losowanie miecza. HP po wznowieniu nie rośnie o premie, które gracz już miał (`RunSnapshot.maxHp`).

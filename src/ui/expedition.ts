@@ -12,6 +12,7 @@ import {
 import type { Run } from '../game/run';
 import { fmt, hpText } from '../util/format';
 import { panel, inside, hovered, button, ember, namedLines, drawTip, Scroll } from './widgets';
+import { hintShowing, type HintBox } from './hints';
 import { nodeBrief, type BriefLine, type NodeBrief } from './node-brief';
 import { CHUNK, groundChunk, groundBase, groundFrame } from '../gfx/ground';
 import { tr } from '../core/i18n';
@@ -23,6 +24,8 @@ import { tr } from '../core/i18n';
 const NODE = 21, FAR = 16;
 /** Kolumna mapy (x, szerokość) i lista (x, y, szerokość, dół). */
 const MAP_X = 4, MAP_W = 150, LIST_X = 160, LIST_Y = 28, LIST_W = W - LIST_X - 4, LIST_BOTTOM = H - 30, ROW_GAP = 4;
+/** Miejsce na podpowiedź pod listą (rozwinięty wiersz jest wtedy niższy). */
+const HINT_ROOM = 40;
 /** Wysokość wiersza zwiniętego. */
 const SLIM_H = 44;
 const GO_BTN = [LIST_X, H - 26, LIST_W, 22] as const;
@@ -117,7 +120,7 @@ export class ExpeditionMapView {
   private rowRect(i: number): [number, number] {
     const n = this.peek ? 1 : this.lanes.length, top = tierOpen(this.run.expedition!) ? LIST_Y + 18 : LIST_Y;
     // Dużo wierszy: zwinięte niższe, żeby rozwinięty pokazał choć cel i ryzyko.
-    const slim = n > 3 ? 32 : SLIM_H, sel = this.peek ? 0 : this.sel, wide = Math.min(118, LIST_BOTTOM - top - (n - 1) * (slim + ROW_GAP));
+    const slim = n > 3 ? 32 : SLIM_H, sel = this.peek ? 0 : this.sel, wide = Math.min(118, LIST_BOTTOM - (hintShowing() ? HINT_ROOM : 0) - top - (n - 1) * (slim + ROW_GAP));
     return [top + i * (slim + ROW_GAP) + (i > sel ? wide - slim : 0), i === sel ? wide : slim];
   }
 
@@ -227,6 +230,11 @@ export class ExpeditionMapView {
     const h = rules.reduce((s, x) => s + wrapText(x.desc ? `${tr(x.name)}: ${tr(x.desc)}` : x.name, w - 12).length * 11 + 2, 6);
     panel(r, TOR_X, TOR_Y - h - 2, w, h, C.red, C.black);
     namedLines(r, rules, TOR_X + 6, TOR_Y - h + 1, w - 12);
+  }
+
+  /** Miejsce podpowiedzi: pod listą map, a przy wyborze obozu lub kapliczki (bez przycisku Wyrusz) na samym dole. */
+  hintBox(): HintBox {
+    return { x: LIST_X, y: this.run.expedition!.offer ? H - 2 : LIST_BOTTOM + 2, w: LIST_W, up: true };
   }
 
   render(r: Renderer): void {
@@ -373,7 +381,16 @@ export class ExpeditionMapView {
         const sc = Math.max(0.85, Math.min(1, cw / textWidth(text || '-'))), l = wrapText(text || '-', cw / sc);
         drawText(g, l.length > 1 ? `${l[0]}...` : l[0], CX, ly, C.lgray, { scale: sc });
       };
-      if (h < SLIM_H) { line('Risk', shortNames(b.risks), y + 18, C.salmon); return; }
+      if (h < SLIM_H) {
+        // Cztery drogi: ryzyko po lewej i nagroda po prawej w jednym wierszu (te same kolory co podpisy w rozwiniętym).
+        const half = (w - 24) / 2, part = (items: BriefLine[], px: number, col: number, align?: 'right') => {
+          const text = shortNames(items) || '-', sc = Math.max(0.75, Math.min(1, half / textWidth(text))), l = wrapText(text, half / sc);
+          drawText(g, l.length > 1 ? `${l[0]}...` : l[0], px, y + 18, col, { scale: sc, align });
+        };
+        part(b.risks, LX, C.salmon);
+        part(b.gains, x + w - 8, C.gold, 'right');
+        return;
+      }
       line('Risk', shortNames(b.risks), y + 18, C.salmon);
       line('Reward', shortNames(b.gains), y + 30, C.gold);
       return;

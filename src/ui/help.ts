@@ -55,7 +55,7 @@ const PAGES: { title: string; lines: string[] }[] = [
     title: 'Synergie',
     lines: [
       'Synergie: bohater, bronie, pasywki, karty i przedmioty dają punkty tagów (Ogień, Krytyk...).',
-      'Progi 3, 6 i 9 punktów włączają kolejne bonusy. Lista jest pod portretem, szczegóły w pauzie.',
+      'Tiers at 3, 6 and 9 points unlock more bonuses. The list is in the pause menu (Synergies).',
       'Wszechstronność: dodatkowy bonus za liczbę aktywnych synergii naraz.',
       'Augmenty (turkusowe karty): od 3. poziomu broni zmieniają jej działanie, np. odbijające się pociski.',
       'Polecane: znaczek przy najlepszej opcji awansu (ewolucje, nowe progi synergii, wysoka jakość).',

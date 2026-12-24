@@ -8,16 +8,15 @@ import { drawSprite } from '../gfx/sprites';
 import { BAL } from '../data/balance';
 import { fmt } from '../util/format';
 import {
-  RARITIES, BASE_BY_ID, SLOTS, slotAbout, slotKind, compareRows, itemScore, UNIQUE_BY_ID, forgeMul, UNIQUE_COLOR, implicitLine, statLine, statTotal, superLine, compareItems, itemVerdict, salvageGold, salvageShards, itemColor,
-  type Item, type StatDiff, type LootSource, type SlotId,
+  RARITIES, BASE_BY_ID, SLOTS, slotAbout, slotKind, compareRows, itemScore, UNIQUE_BY_ID, forgeMul, UNIQUE_COLOR, implicitLine, statLine, statTotal, superLine, itemVerdict, salvageGold, salvageShards, itemColor,
+  type Item, type LootSource, type SlotId,
 } from '../data/items';
 import type { Run } from '../game/run';
 import type { Stats } from '../entities/types';
-import { button, backButton, backHit, Menu, dim, panel, slot, inside, hovered, Scroll, pill, type Tip } from './widgets';
+import { button, backButton, backHit, Menu, dim, panel, slot, inside, hovered, Scroll, type Tip } from './widgets';
 import { itemTags } from '../data/synergies';
 import { AWAKENINGS } from '../data/forge';
 import { drawTagIcons } from './synergies';
-
 
 /**
  * Gniazdo z przedmiotem: ramka w kolorze rzadkości (unikat: własny kolor), poświata dla epickich i lepszych, gwiazdka przy super-bonusie.
@@ -66,97 +65,130 @@ export function itemTip(it: Item): Tip {
 }
 
 /**
- * Karta przedmiotu: ikona, nazwa w kolorze rzadkości, rzadkość i poziom, bonus bazowy, afiksy,
- * super-bonus (złoty), sumy statystyk gracza w nawiasach (gdy podano `stats`), tagi synergii (prawy dół), opcjonalnie miejsce na przyciski przekucia przy bonusach
- * (zwraca pozycje Y wierszy bonusów) i — gdy podano `cmp` — różnice względem założonego przedmiotu (zielone/czerwone).
+ * Karta przedmiotu: ikona, nazwa w kolorze rzadkości, rodzaj i poziom, tagi synergii (prawy dół). Bez `cmp`: bonus bazowy, afiksy
+ * z sumami gracza w nawiasach (gdy podano `stats`), super-bonus i opcjonalnie miejsce na przyciski przekucia przy bonusach (zwraca
+ * pozycje Y ich wierszy). Z `cmp` (null = pusty slot): werdykt i tabela porównania z założonym przedmiotem.
  */
 export function drawItemCard(r: Renderer, it: Item, x: number, y: number, w: number, h: number, cmp?: Item | null, rerollButtons = false, stats?: Stats): number[] {
-  const g = r.g, R = RARITIES[it.rarity], base = BASE_BY_ID[it.base], col = itemColor(it);
-  const uniq = it.unique ? UNIQUE_BY_ID[it.unique] : null;
+  const g = r.g, col = itemColor(it);
   panel(r, x, y, w, h, col);
   const cx = x + 22, cy = y + 22;
   r.withAlpha(0.25, () => r.circle(cx, cy, 15, col, true));
   r.withAlpha(0.7, () => r.circle(cx, cy, 12, C.black, true));
   r.circle(cx, cy, 13, col);
-  drawSprite(g, base.icon, cx, cy, { scale: 1 + (it.rarity >= 2 ? 1 : 0) });
+  drawSprite(g, BASE_BY_ID[it.base].icon, cx, cy, { scale: 1 + (it.rarity >= 2 ? 1 : 0) });
+  const tags = itemTags(it);
   let ly = y + 8;
+  if (cmp !== undefined) {
+    // Nazwa i werdykt w nagłówku, reszta karty na tabelę.
+    const [text, vc] = verdictLabel(it, cmp);
+    if (tags.length) drawTagIcons(r, tags, x + w - 16 - ((tags.length - 1) * 18) / 2, y + 11);
+    drawText(g, it.name, x + 40, y + 5, col, { shadow: C.black, scale: Math.min(1.15, (w - 52 - tags.length * 18) / textWidth(it.name)) });
+    drawText(g, itemKindLine(it), x + 40, y + 20, C.lavender, { scale: Math.min(0.9, (w - 52 - textWidth(text)) / textWidth(itemKindLine(it))) });
+    drawText(g, text, x + w - 8, y + 20, vc, { align: 'right' });
+    compareTableFit(r, it, cmp, x + 6, y + 39, w - 12, h - 44);
+    return [];
+  }
   for (const line of wrapText(it.name, w - 50).slice(0, 2)) {
     drawText(g, line, x + 40, ly, col, { shadow: C.black });
     ly += 11;
   }
-  drawText(g, `${uniq ? 'Unikat:' : R.name[base.gender]} ${base.name.toLowerCase()}, poz. ${it.ilvl}${it.upg ? `, +${it.upg}` : ''}`, x + 40, Math.max(ly, y + 19), C.lavender);
+  drawText(g, itemKindLine(it), x + 40, Math.max(ly, y + 19), C.lavender);
   ly = y + 40;
-  const tags = itemTags(it);
   if (tags.length) drawTagIcons(r, tags, x + w - 14 - ((tags.length - 1) * 18) / 2, y + h - 14);
-  const bottom = y + h - (tags.length ? 30 : cmp !== undefined ? 26 : 14);
+  const bottom = y + h - (tags.length ? 30 : 14);
   const affixY: number[] = [];
-  // Porównanie z założonym przedmiotem: zmiana przy wierszu bonusu (↑ lepiej, ↓ gorzej) zamiast drugiej listy;
-  // osobno tylko statystyki, które ma wyłącznie założony przedmiot. Sumy w nawiasach wtedy pomijane (za długie wiersze).
-  const diffs = cmp ? compareItems(it, cmp) : [];
-  const totals = stats && !cmp;
-  const shown = new Set<StatDiff['stat']>();
-  const diffOf = (k: StatDiff['stat']): StatDiff | undefined => {
-    if (shown.has(k)) return undefined;
-    shown.add(k);
-    return diffs.find((d) => d.stat === k);
-  };
-  const line = (s: string, col: number, tw = w - 16, d?: StatDiff) => {
-    for (const [i, l] of wrapText(s, d ? tw - 36 : tw).entries()) {
+  const line = (s: string, col: number, tw = w - 16) => {
+    for (const l of wrapText(s, tw)) {
       if (ly > bottom) return;
       drawText(g, l, x + 8, ly, col);
-      // Zmiana względem założonego: pigułka statusu (zielona = lepiej, czerwona = gorzej) przy prawej krawędzi.
-      if (i === 0 && d) pill(r, x + w - 7, ly + 1, `${d.better ? '↑' : '↓'}${d.short}`, d.better ? C.lime : C.red, 'right');
       ly += 11;
     }
   };
   // Suma „(obecnie X)” raz na statystykę, przy jej ostatnim wierszu (0.62, playtest: dwa wiersze krytyka z tym samym „now 17%”).
   const lastOf = new Map<string, number>([[it.implicit.stat, -1], ...it.affixes.map((a, i): [string, number] => [a.stat, i])]);
-  const total = (stat: keyof Stats, i: number) => (totals && lastOf.get(stat) === i ? ` (${statTotal(stat, stats!)})` : '');
-  line(implicitLine(it) + total(it.implicit.stat, -1), C.white, w - 16, diffOf(it.implicit.mode === 'mul' ? 'mul' : it.implicit.stat));
+  const total = (stat: keyof Stats, i: number) => (stats && lastOf.get(stat) === i ? ` (${statTotal(stat, stats)})` : '');
+  line(implicitLine(it) + total(it.implicit.stat, -1), C.white);
   r.rect(x + 8, ly + 1, w - 16, 1, C.slate);
   ly += 4;
   const k = forgeMul(it);
   it.affixes.forEach((a, i) => {
     if (ly <= bottom) affixY.push(ly);
-    line(statLine(a.stat, a.value * (a.stat === 'amount' ? 1 : k)) + total(a.stat, i), C.cyan, rerollButtons ? w - 34 : w - 16, diffOf(a.stat));
+    line(statLine(a.stat, a.value * (a.stat === 'amount' ? 1 : k)) + total(a.stat, i), C.cyan, rerollButtons ? w - 34 : w - 16);
   });
-  if (it.super) {
-    ly += 2;
-    line(superLine(it), C.yellow);
-  }
-  if (uniq) {
-    ly += 2;
-    line(uniq.desc, UNIQUE_COLOR);
-  }
-  // Kuźnia: Przebudzenie (+9, x2 od +15) i pęknięcie.
-  const lvl = it.upg ?? 0;
-  if (lvl >= 9) {
-    const awk = AWAKENINGS[base.kind];
-    ly += 2;
-    line(`${awk.name}: ${awk.desc(lvl >= 15 ? 2 : 1)}`, it.cracked ? C.dgray : C.cyan);
-  }
-  if (it.cracked) line(`Pęknięty: wartości -${Math.round((1 - BAL.forge.crackMul) * 100)}%, napraw w kowadle`, C.red);
-  if (cmp === undefined) return affixY;
-  // Werdykt porównania (BoardUI: pigułka statusu) w lewym dolnym rogu karty: wszystkie zmiany w jedną stronę albo ocena
-  // przedmiotu (itemScore, ta sama co przy automatycznym zakładaniu) przy zmianach mieszanych.
-  if (cmp) {
-    const v = itemVerdict(it, cmp);
-    pill(r, x + 8, y + h - 13, v > 0 ? 'Better' : v < 0 ? 'Worse' : 'Similar', v > 0 ? C.lime : v < 0 ? C.red : C.gold);
-  } else pill(r, x + 8, y + h - 13, 'Empty slot', C.lime);
-  ly += 3;
-  if (!cmp) return affixY;
-  const rest = diffs.filter((d) => !shown.has(d.stat));
-  if (!diffs.length) line('Bez zmian w statystykach.', C.lavender);
-  for (const d of rest) line(d.text, d.better ? C.lime : C.red);
-  if (cmp.super && cmp.super.id !== it.super?.id) line(`Tracisz: ${superLine(cmp).split(':')[0]}`, C.red);
-  if (cmp.unique && cmp.unique !== it.unique) line(`Tracisz efekt: ${cmp.name}`, C.red);
+  for (const n of itemNotes(it, null)) { ly += 2; line(n.t, n.col); }
   return affixY;
 }
 
+/** Efekty przedmiotu poza statystykami i to, co się traci, zdejmując `cur`. */
+function itemNotes(it: Item, cur: Item | null): { t: string; col: number }[] {
+  const out: { t: string; col: number }[] = [];
+  if (it.super) out.push({ t: superLine(it), col: C.yellow });
+  if (it.unique) out.push({ t: UNIQUE_BY_ID[it.unique].desc, col: UNIQUE_COLOR });
+  if ((it.upg ?? 0) >= 9) { const a = AWAKENINGS[BASE_BY_ID[it.base].kind]; out.push({ t: `${a.name}: ${a.desc(it.upg! >= 15 ? 2 : 1)}`, col: C.cyan }); }
+  if (it.cracked) out.push({ t: `Pęknięty: wartości -${Math.round((1 - BAL.forge.crackMul) * 100)}%, napraw w kowadle`, col: C.salmon });
+  if (cur?.super && cur.super.id !== it.super?.id) out.push({ t: `Tracisz: ${superLine(cur).split(':')[0]}`, col: C.salmon });
+  if (cur?.unique && cur.unique !== it.unique) out.push({ t: `Tracisz efekt: ${cur.name}`, col: C.salmon });
+  return out;
+}
+
+/** Rodzaj i poziom przedmiotu jednym wierszem. */
+function itemKindLine(it: Item): string {
+  const base = BASE_BY_ID[it.base];
+  return `${it.unique ? 'Unikat:' : RARITIES[it.rarity].name[base.gender]} ${base.name.toLowerCase()}, poz. ${it.ilvl}${it.upg ? `, +${it.upg}` : ''}`;
+}
+
+/** Werdykt słowem i kolorem: `cur` = null, gdy slot jest pusty. */
+function verdictLabel(it: Item, cur: Item | null): [string, number] {
+  const v = itemVerdict(it, cur);
+  return !cur ? ['Empty slot', C.lime] : v > 0 ? ['Better', C.lime] : v < 0 ? ['Worse', C.salmon] : ['Similar', C.gold];
+}
+
+/** Wysokość nagłówka i wiersza tabeli porównania oraz linii uwag pod nią. */
+const TH = 13, TR = 13, NOTE_LH = 11;
+
+/** Wysokość tabeli porównania razem z uwagami (te same dane co `compareTable`). */
+function compareTableH(it: Item, cur: Item | null, w: number): number {
+  return TH + compareRows(it, cur).length * TR + itemNotes(it, cur).reduce((s, n) => s + 3 + wrapText(tr(n.t), w - 8).length * NOTE_LH, 0);
+}
+
 /**
- * Nakładka łupu: nowy przedmiot obok aktualnie założonego w tym slocie.
- * Wybór: załóż / do plecaka / rozłóż na złoto.
+ * Tabela Założone / Nowe / Zmiana: każda cecha w swoim wierszu, liczby zawsze w tych samych kolumnach (prawe krawędzie),
+ * pod spodem efekty specjalne i straty.
  */
+function compareTable(r: Renderer, it: Item, cur: Item | null, x: number, y: number, w: number): void {
+  const g = r.g, cDiff = x + w - 4, cNew = cDiff - w * 0.22, cOld = cNew - w * 0.2, nameW = cOld - x - 4 - w * 0.17;
+  r.rect(x, y, w, TH - 1, C.black);
+  drawText(g, 'Stat', x + 4, y, C.lavender);
+  drawText(g, 'Worn', cOld, y, C.lavender, { align: 'right' });
+  drawText(g, 'New', cNew, y, C.white, { align: 'right' });
+  drawText(g, 'Change', cDiff, y, C.white, { align: 'right' });
+  y += TH;
+  compareRows(it, cur).forEach((d, i) => {
+    if (i % 2) r.withAlpha(0.35, () => r.rect(x, y, w, TR, C.black));
+    drawText(g, d.name, x + 4, y + 0.5, C.lgray, { scale: Math.min(1, nameW / textWidth(d.name)) });
+    drawText(g, d.old || '-', cOld, y + 0.5, d.old ? C.lgray : C.dgray, { align: 'right' });
+    drawText(g, d.next || '-', cNew, y + 0.5, d.next ? C.white : C.dgray, { align: 'right' });
+    drawText(g, d.delta || '=', cDiff, y + 0.5, d.dir > 0 ? C.lime : d.dir < 0 ? C.salmon : C.dgray, { align: 'right' });
+    y += TR;
+  });
+  for (const n of itemNotes(it, cur)) {
+    y += 3;
+    for (const l of wrapText(tr(n.t), w - 8)) { drawText(g, l, x + 4, y, n.col); y += NOTE_LH; }
+  }
+}
+
+/** Tabela porównania zmniejszona tak, żeby zmieściła się w `maxH` (długie przedmioty w małych kartach). */
+function compareTableFit(r: Renderer, it: Item, cur: Item | null, x: number, y: number, w: number, maxH: number): void {
+  // Mniejszy krój łamie uwagi w szerszym wierszu, więc wysokość liczona dla każdej skali osobno.
+  const k = [1, 0.9, 0.82, 0.75, 0.68].find((q) => compareTableH(it, cur, w / q) * q <= maxH) ?? 0.6;
+  r.g.save();
+  r.g.translate(x, y);
+  r.g.scale(k, k);
+  compareTable(r, it, cur, 0, 0, w / k);
+  r.g.restore();
+}
+
 /** Unikat albo legenda: zawsze osobne okno łupu. */
 const special = (it: Item): boolean => !!it.unique || it.rarity >= RARITIES.length - 1;
 
@@ -171,6 +203,10 @@ function takeAll(run: Run, first: Item): string {
   return gold > 0 ? `${tr('To backpack')}: ${stashed}, ${tr(`salvaged: +${fmt(gold)} gold`)}` : `${tr('To backpack')}: ${stashed}`;
 }
 
+/**
+ * Nakładka łupu: nowy przedmiot z tabelą porównania do założonego w tym slocie.
+ * Wybór: załóż / do plecaka / rozłóż na złoto.
+ */
 export class LootView {
   readonly item: Item;
   private menu: Menu;
@@ -193,7 +229,7 @@ export class LootView {
         act: () => { if (run.bag.length < BAL.bagSize) { run.stash(it); this.finish(''); } },
       },
       { label: () => `Rozłóż (+${salvageGold(it, run.stats.greed)} zł, +${salvageShards(it)} odł.)`, act: () => { run.salvage(it); this.finish(''); } },
-    ], W / 2, 211, 200, 14);
+    ], W / 2, 207, 200, 14);
     // Seria łupu (0.44, playtest 2: po bossie 3 okna łupu pod rząd): ten i dalsze zwykłe przedmioty z kolejki naraz do
     // plecaka (pełny plecak: rozłożone); unikaty i legendy zostają w kolejce na osobne okno.
     const rest = () => run.pendingLoot.filter((l) => !special(l.item)).length;
@@ -220,17 +256,8 @@ export class LootView {
     dim(r);
     const title = it.unique ? 'Unikat!' : this.title ?? (this.source === 'boss' ? 'Łup bossa!' : this.source === 'elite' ? 'Skrzynia elity!' : 'Przedmiot!');
     drawText(r.g, title, W / 2, 10, it.super ? C.yellow : itemColor(it), { align: 'center', scale: 2, outline: C.black });
-    const cur = run.equipment[run.slotFor(it)];
-    // Przy czwartej opcji („Wszystko do plecaka”) karty niższe, żeby menu ich nie zasłaniało.
-    const ch = this.menu.items.length > 3 ? 152 : 168;
-    // Pusty slot: jeden szerszy panel (nie ma z czym porównać), inaczej nowy obok założonego.
-    if (!cur) {
-      drawItemCard(r, it, W / 2 - 150, 40, 300, ch, null, false, run.stats);
-    } else {
-      drawItemCard(r, it, 18, 40, 216, ch, cur, false, run.stats);
-      pill(r, 246 + 108, 29, 'Założone', C.lavender, 'center');
-      drawItemCard(r, cur, 246, 40, 216, ch, undefined, false, run.stats);
-    }
+    // Przy czwartej opcji („Wszystko do plecaka”) karta niższa, żeby menu jej nie zasłaniało.
+    drawItemCard(r, it, W / 2 - 150, 34, 300, this.menu.items.length > 3 ? 154 : 168, run.equipment[run.slotFor(it)]);
     this.menu.render(r);
   }
 }
@@ -245,13 +272,17 @@ const SLOT_GHOST: Record<SlotId, string> = { weapon: 'it_sword', helmet: 'it_hel
 const SLOT_X = 4, SLOT_W = 168, SLOT_Y = 27, SLOT_H = 27;
 const LIST = [176, 27, W - 180, H - 27 - 27] as const;
 /** Wysokość wiersza przedmiotu bez linii zmian, odstęp i wysokość linii zmian. */
-const ROW_BASE = 30, ROW_GAP = 4, LINE = 11;
+const ROW_BASE = 33, ROW_GAP = 4, LINE = 11;
+/** Przerwa między działaniami na przedmiotach (s). */
+const ACT_LOCK = 0.35;
+/** Szerokość tekstu za ikoną i tabeli porównania w wierszu przedmiotu. */
+const TEXT_W = LIST[2] - 50, TABLE_W = LIST[2] - 15;
 const BTN_Y = H - 22;
 const BEST_BTN = [SLOT_X, BTN_Y, SLOT_W, 18] as const, SALVAGE_BTN = [176, BTN_Y, 110, 18] as const, EQUIP_BTN = [290, BTN_Y, W - 294, 18] as const;
 
 /**
  * Ekran ekwipunku. Góra/dół: przedmiot na liście, lewo/prawo: slot, Enter: załóż / zdejmij, X: rozłóż, R: najlepsze, Esc/I: wróć.
- * Klik zaznacza, klik w zaznaczony działa jak Enter. Przekuwanie bonusów jest w kowadle (między poziomami).
+ * Klik zaznacza, drugi klik w ten sam wiersz działa jak Enter. Przekuwanie bonusów jest w kowadle (między poziomami).
  */
 export class InventoryView {
   private list = new Scroll();
@@ -260,6 +291,10 @@ export class InventoryView {
   private row = 0;
   private note = '';
   private noteT = 0;
+  /** Przerwa po założeniu / rozłożeniu (s): podwójne stuknięcie nie cofa zakładania ani nie rozkłada następnego przedmiotu. */
+  private lock = 0;
+  /** Przedmiot zaznaczony przez gracza kliknięciem; dopiero drugi klik w jego wiersz zakłada (ekran sam zaznacza najlepszy). */
+  private armed: Item | null = null;
 
   constructor(private readonly run: Run) {
     // Start od slotu z nowym przedmiotem, żeby od razu było widać, co doszło.
@@ -288,7 +323,9 @@ export class InventoryView {
   private select(slot: number): void {
     this.slot = (slot + SLOTS.length) % SLOTS.length;
     this.row = this.run.equipment[this.slotId] && this.rows().length > 1 ? 1 : 0;
+    this.armed = null;
     this.list.reset();
+    this.reveal(this.row);
   }
 
   private say(s: string): void {
@@ -306,7 +343,9 @@ export class InventoryView {
 
   private activate(): void {
     const run = this.run, it = this.rows()[this.row];
-    if (!it) return;
+    if (!it || this.lock > 0) return;
+    this.lock = ACT_LOCK;
+    this.armed = null;
     if (it === run.equipment[this.slotId]) {
       if (!run.unequip(this.slotId)) this.say('Plecak pełny');
     } else {
@@ -320,43 +359,45 @@ export class InventoryView {
 
   private salvage(): void {
     const it = this.rows()[this.row];
-    if (!it) return;
+    if (!it || this.lock > 0) return;
+    this.lock = ACT_LOCK;
+    this.armed = null;
     this.say(`Rozłożono: +${this.run.salvage(it)} zł`);
     this.row = Math.max(0, Math.min(this.row, this.rows().length - 1));
     sfx.play('pickup');
   }
 
-  /** Linie zmian przedmiotu względem założonego: krótkie kawałki „+10% Szybkość ruchu” łamane do szerokości wiersza. */
+  /** Czy wiersz `i` pokazuje tabelę porównania: zaznaczony przedmiot z plecaka (założony nie ma z czym się porównać). */
+  private open(it: Item, i: number): boolean {
+    return i === this.row && it !== this.run.equipment[this.slotId];
+  }
+
+  /** Skrót przedmiotu w zwiniętym wierszu: krótkie kawałki „+10% Szybkość ruchu” łamane do szerokości wiersza. */
   private changes(it: Item): { t: string; col: number; x: number; line: number }[] {
     const cur = this.run.equipment[this.slotId], worn = it === cur, out: { t: string; col: number; x: number; line: number }[] = [];
     let x = 0, line = 0;
     const put = (t: string, col: number) => {
       const w = textWidth(t);
-      if (x > 0 && x + w > LIST[2] - 50) { x = 0; line++; }
+      if (x > 0 && x + w > TEXT_W) { x = 0; line++; }
       out.push({ t, col, x, line });
       x += w + 10;
     };
     for (const d of compareRows(it, worn ? null : cur).filter((r) => r.dir).sort((a, b) => b.dir - a.dir)) put(`${d.delta} ${tr(d.name)}`, worn ? C.lgray : d.dir > 0 ? C.lime : C.salmon);
     if (!out.length) put(tr('Bez zmian w statystykach.'), C.lavender);
-    const para = (t: string, col: number) => { for (const l of wrapText(tr(t), LIST[2] - 50)) { x = LIST[2]; put(l, col); } };
-    if (it.super) para(superLine(it), C.yellow);
-    if (it.unique) para(UNIQUE_BY_ID[it.unique].desc, UNIQUE_COLOR);
-    if ((it.upg ?? 0) >= 9) { const a = AWAKENINGS[BASE_BY_ID[it.base].kind]; para(`${a.name}: ${a.desc(it.upg! >= 15 ? 2 : 1)}`, C.cyan); }
-    if (it.cracked) para(`Pęknięty: wartości -${Math.round((1 - BAL.forge.crackMul) * 100)}%, napraw w kowadle`, C.salmon);
-    if (!worn && cur?.super && cur.super.id !== it.super?.id) para(`Tracisz: ${superLine(cur).split(':')[0]}`, C.salmon);
-    if (!worn && cur?.unique && cur.unique !== it.unique) para(`Tracisz efekt: ${cur.name}`, C.salmon);
+    for (const n of itemNotes(it, worn ? null : cur)) for (const l of wrapText(tr(n.t), TEXT_W)) { x = LIST[2]; put(l, n.col); }
     return out;
   }
 
   /** Wysokość wiersza przedmiotu. */
-  private rowH(it: Item): number {
-    return ROW_BASE + LINE * (1 + Math.max(0, ...this.changes(it).map((c) => c.line)));
+  private rowH(it: Item, i: number): number {
+    return ROW_BASE + (this.open(it, i) ? compareTableH(it, this.run.equipment[this.slotId], TABLE_W) + 4 : LINE * (1 + Math.max(0, ...this.changes(it).map((c) => c.line))));
   }
 
   /** Zwraca true, gdy ekran ma zostać zamknięty. */
   update(input: Input, dt: number): boolean {
     this.list.update(input, ...LIST);
     this.noteT = Math.max(0, this.noteT - dt);
+    this.lock = Math.max(0, this.lock - dt);
     if (input.pressed('back') || input.pressed('inventory') || input.pressed('pause') || backHit(input)) return this.close();
     const n = Math.max(1, this.rows().length);
     if (input.pressed('left')) this.select(this.slot - 1);
@@ -375,10 +416,10 @@ export class InventoryView {
     else if (inside(m.x, m.y, ...LIST)) {
       let y = LIST[1] - Math.round(this.list.y);
       this.rows().some((it, i) => {
-        const h = this.rowH(it), hit = m.y >= y && m.y < y + h;
+        const h = this.rowH(it, i), hit = m.y >= y && m.y < y + h;
         y += h + ROW_GAP;
-        if (hit && this.row === i) this.activate();
-        else if (hit) { this.row = i; sfx.play('select'); }
+        if (hit && this.armed === it) this.activate();
+        else if (hit) { this.reveal(i); this.armed = it; sfx.play('select'); }
         return hit;
       });
     }
@@ -388,7 +429,7 @@ export class InventoryView {
   /** Zaznacza wiersz i przewija listę tak, żeby był widoczny. */
   private reveal(i: number): void {
     this.row = i;
-    const rows = this.rows(), y = rows.slice(0, i).reduce((s, it) => s + this.rowH(it) + ROW_GAP, 0), h = rows[i] ? this.rowH(rows[i]) : 0;
+    const rows = this.rows(), y = rows.slice(0, i).reduce((s, it, k) => s + this.rowH(it, k) + ROW_GAP, 0), h = rows[i] ? this.rowH(rows[i], i) : 0;
     this.list.y = Math.min(y, Math.max(this.list.y, y + h - LIST[3]));
   }
 
@@ -415,7 +456,7 @@ export class InventoryView {
     }
     const oy = this.list.begin(r, LIST[0] - 2, LIST[1] - 1, LIST[2] + 4, LIST[3] + 1);
     let y = LIST[1] - oy;
-    rows.forEach((x, i) => { const h = this.rowH(x); this.renderRow(r, x, y, h, i === this.row); y += h + ROW_GAP; });
+    rows.forEach((x, i) => { const h = this.rowH(x, i); this.renderRow(r, x, i, y, h); y += h + ROW_GAP; });
     this.list.end(r, y + oy - LIST[1], ...LIST);
     button(r, ...BEST_BTN, 'Best gear [R]', { col: C.lime });
     if (it) {
@@ -447,18 +488,19 @@ export class InventoryView {
   }
 
   /** Wiersz przedmiotu: ikona, nazwa, werdykt i kolorowe zmiany. */
-  private renderRow(r: Renderer, it: Item, y: number, h: number, on: boolean): void {
-    const g = r.g, x = LIST[0], w = LIST[2] - 3, cur = this.run.equipment[this.slotId], worn = it === cur, base = BASE_BY_ID[it.base];
+  private renderRow(r: Renderer, it: Item, i: number, y: number, h: number): void {
+    const g = r.g, on = i === this.row, x = LIST[0], w = LIST[2] - 3, cur = this.run.equipment[this.slotId], worn = it === cur;
     if (y > LIST[1] + LIST[3] || y + h < LIST[1]) return;
     r.roundRect(x, y, w, h, 4, on ? C.slate : C.navy);
     r.roundFrame(x + 0.5, y + 0.5, w - 1, h - 1, 4, on ? C.white : C.slate, on ? 1.5 : 0.75);
     drawItemSlot(r, it, x + 6, y + 6, 26, false);
-    const v = itemVerdict(it, cur), [text, col] = worn ? ['Worn now', C.lgray] : !cur ? ['Empty slot', C.lime] : v > 0 ? ['Better', C.lime] : v < 0 ? ['Worse', C.salmon] : ['Similar', C.gold];
+    const [text, col] = worn ? ['Worn now', C.lgray] : verdictLabel(it, cur);
     const vw = textWidth(text) * 1.2;
     drawText(g, text, x + w - 8, y + 3, col, { align: 'right', scale: 1.2 });
     drawText(g, it.name, x + 38, y + 3, itemColor(it), { scale: Math.min(1.15, (w - 54 - vw) / textWidth(it.name)) });
-    drawText(g, `${it.unique ? 'Unikat:' : RARITIES[it.rarity].name[base.gender]} ${base.name.toLowerCase()}, poz. ${it.ilvl}${it.upg ? `, +${it.upg}` : ''}`, x + 38, y + 15, on ? C.lgray : C.lavender, { scale: 0.9 });
-    for (const c of this.changes(it)) drawText(g, c.t, x + 38 + c.x, y + 27 + c.line * LINE, c.col);
+    drawText(g, itemKindLine(it), x + 38, y + 15, on ? C.lgray : C.lavender, { scale: 0.9 });
+    if (this.open(it, i)) compareTable(r, it, cur, x + 6, y + 34, TABLE_W);
+    else for (const c of this.changes(it)) drawText(g, c.t, x + 38 + c.x, y + 27 + c.line * LINE, c.col);
   }
 }
 

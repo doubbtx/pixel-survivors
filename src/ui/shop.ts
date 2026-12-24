@@ -227,7 +227,7 @@ export class ShopView {
     const price = this.price(e);
     if (e.kind === 'item' && shop.items[e.i]) {
       const it = shop.items[e.i]!;
-      drawItemCard(r, it, DET_X, 34, DET_W, 196, run.equipment[run.slotFor(it)], false, run.stats);
+      drawItemCard(r, it, DET_X, 34, DET_W, 196, run.equipment[run.slotFor(it)]);
     } else if (e.kind === 'item') {
       panel(r, DET_X, 34, DET_W, 196, C.slate);
       drawText(g, 'Bought', DET_X + DET_W / 2, 124, C.lavender, { align: 'center' });

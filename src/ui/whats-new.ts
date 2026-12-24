@@ -18,6 +18,14 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.66',
+    lines: [
+      "New, more readable interface. In a fight: one bar at the top, a health bar always under your hero, abilities in the bottom right corner. Passives are in Build (C), synergies and resource details in Pause.",
+      "Level up and the expedition map are lists of big rows: what you get, what it leads to, the risk and the reward. The selected row shows everything in full.",
+      "Equipment: pick a slot and see only the items that fit it, best first. Backpack, loot and shop compare items in one table: Worn, New, Change.",
+    ],
+  },
+  {
     version: '0.65',
     lines: [
       "Endless: fewer ranged enemies in regular waves at the start. Their weight returns to normal over three minutes.",
