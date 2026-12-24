@@ -1088,4 +1088,5 @@ export const PL: Record<string, string> = {
   "Equipment: pick a slot and see only the items that fit it, best first. Backpack, loot and shop compare items in one table: Worn, New, Change.": "Ekwipunek: wybierasz slot i widzisz tylko pasujące przedmioty, od najlepszego. Plecak, łup i sklep porównują przedmioty w jednej tabeli: Założone, Nowe, Zmiana.",
   "Q and E heat you up: spells get stronger, but overheating hurts. Dodging (from 40 heat) releases it as a blast of fire and gives a shield of 8% HP.": "Q i E rozgrzewają: czary są mocniejsze, ale przegrzanie rani. Unik (od 40 żaru) zrzuca go wybuchem ognia i daje tarczę 8% HP.",
   "Killing an elite, or every 12th kill, instantly resets Shadow Strike (at most every 3 s).": "Elita albo co 12. zabójstwo od razu odnawia Cios z cienia (najwyżej co 3 s).",
+  "Every 5 s you lay 6 mines around you that explode near enemies.": "Co 5 s kładziesz wokół siebie sześć min, które wybuchają przy wrogach.",
 };

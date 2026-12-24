@@ -485,7 +485,6 @@ export const EN: Record<string, string> = {
   "Co 3.5 s pierścień 20 przebijających pocisków wokół ciebie.": "Every 3.5 s, a ring of 20 piercing projectiles around you.",
   "Co 4 s dwa obrócone pierścienie płonących pocisków.": "Every 4 s, two offset rings of burning projectiles.",
   "Co 4 s ogień spada na 5 wrogów w pobliżu.": "Every 4 s, fire rains down on 5 nearby enemies.",
-  "Co 5 s 6 min wokół ciebie, wybuchają przy wrogach.": "Every 5 s, 6 mines around you that explode near enemies.",
   "Co 8 s 3 duchy-sługi walczą za ciebie przez 8 s.": "Every 8 s, 3 ghost minions fight for you for 8 s.",
   "Gniew Króla": "King's Wrath",
   "Golem": "Golem",
