@@ -81,7 +81,16 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
   następny przedmiot.
 - **Zasada:** po działaniu, które zmienia zaznaczenie albo znaczenie przycisku, daj krótką blokadę (`ACT_LOCK` w `ui/items.ts`).
 
+### Drugi klik trafia w inny przedmiot (0.68)
+- **Objaw:** podwójny klik w „Rozłóż” na kowadle rozkładał też następny przedmiot, bo lista przesunęła się pod kursorem.
+- **Zasada:** w czasie blokady ignoruj też kliknięcia, a ruch myszy rozpoznawaj po zmianie pozycji (samo naciśnięcie też odświeża jej czas).
+
 ## Praca i narzędzia
+
+### Test układu sprawdza inny ekran, niż myśli (0.68)
+- **Przyczyna:** przypadkowy awans albo łup otwierał się przed właściwym oknem, więc „0 problemów” dotyczyło innego ekranu.
+- **Zasada:** krok w `scripts/layout.cjs` podaje oczekiwany stan (`on:`), a wcześniejsze kroki czyszczą doświadczenie i kolejki nagród.
+  Dane testowe zmieniaj razem ze strukturą w grze (ekran końca pokazywał `NaN`, bo test podawał stare pola `killedBy`).
 
 ### „Zacięcie” z testu bywa winą bota
 - W 0.65.1 bot stał godzinami w Skarbcu, bo uciekał wolnym golemom poza zasięg broni. Zanim zmienisz grę, sprawdź pozycje i HP

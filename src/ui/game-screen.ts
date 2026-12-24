@@ -1568,10 +1568,10 @@ function passiveTip(p: { id: string; level: number; evo?: boolean }): Tip {
  * legendy ani przycisków (podpis z klawiszami pod spodem może przykryć, podpowiedź mówi to samo).
  */
 const HINT_BOX: Partial<Record<string, HintBox>> = {
-  // Listy dużych wierszy: pasek tytułu nad wierszami (na dole przyciski sięgają pełnej szerokości).
-  levelup: { x: 118, y: -1, w: 316 },
-  cards: { x: 160, y: -1, w: 274 },
-  power: { x: 118, y: -1, w: 316 },
+  // Listy dużych wierszy: pasek tytułu nad wierszami (na dole przyciski sięgają pełnej szerokości), do licznika „Nagrody 14/14” w rogu.
+  levelup: { x: 118, y: -1, w: 298 },
+  cards: { x: 160, y: -1, w: 256 },
+  power: { x: 118, y: -1, w: 298 },
   loot: { x: 3, y: 204, w: 135 },
   shop: { x: 6, y: 232, w: 266, up: true },
   anvil: { x: 180, y: 247, w: 296, up: true }, // pasek opisu pod działaniami (ui/anvil.ts INFO_Y)
