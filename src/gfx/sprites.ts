@@ -351,7 +351,7 @@ function build(name: string): HTMLCanvasElement {
   if (base === 'arrow' || base === 'arrowc') return arrowSprite(f, base === 'arrowc').canvas();
   if (base.startsWith('pb_')) return streak(base.slice(3), f).canvas();
   if (base.startsWith('prop')) return prop(Number(base.slice(4)), f).canvas();
-  if (base.startsWith('lm')) return landmark(BIOMES[Number(base.slice(2))], f).canvas();
+  if (base.startsWith('lm')) return landmark(BIOMES[Number(base.slice(2))], Number(base.slice(2)), f).canvas();
   if (base.startsWith('shrine')) return shrine(Number(base.slice(6))).canvas();
   if (base === 'portal' || base === 'exitportal') return portal(f, base === 'exitportal').canvas();
   if (base === 'swordstone') return swordStone().canvas();

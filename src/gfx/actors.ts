@@ -86,7 +86,7 @@ function legs(p: Painter, f: number, xl: number, xr: number, y: number, w: numbe
 const darkerOf = (c: number) => (c === C.dgray ? C.slate : c === C.dbrown ? C.ddbrown : C.black);
 
 /** Odcinek kończyny: zwężający się pas od grubości 2·`w0` do 2·`w1`, cieniowany jak wielokąt. */
-function limb(p: Painter, x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, ramp: readonly number[]): Painter {
+export function limb(p: Painter, x0: number, y0: number, x1: number, y1: number, w0: number, w1: number, ramp: readonly number[]): Painter {
   const a = Math.atan2(y1 - y0, x1 - x0) + Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
   return p.polyShade([[x0 - c * w0, y0 - s * w0], [x0 + c * w0, y0 + s * w0], [x1 + c * w1, y1 + s * w1], [x1 - c * w1, y1 - s * w1]], ramp);
 }
