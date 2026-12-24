@@ -7,7 +7,7 @@ import { sfx } from '../core/audio';
 import { drawSprite } from '../gfx/sprites';
 import { WEAPON_BY_ID, FUSIONS, maxLevel, describeLevel, evolvesOf, roleInfo } from '../data/weapons';
 import { passiveEvolves } from '../systems/levelup';
-import { PASSIVE_BY_ID, passiveIcon } from '../data/passives';
+import { PASSIVE_BY_ID, passiveIcon, type PassiveDef } from '../data/passives';
 import { AUGMENT_BY_ID, weaponBase, augmentWorks, fusionAugments, FUSION_RULES } from '../data/augments';
 import { ELEMENTS, WEAPON_ELEMENT, ELEM, type Element } from '../data/elements';
 import { BAL } from '../data/balance';
@@ -62,6 +62,9 @@ function recipe(r: Renderer, x: number, y: number, a: [string, boolean], b: [str
  * opis, następny poziom, bonusy jakości, augmenty, ewolucja i fuzje jako ikony (zielone = składnik gotowy) albo,
  * dla pasywki, bronie, które ewoluuje.
  */
+/** Opis pasywki z premią za poziom (jednopoziomowa: sam opis). Wspólny dla pauzy, ekranu broni i pasywek oraz Arsenału. */
+export const passiveDesc = (d: PassiveDef): string => (d.maxLevel > 1 ? `${d.desc} per level.` : `${d.desc}.`);
+
 export class BuildView {
   private sel = 0;
   private scroll = new Scroll();
@@ -246,7 +249,7 @@ export class BuildView {
     drawText(g, d.name, x + 28, y, C.lime, { shadow: C.black });
     drawText(g, `Poziom ${p.level}/${d.maxLevel}`, x + 28, y + 11, C.lavender);
     y += 26;
-    for (const l of wrapText(`${d.desc} na każdy poziom.`, tw)) { drawText(g, l, x, y, C.white, DESC); y += descLH(); }
+    for (const l of wrapText(passiveDesc(d), tw)) { drawText(g, l, x, y, C.white, DESC); y += descLH(); }
     // Ewolucja pasywki: maks. poziom + broń ewoluowana tą pasywką.
     y += 3;
     drawText(g, p.evo ? `Evolved: ${d.evo.name}` : `Evolution: ${d.evo.name}`, x, y, C.gold);

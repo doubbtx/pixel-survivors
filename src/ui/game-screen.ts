@@ -27,7 +27,7 @@ import { SLOTS, type Item } from '../data/items';
 import { CardPickView, rarityColor } from './cards';
 import { ShopView } from './shop';
 import { SynergyView } from './synergies';
-import { BuildView } from './build';
+import { BuildView, passiveDesc } from './build';
 import { AnvilView } from './anvil';
 import { rollShop } from '../data/shop';
 import { metaBonus, runEssence, heroMeta, heroTree } from '../data/meta';
@@ -1573,10 +1573,12 @@ function cardTip(c: { id: string; stacks: number }): Tip {
   return { title: def.name, col: def.cursed ? C.hotpink : rarityColor(def.rarity, 0), tag: def.tags.join(' / '), lines };
 }
 
-/** Opis pasywki (po ewolucji: nazwa i opis ewolucji). */
+/** Opis pasywki: premia za poziom, po ewolucji także jej dodatek. */
 function passiveTip(p: { id: string; level: number; evo?: boolean }): Tip {
-  const def = PASSIVE_BY_ID[p.id];
-  return { title: p.evo ? def.evo.name : def.name, col: p.evo ? C.gold : C.white, tag: `poz. ${p.level}`, lines: [[p.evo ? def.evo.desc : def.desc, C.white]] };
+  const def = PASSIVE_BY_ID[p.id], lines: [string, number][] = [[passiveDesc(def), C.white]];
+  // Ewolucja dokłada się do premii z poziomów.
+  if (p.evo) lines.push([def.evo.desc, C.yellow]);
+  return { title: p.evo ? def.evo.name : def.name, col: p.evo ? C.gold : C.white, tag: `poz. ${p.level}`, lines };
 }
 
 /**

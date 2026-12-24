@@ -297,6 +297,7 @@ export const PL: Record<string, string> = {
   "{} Element: {}.": "{} Żywioł: {}.",
   "{} at level {} + one weapon evolved with it ({}), then level up.": "{} na poziomie {} + jedna broń ewoluowana tą pasywką ({}), potem awans.",
   "{} per level. Evolution: {}.": "{} na poziom. Ewolucja: {}.",
+  "{} per level.": "{} na każdy poziom.",
   "{} + {}, both at max level or evolved, then level up.": "{} + {}, obie na maks. poziomie albo po ewolucji, potem awans.",
   "{} + {}, both at max level or evolved, then level up. Only {}.": "{} + {}, obie na maks. poziomie albo po ewolucji, potem awans. Tylko {}.",
   "{} at level {} + active {} synergy, then level up.": "{} na poziomie {} + aktywna synergia {}, potem awans.",

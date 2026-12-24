@@ -1719,7 +1719,6 @@ export const EN: Record<string, string> = {
   "jeszcze nie": "not yet",
   "jeszcze nieodkryty": "not discovered yet",
   "zdobyty {}x": "earned {}x",
-  "{} na każdy poziom.": "{} per level.",
   "{}: {} zabójstw": "{}: {} kills",
   "Bez modyfikatorów": "No modifiers",
   "Bonus: {}": "Bonus: {}",
