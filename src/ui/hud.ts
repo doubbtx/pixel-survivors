@@ -90,8 +90,9 @@ function tickAnim(run: Run, a: HudAnim): void {
   a.last = now;
   const hp = Math.max(0, run.player.hp / run.stats.maxHp);
   // Życie: przy trafieniu pasek błyska, jasny ślad utraconej części zostaje na chwilę i szybko się zwija,
-  // a obok paska pojawia się utracona liczba (sumowana przy serii trafień).
-  if (run.player.hp < a.hpAbs - 0.5) {
+  // a obok paska pojawia się utracona liczba (sumowana przy serii trafień). Pełne życie po spadku = mniejsze maks. HP
+  // po zmianie ekwipunku, nie oberwanie.
+  if (run.player.hp < a.hpAbs - 0.5 && hp < 1) {
     const lost = a.hpAbs - run.player.hp;
     a.hitAmt = a.hitT > 0 ? a.hitAmt + lost : lost;
     a.hitT = 0.9; a.hitFlash = 0.18;

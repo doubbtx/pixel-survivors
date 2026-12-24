@@ -62,6 +62,8 @@ const GAME = [
   { js: `(()=>{${R}s.app.save.settings.autoEquip=true;for(let i=0;i<3;i++){const l=r.rollLoot('elite');l.item.rarity=1;delete l.item.super;delete l.item.unique;r.pendingLoot.push(l);}})()`, wait: 400, chk: 'loot_batch' },
   // Najdłuższy komunikat w grze: dwie linie obok „Nowy przedmiot” (losowe nazwy trafiały na to raz na kilkanaście testów).
   { js: `(()=>{${R}s.showToast(s.toast+', '+s.toast,1.2);})()`, wait: 200, chk: 'loot_batch2' },
+  // Mniejsze maks. HP po zmianie ekwipunku ucina nadmiar życia: to nie oberwanie, więc bez „-N” pod paskiem (wchodziło na wiersz „Kombo”).
+  { js: `(()=>{${R}s._hp=r.stats.maxHp;r.player.hp=r.stats.maxHp=9999;})()`, wait: 300 }, { js: `(()=>{${R}r.combo=234;r.player.hp=r.stats.maxHp=s._hp;})()`, wait: 150, chk: 'less_max_hp', on: 'play' },
   { js: `(()=>{${R}s.app.save.settings.autoEquip=false;})()` },
   { js: `(()=>{${R}r.pendingLoot.length=0;s.state='play';r.pendingCards.push('boss');})()` }, { k: 'KeyD', w: 1200, chk: 'cards', on: 'cards' },
   // Najdłuższe treści: przeklęta karta, posiadane kopie i nowe progi synergii z długimi premiami.
