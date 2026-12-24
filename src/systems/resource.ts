@@ -214,7 +214,7 @@ export function resourceOnCast(run: Run, slot: AbilitySlot): void {
   else if (slot === 'dash') vent(run);
 }
 
-/** Wydech żaru: wybuch ognia wokół Ignary za cały zgromadzony żar. */
+/** Wydech żaru: wybuch ognia wokół Ignary za cały zgromadzony żar i trochę tarczy (nagroda za unik w porę). */
 function vent(run: Run): void {
   const H = R.heat, heat = run.res;
   if (heat < H.ventMin) return;
@@ -223,6 +223,7 @@ function vent(run: Run): void {
   const dmg = run.cardDamage(H.vent * heat) * power(run) * (1 + run.flag('heat.vent'));
   run.explode(p.x, p.y, r, dmg, VENT_SRC, C.orange, 5);
   run.addFire(p.x, p.y, r * 0.6, dmg * 0.08, 2 * run.stats.duration, VENT_SRC);
+  run.addShield(run.stats.maxHp * H.ventShield, H.ventShieldCap);
   run.popText(p.x, p.y - 14, 'Wydech!', C.orange);
 }
 

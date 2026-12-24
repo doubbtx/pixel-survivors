@@ -766,7 +766,6 @@ export const EN: Record<string, string> = {
   "Przywołujesz świetlistych strażników, którzy walczą i leczą cię trafieniami.": "Summon radiant guardians that fight for you and heal you with their hits.",
   "Przywoływaczka": "Summoner",
   "Szarżujesz do celownika, tratując wrogów, i kończysz uderzeniem w ziemię. Każdy staranowany wróg wzmacnia uderzenie i daje Furię, zabójstwa skracają odnowienie.": "Charge toward the crosshair, trampling enemies, and finish with a ground slam. Every enemy you trample makes the slam stronger and builds Fury, and kills shorten the cooldown.",
-  "Q i E rozgrzewają: czary są mocniejsze, ale przegrzanie rani. Unik (od 40 żaru) zrzuca go wybuchem ognia.": "Q and E build heat: spells get stronger, but overheating hurts. Dodging at 40+ heat vents it as a fire explosion.",
   "R zużywa wszystkie: +{} obrażeń wojowników za duszę, +1 wojownik za każde {}.": "R consumes all of them: +{} warrior damage per soul, +1 warrior per {} souls.",
   "Rozpływasz się w cień i przemykasz z nietykalnością.": "Melt into the shadows and slip away, invulnerable.",
   "Rozpływasz się w dymie i przemykasz z nietykalnością.": "Vanish in a puff of smoke and slip away, invulnerable.",

@@ -80,7 +80,7 @@ export const BAL = {
   resource: {
     focus: { max: 40, range: 70, gap: 0.15, crit: 0.005, keep: 0.25, hurtLoss: 0.5 },
     fury: { max: 100, meleeR: 52, hit: 1, gap: 0.12, hurt: 1.5, kill: 1, might: 0.15, dr: 0.2, idle: 3, decay: 15, rage: 6, rageHold: 1.5, rageMight: 0.4, rageAtk: 0.3, rageLeech: 0.03 },
-    heat: { max: 100, cast: 20, spell: 0.6, burnFrom: 75, burn: 0.03, decay: 3, ventMin: 40, ventR: 50, vent: 0.7 },
+    heat: { max: 100, cast: 20, spell: 0.6, burnFrom: 75, burn: 0.03, decay: 3, ventMin: 40, ventR: 50, vent: 0.7, ventShield: 0.08, ventShieldCap: 0.2 },
     souls: { max: 30, range: 150, auto: 10, ultDmg: 0.03, ultExtra: 10 },
     /** Kombo (Vesper): +1 za trafienie co `gap` s; obrażenia do +might przy pełnym; Egzekucja +exec za punkt; Taniec ostrzy tnie co danceEvery kroków. */
     streak: { max: 40, gap: 0.08, might: 0.5, exec: 0.04, danceEvery: 6 },
@@ -232,8 +232,10 @@ export const BAL = {
   /**
    * Boss słabnie (0.40): po `after` s walki otrzymuje coraz więcej obrażeń, do ×(1 + `max`) po kolejnych `ramp` s
    * (długie walki słabych buildów; bossowie aktów i Endless, bez Króla z kurhanu, strażników i minibossów).
+   * W Ekspedycji w tym samym tempie bije mocniej, do ×(1 + `rage`) (0.67): samo słabnięcie premiowało przeczekanie. Aurel i Borgun
+   * wygrywali z bossem aktu 1 po 150-210 s stania i leczenia, reszta walczyła 65-105 s.
    */
-  bossSoften: { after: 90, ramp: 60, max: 1 },
+  bossSoften: { after: 90, ramp: 60, max: 1, rage: 0.8 },
   /**
    * Cechy zachowania elit (R3, 0.41): od `from` s czasu fal. Dowódca: aura `auraR`, wzmocnienie co `stamp` s na `buffT` s
    * (+`speed`, +`dmg`). Rozszczepiacz: `kids` kopii z HP × `kidHp` zwykłego wroga. Sztandar: co `bannerEvery` s strefa `bannerR`

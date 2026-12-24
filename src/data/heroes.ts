@@ -136,7 +136,7 @@ export function describeAbilityLevel(def: AbilityDef): string {
 export const HEROES: HeroDef[] = [
   {
     id: 'kestra', name: 'Kestra', role: 'Strzelec', sprite: 'kestra', color: C.lime,
-    base: { maxHp: 160, speed: 62, might: 1.12, crit: 0.08, armor: 5, regen: 0.2 },
+    base: { maxHp: 165, speed: 62, might: 1.12, crit: 0.08, armor: 5, regen: 0.2 },
     weapon: 'arrow',
     tags: ['Pociski', 'Krytyk'],
     passive: { name: 'Sokole oko', desc: 'Co 4. strzał z łuku wypuszcza 2 dodatkowe strzały, zawsze krytyczne.', kind: 'nthVolley', value: 4 },
@@ -210,11 +210,11 @@ export const HEROES: HeroDef[] = [
   },
   {
     id: 'ignara', name: 'Ignara', role: 'Mag ognia', sprite: 'ignara', color: C.orange,
-    base: { maxHp: 160, speed: 58, might: 1.2, cdr: 0.1, elemPower: 0.15, armor: 5, regen: 0.2 },
+    base: { maxHp: 165, speed: 58, might: 1.15, cdr: 0.1, elemPower: 0.15, armor: 5, regen: 0.2 },
     weapon: 'staff',
     tags: ['Ogień', 'Umiejętności'],
     passive: { name: 'Echo mocy', desc: 'Co 3. użycie Q lub E powtarza się po chwili za darmo.', kind: 'echoCast', value: 3 },
-    resource: { kind: 'heat', name: 'Żar', color: C.orange, desc: 'Q i E rozgrzewają: czary są mocniejsze, ale przegrzanie rani. Unik (od 40 żaru) zrzuca go wybuchem ognia.' },
+    resource: { kind: 'heat', name: 'Żar', color: C.orange, desc: 'Q and E heat you up: spells get stronger, but overheating hurts. Dodging (from 40 heat) releases it as a blast of fire and gives a shield of 8% HP.' },
     abilities: [
       {
         id: 'i_fireball', name: 'Kula ognia', icon: 'ab_i_fireball', desc: 'Kula ognia w miejscu celownika: wybuch i płonąca ziemia.', slot: 'q', kind: 'fireball', color: C.orange,

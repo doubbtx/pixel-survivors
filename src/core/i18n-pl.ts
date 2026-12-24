@@ -34,6 +34,7 @@ export const PL: Record<string, string> = {
   "Long boss fights: after 90 seconds a boss weakens and takes more and more damage (up to double).": "Długie walki z bossem: po 90 sekundach boss słabnie i otrzymuje coraz więcej obrażeń (do podwójnych).",
   "Heroes: Ignara +10 max HP, Borgun +15% damage, Takezo +8% damage.": "Bohaterowie: Ignara +10 maks. HP, Borgun +15% obrażeń, Takezo +8% obrażeń.",
   "{} weakens!": "{} słabnie!",
+  "{} weakens but hits harder!": "{} słabnie, ale bije mocniej!",
   "Weakened x{}": "Osłabiony x{}",
   "Survive {} or defeat {} enemies": "Przetrwaj {} albo pokonaj {} wrogów",
   "Survive to {} or {} / {}": "Przetrwaj do {} albo {} / {}",
@@ -1085,4 +1086,5 @@ export const PL: Record<string, string> = {
   "New, more readable interface. In a fight: one bar at the top, a health bar always under your hero, abilities in the bottom right corner. Passives are in Build (C), synergies and resource details in Pause.": "Nowy, czytelniejszy interfejs. W walce: jeden pasek u góry, życie zawsze także pod bohaterem, umiejętności w prawym dolnym rogu. Pasywki są w Buildzie (C), synergie i opis zasobu w pauzie.",
   "Level up and the expedition map are lists of big rows: what you get, what it leads to, the risk and the reward. The selected row shows everything in full.": "Awans i mapa wyprawy to listy dużych wierszy: co dostajesz, do czego to prowadzi, jakie jest ryzyko i nagroda. Zaznaczony wiersz pokazuje pełne opisy.",
   "Equipment: pick a slot and see only the items that fit it, best first. Backpack, loot and shop compare items in one table: Worn, New, Change.": "Ekwipunek: wybierasz slot i widzisz tylko pasujące przedmioty, od najlepszego. Plecak, łup i sklep porównują przedmioty w jednej tabeli: Założone, Nowe, Zmiana.",
+  "Q and E heat you up: spells get stronger, but overheating hurts. Dodging (from 40 heat) releases it as a blast of fire and gives a shield of 8% HP.": "Q i E rozgrzewają: czary są mocniejsze, ale przegrzanie rani. Unik (od 40 żaru) zrzuca go wybuchem ognia i daje tarczę 8% HP.",
 };

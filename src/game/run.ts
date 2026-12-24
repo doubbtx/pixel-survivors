@@ -857,6 +857,12 @@ export class Run {
     return a > 0 ? 1 + (h ? S.max * 2 : S.max) * Math.min(1, a / S.ramp) : 1;
   }
 
+  /** Mnożnik obrażeń gracza od wściekłego bossa Ekspedycji (rośnie razem ze słabnięciem do 1 + BAL.bossSoften.rage). */
+  private bossRageMul(): number {
+    const S = BAL.bossSoften, b = this.boss;
+    return this.expedition && !this.dungeon && b && !b.dead ? 1 + S.rage * Math.min(1, Math.max(0, b.age - S.after) / S.ramp) : 1;
+  }
+
   /** Suma obrażeń przyjętych w runie (całe trafienia przed tarczą) — telemetria sytuacji. */
   takenSoFar(): number {
     return this.takenTotal;
@@ -1683,7 +1689,7 @@ export class Run {
     const cr = BAL.close.r + e.radius;
     const close = !o.dot && (e.x - this.player.x) ** 2 + (e.y - this.player.y) ** 2 < cr * cr && !PCT_SOURCES.has(src) ? 1 + BAL.close.bonus : 1;
     if (!o.dot) { this.hitsN++; if (close > 1) { this.closeHits++; this.closeAt = this.totalTime; } }
-    if (soft > 1 && !this.bossSoftShown) { this.bossSoftShown = true; this.showBanner(`${this.levelInfo.bossName} weakens!`); }
+    if (soft > 1 && !this.bossSoftShown) { this.bossSoftShown = true; this.showBanner(`${this.levelInfo.bossName} ${this.expedition ? 'weakens but hits harder!' : 'weakens!'}`); }
     // Podatność raz: ticki stanów (podpalenie, trucizna) dziedziczą ją przez bazę z trafienia, które je nałożyło.
     const dmg = Math.max(0.01, base * mult * rage * shock * brittle * big * lore * calm * resist * (o.dot ? 1 : weak) * soft * close * hunt * cmd * (branded ? 1 + this.flag('brandDmg') : 1) * loyal * resourceDamageMul(this, src) * (1 - e.dr));
     // Statystyki (tabela obrażeń, DPS) i siła gracza (trudność, 0.35.2: bez nadwyżki ponad HP wroga) liczą tylko zadane
@@ -2159,7 +2165,7 @@ export class Run {
     }
     // Trans bitewny (0.49): w tłumie przy sobie mniej obrażeń.
     const trance = this.tranceOn() ? 1 - BAL.trance.taken : 1;
-    let dmg = trance * base * BAL.armorMul(this.stats.armor) * (1 - Math.min(0.8, this.flag('dmgTaken'))) * resourceTakenMul(this) * (this.inBanner && !this.relic('turncoat') ? 1 + BAL.eliteTraits.bannerTaken : 1);
+    let dmg = this.bossRageMul() * trance * base * BAL.armorMul(this.stats.armor) * (1 - Math.min(0.8, this.flag('dmgTaken'))) * resourceTakenMul(this) * (this.inBanner && !this.relic('turncoat') ? 1 + BAL.eliteTraits.bannerTaken : 1);
     // Limit jednego trafienia (0.59, gracz: boss aktu 1 zabił na hita szklany build): najwyżej ułamek maks. HP,
     // na Udręce wyżej (BAL.hitCap). Kara za szklany build zostaje (2–3 trafienia), bez śmierci w jednej klatce.
     const torment = this.expedition?.torment ?? 0, H = BAL.hitCap, cap = Math.min(H.max, H.base + H.perTorment * torment);
