@@ -2,13 +2,16 @@ import { tr } from '../core/i18n';
 import { W, H, type Renderer } from '../core/renderer';
 import type { Input } from '../core/input';
 import { C } from '../core/palette';
-import { drawText, wrapText } from '../core/font';
+import { drawText, wrapText, textWidth } from '../core/font';
 import { rng } from '../core/rng';
 import { sfx } from '../core/audio';
 import { drawSprite } from '../gfx/sprites';
 import { BAL } from '../data/balance';
 import { fmt } from '../util/format';
-import { RARITIES, BASE_BY_ID, SLOTS, salvageGold, salvageShards, superLine, itemColor, type Item } from '../data/items';
+import {
+  RARITIES, BASE_BY_ID, SLOTS, salvageGold, salvageShards, superLine, statLine, forgeMul, itemColor, upgradeItem, compareRows,
+  type Item,
+} from '../data/items';
 import { MATERIALS, MAT_BY_ID, SCROLLS, FORGE_TIERS, AWAKENINGS, CRAFTS, type MatId, type ScrollId } from '../data/forge';
 import {
   nextStep, forgeChance, failRisks, forgeGold, forgeBlock, forgeAttempt, repairCost, repairItem, OUTCOME_COL,
@@ -20,50 +23,69 @@ import {
   type AnvilResult, type Cost,
 } from '../systems/anvil';
 import type { Run } from '../game/run';
-import { drawItemSlot, drawItemCard } from './items';
-import { button, backButton, backHit, Menu, dim, panel, inside, ring, sectionTitle } from './widgets';
+import { drawItemSlot, itemTip } from './items';
+import { button, backButton, backHit, ember, fitText, hovered, inside, ring, Scroll, sectionTitle } from './widgets';
+import { hintShowing } from './hints';
 
-const CELL = 24, STEP = 25;
-const GRID_X = 14, EQ_Y = 46, BAG_Y = 80;
-const DET_X = 228, DET_W = 246, DET_H = 196;
-const COLS = 8, ROWS = 4;
-/** Przycisk przekucia przy bonusie (prawy brzeg karty) i "Przekuj wszystkie" pod kartą. */
-const RB_X = DET_X + DET_W - 22, RB_W = 14, RB_H = 12;
-const ALL_Y = 232;
+/** Lista przedmiotów po lewej i kolumna działań po prawej (te same miejsca co w ekwipunku, ui/items.ts). */
+const LIST = [4, 27, 172, H - 54] as const;
+const COL_X = 180, COL_W = W - 184, COL_Y = 27;
+/** Zwinięty wiersz przedmiotu, odstęp, nagłówek części listy (Założone / Plecak) i linia bonusu w rozwiniętym wierszu. */
+const ITEM_H = 25, ITEM_GAP = 3, HEAD_H = 12, BONUS_LH = 10;
+/** Wiersz działania i odstęp; pod wierszami pasek z opisem, komunikatem albo podpowiedzią. */
+const ROW_H = 34, ROW_GAP = 3, ROWS_H = 5 * (ROW_H + ROW_GAP), INFO_Y = COL_Y + ROWS_H;
+const BTN_Y = H - 22, BTN_H = 18;
+const ANVIL_BTN = [4, BTN_Y, 232, BTN_H] as const, WORKSHOP_BTN = [240, BTN_Y, W - 244, BTN_H] as const, MAIN_BTN = [COL_X, BTN_Y, COL_W, BTN_H] as const;
+/** Przerwa po działaniu (s): podwójne stuknięcie nie płaci drugi raz ani nie rozkłada następnego przedmiotu. */
+const ACT_LOCK = 0.35;
 
-type Stage = 'pick' | 'ops' | 'target' | 'forge' | 'craft';
-/** Warsztat: wysokość wiersza przepisu i przycisk w etapie wyboru. */
-const CRAFT_Y = 54, CRAFT_H = 40, WORKSHOP_Y = 212;
+type Stage = 'pick' | 'ops' | 'reroll' | 'target' | 'forge' | 'craft';
 
-/** Kuźnia: przełączniki zwojów i trybu ryzyka (klawisze 1-4), wiersze na panelu. */
+/** Kuźnia: przełączniki zwojów i trybu ryzyka (klawisze 1-4) w dwóch kolumnach pod tabelą. */
 const OPT_KEYS: (ScrollId | 'risk')[] = ['bless', 'dragon', 'talisman', 'risk'];
-const OPT_Y = 138, OPT_H = 12, FORGE_BTN_Y = 210;
-/** Krótkie opisy przełączników kuźni (pełne nazwy zwojów w data/forge.ts). */
-const OPT_LABEL: Record<ScrollId | 'risk', string> = {
-  bless: 'Błogosławieństwo: bez spadku', dragon: 'Zwój smoka: +15% szansy', talisman: 'Talizman: bez pęknięcia', risk: '',
-};
+const OPT_Y = 200, OPT_H = 21, OPT_W = (COL_W - 4) / 2;
+const optRect = (i: number): [number, number, number, number] => [COL_X + (i % 2) * (OPT_W + 4), OPT_Y + Math.floor(i / 2) * (OPT_H + 2), OPT_W, OPT_H];
+/** Krótkie opisy zwojów (pełne nazwy w data/forge.ts). */
+const OPT_LABEL: Record<ScrollId, string> = { bless: 'Błogosławieństwo: bez spadku', dragon: 'Zwój smoka: +15% szansy', talisman: 'Talizman: bez pęknięcia' };
+/** Warsztat: wysokość wiersza przepisu. */
+const CRAFT_H = 43;
 /** Czas animacji młota (s) i pokazywania wyniku. */
 const HAMMER_T = 0.9, RESULT_T = 2.2;
 
-const costText = (c: Cost) => `${fmt(c.gold)} zł, ${fmt(c.shards)} odł.`;
+const pct = (v: number): string => `${Math.round(v * 100)}%`;
+const chanceCol = (v: number): number => (v >= 0.5 ? C.lime : v >= 0.2 ? C.yellow : C.salmon);
+
+/** Składnik ceny: ikona (albo sam napis), wartość i kolor (łososiowy = brakuje). */
+interface Price { icon?: string; text: string; col: number }
+
+/** Wiersz działania. `chance` = szansa powodzenia; `info` = opis pod listą; `opens` = tylko otwiera następny krok; bez `act` = niedostępne. */
+interface Op { icon: string; name: string; col: number; info: string; chance?: number; price?: Price[]; opens?: boolean; act?: () => void }
+
+/** Przedmiot po udanym kuciu z przyrostem `step` każdej wartości (podgląd na kopii). */
+function forged(it: Item, step: number): Item {
+  const c = structuredClone(it);
+  upgradeItem(c, () => step);
+  return c;
+}
 
 /**
- * Kowadło: siatka przedmiotów (założone + plecak) i karta zaznaczonego przedmiotu. Przy każdym bonusie
- * przycisk R przekuwa go (koszt po najechaniu), pod kartą "Przekuj wszystkie" (taniej). Enter na przedmiocie
- * otwiera menu: Kuźnia (ulepszenie z szansą do +15, materiały i zwoje, data/forge.ts) albo naprawa pękniętego przedmiotu,
- * jakość, przeniesienie super-bonusu, rozłożenie na złoto i odłamki.
+ * Kowadło w układzie „Duże wiersze”: po lewej lista przedmiotów (założone, potem plecak) z nazwą i slotem, zaznaczony pokazuje
+ * swoje bonusy; po prawej działania z ceną i szansą. Kuźnia (ulepszenie do +15, data/forge.ts) pokazuje skutek jako „teraz / po”.
+ * Góra / dół wybiera, Enter albo klik działa, Esc wraca o krok. Na dotyku płatne działanie wymaga drugiego stuknięcia.
  */
 export class AnvilView {
   private stage: Stage = 'pick';
-  private cx = 0;
-  private cy = 0;
-  private lastMouse = 0;
-  private menu: Menu;
+  private list = new Scroll();
+  /** Zaznaczony przedmiot (indeks w `items`), działanie, bonus do przekucia (0 = wszystkie) i przepis warsztatu. */
+  private sel = 0;
+  private opSel = 0;
+  private bonusSel = 0;
+  private craftSel = 0;
   /** Dawca super-bonusu (etap 'target'). */
   private donor: Item | null = null;
-  /** Pozycje Y wierszy bonusów z ostatniego rysowania karty. */
-  private affixY: number[] = [];
-  private hover = '';
+  /** Ostatnie miejsce kursora (null przed pierwszą klatką): kursor w spoczynku nie nadpisuje wyboru klawiaturą / padem. */
+  private lastMouse: [number, number] | null = null;
+  private lock = 0;
   private note = '';
   private noteT = 0;
   private noteBad = false;
@@ -75,48 +97,21 @@ export class AnvilView {
   private result: { text: string; outcome: ForgeOutcome; t: number } | null = null;
   private confirmRisk = false;
   private sparks: { x: number; y: number; vx: number; vy: number; t: number }[] = [];
-  /** Warsztat: zaznaczony przepis. */
-  private craftSel = 0;
 
   /** `onChange` — po każdej udanej operacji (zapis runu). */
-  constructor(private readonly run: Run, private readonly onChange: () => void) {
-    const it = () => this.item()!;
-    this.menu = new Menu([
-      {
-        label: () => {
-          const i = it();
-          if (i.cracked) { const c = repairCost(run, i); return `Napraw pęknięcie: ${fmt(c.gold)} zł, ${c.ore} ruda`; }
-          return (i.upg ?? 0) >= BAL.anvil.maxUpgrades ? 'Kuźnia: maksymalny poziom +15' : `Kuźnia: +${i.upg ?? 0} > +${(i.upg ?? 0) + 1}`;
-        },
-        act: () => {
-          const i = it();
-          if (i.cracked) this.apply(repairItem(run, i));
-          else if (nextStep(i)) { this.stage = 'forge'; this.confirmRisk = false; this.result = null; }
-        },
-      },
-      {
-        label: () => (it().rarity >= RARITIES.length - 1 ? 'Najwyższa jakość' : `Jakość: ${RARITIES[it().rarity + 1].name[BASE_BY_ID[it().base].gender]}: ${costText(anvilCost(run, 'rarity', it()))}`),
-        act: () => this.apply(anvilRarity(run, it())),
-      },
-      { label: () => (it().affixes.length ? `Przekuj wszystkie: ${costText(rerollAllCost(run, it()))}` : 'Brak bonusów'), act: () => this.apply(anvilRerollAll(run, it())) },
-      {
-        label: () => (it().super ? 'Przenieś super-bonus na inny' : 'Brak super-bonusu'),
-        act: () => { if (it().super) { this.donor = it(); this.stage = 'target'; } },
-      },
-      { label: () => `Rozłóż: +${fmt(salvageGold(it(), run.stats.greed))} zł, +${salvageShards(it())} odł.`, act: () => this.salvage() },
-    ], GRID_X + 100, 189, 216, 13);
-  }
+  constructor(private readonly run: Run, private readonly onChange: () => void) {}
 
-  private cellItem(cx: number, cy: number): Item | null {
-    return cy === 0 ? this.run.equipment[SLOTS[cx].id] : this.run.bag[(cy - 1) * COLS + cx] ?? null;
-  }
-
-  private cellPos(cx: number, cy: number): [number, number] {
-    return [GRID_X + cx * STEP, cy === 0 ? EQ_Y : BAG_Y + (cy - 1) * STEP];
+  /** Założone w kolejności slotów, potem plecak. */
+  private items(): { it: Item; slot: string; worn: boolean }[] {
+    const eq = this.run.equipment;
+    return [
+      ...SLOTS.filter((s) => eq[s.id]).map((s) => ({ it: eq[s.id]!, slot: s.name, worn: true })),
+      ...this.run.bag.map((it) => ({ it, slot: SLOTS.find((s) => s.kind === BASE_BY_ID[it.base].kind)!.name, worn: false })),
+    ];
   }
 
   private item(): Item | null {
-    return this.cellItem(this.cx, this.cy);
+    return this.items()[this.sel]?.it ?? null;
   }
 
   private say(note: string, bad: boolean): void {
@@ -127,56 +122,119 @@ export class AnvilView {
 
   private apply(res: AnvilResult): void {
     this.say(res.note, !res.ok);
+    this.lock = ACT_LOCK;
     sfx.play(res.ok ? 'levelup' : 'hurt');
     if (res.ok) this.onChange();
-    if (!this.item()) this.stage = 'pick';
   }
 
-  private salvage(): void {
-    const it = this.item();
-    if (!it) return;
-    const shards = salvageShards(it);
-    const gold = this.run.salvage(it);
+  private go(stage: Stage): void {
+    this.stage = stage;
+    this.lock = ACT_LOCK;
+    this.confirmRisk = false;
+    this.optSel = -1;
+    this.noteT = 0;
+    this.result = null;
+    if (stage !== 'target') this.donor = null;
+    sfx.play('select');
+  }
+
+  private salvage(it: Item): void {
+    const shards = salvageShards(it), gold = this.run.salvage(it);
     this.apply({ ok: true, note: `Rozłożono: +${fmt(gold)} zł, +${shards} odł.` });
+    this.reveal(Math.max(0, Math.min(this.sel, this.items().length - 1)));
+    this.stage = 'pick';
   }
 
-  /** Nawigacja po siatce strzałkami i myszą; zwraca true przy wyborze (Enter / klik). */
-  private gridInput(input: Input, keys: boolean): boolean {
-    if (keys) {
-      if (input.pressed('up')) this.cy = (this.cy + ROWS - 1) % ROWS;
-      if (input.pressed('down')) this.cy = (this.cy + 1) % ROWS;
-      if (input.pressed('left')) this.cx = (this.cx + COLS - 1) % COLS;
-      if (input.pressed('right')) this.cx = (this.cx + 1) % COLS;
-    }
-    let chosen = keys && input.pressed('confirm');
-    const m = input.mouse;
-    for (let cy = 0; cy < ROWS; cy++) {
-      for (let cx = 0; cx < COLS; cx++) {
-        const [x, y] = this.cellPos(cx, cy);
-        if (!inside(m.x, m.y, x, y, CELL, CELL)) continue;
-        if (m.lastMove !== this.lastMouse) { this.cx = cx; this.cy = cy; }
-        if (input.pressed('click')) { this.cx = cx; this.cy = cy; chosen = true; }
-      }
-    }
-    return chosen && !!this.item();
+  // --- ceny i działania ---
+
+  private gold(n: number): Price {
+    return { icon: 'coin', text: fmt(n), col: this.run.gold >= n ? C.white : C.salmon };
   }
 
-  /** Przyciski przekucia na karcie przedmiotu (mysz) + koszt pod kursorem. True = kliknięto. */
-  private cardButtons(input: Input): boolean {
-    const it = this.item(), m = input.mouse;
-    if (!it || this.stage === 'target') return false;
-    let clicked = false;
-    this.affixY.forEach((y, i) => {
-      if (!inside(m.x, m.y, RB_X, y - 1, RB_W, RB_H)) return;
-      this.hover = `Przekuj ten bonus: ${costText(anvilCost(this.run, 'reroll', it))}`;
-      if (input.pressed('click')) { this.apply(anvilReroll(this.run, it, i)); clicked = true; }
+  /** Materiał: zapas i potrzeba, np. „3/2”. */
+  private mat(id: MatId, n: number): Price {
+    return { icon: MAT_BY_ID[id].icon, text: `${this.run.mats[id]}/${n}`, col: this.run.mats[id] >= n ? C.white : C.salmon };
+  }
+
+  private cost(c: Cost): Price[] {
+    return [this.gold(c.gold), { icon: 'sh_shard', text: fmt(c.shards), col: this.run.shards >= c.shards ? C.white : C.salmon }];
+  }
+
+  private forgeOp(it: Item): Op {
+    const run = this.run, up = it.upg ?? 0, step = nextStep(it);
+    if (it.cracked) {
+      const c = repairCost(run, it);
+      return { icon: 'ex_anvil', name: 'Repair the crack', col: C.salmon, chance: 1, price: [this.mat('ore', c.ore), this.gold(c.gold)], info: `A cracked item has its values lowered by ${pct(1 - BAL.forge.crackMul)}.`, act: () => this.apply(repairItem(run, it)) };
+    }
+    if (!step) return { icon: 'ex_anvil', name: 'Kuźnia: maksymalny poziom +15', col: C.orange, info: 'This item cannot be forged any higher.' };
+    return {
+      icon: 'ex_anvil', name: `Kuźnia: +${up} > +${up + 1}`, col: C.orange, chance: forgeChance(it, this.opts).total, price: [this.mat(step.mat, step.count), this.gold(forgeGold(run, it))],
+      info: 'Raises every value of the item. Shows the result and the risk before you strike.', opens: true, act: () => this.go('forge'),
+    };
+  }
+
+  /** Działania na przedmiocie, zawsze w tej samej kolejności (niedostępne przygaszone, z powodem w opisie). */
+  private ops(it: Item): Op[] {
+    const run = this.run, next = RARITIES[it.rarity + 1], gender = BASE_BY_ID[it.base].gender;
+    const quality: Op = { icon: 'sh_upgrade', name: 'Better quality', col: next?.color ?? C.orange, info: 'This item already has the best quality.' };
+    const reforge: Op = { icon: 'sh_dice', name: 'Reforge bonuses', col: C.cyan, info: it.unique ? 'Unikatu nie da się przekuć' : 'Brak bonusów do przekucia' };
+    const move: Op = { icon: 'sh_scroll', name: 'Move the super-bonus', col: C.yellow, info: 'This item has no super-bonus.' };
+    if (next) Object.assign(quality, {
+      name: `Quality: ${tr(RARITIES[it.rarity].name[gender])} > ${tr(next.name[gender])}`, chance: 1, price: this.cost(anvilCost(run, 'rarity', it)),
+      info: `Values +${pct(next.power / RARITIES[it.rarity].power - 1)} and a new random bonus.`, act: () => this.apply(anvilRarity(run, it)),
     });
-    if (it.affixes.length && inside(m.x, m.y, DET_X, ALL_Y, DET_W, 16)) {
-      this.hover = 'Wszystkie bonusy naraz, taniej niż po kolei';
-      if (input.pressed('click')) { this.apply(anvilRerollAll(this.run, it)); clicked = true; }
-    }
-    return clicked;
+    if (!it.unique && it.affixes.length) Object.assign(reforge, {
+      chance: 1, price: [{ text: 'from', col: C.lavender }, ...this.cost(anvilCost(run, 'reroll', it))],
+      info: 'Swaps one bonus, or all of them, for other random ones.', opens: true, act: () => { this.bonusSel = 0; this.go('reroll'); },
+    });
+    if (it.super) Object.assign(move, {
+      chance: 1, price: [{ text: 'price depends on the target', col: C.lavender }],
+      info: `${tr(superLine(it))}. ${tr('Goes to another item, this one is lost.')}`, opens: true, act: () => { this.donor = it; this.go('target'); },
+    });
+    return [this.forgeOp(it), quality, reforge, move, {
+      icon: 'sh_shard', name: 'Salvage', col: C.salmon, chance: 1, info: 'The item is lost. You get gold and shards.', act: () => this.salvage(it),
+      price: [{ icon: 'coin', text: `+${fmt(salvageGold(it, run.stats.greed))}`, col: C.lime }, { icon: 'sh_shard', text: `+${salvageShards(it)}`, col: C.lime }],
+    }];
   }
+
+  /** Wiersze przekuwania: wszystkie bonusy naraz, potem każdy osobno. */
+  private bonuses(it: Item): Op[] {
+    const run = this.run, k = forgeMul(it), one = this.cost(anvilCost(run, 'reroll', it));
+    return [
+      { icon: 'sh_dice', name: 'All bonuses at once', col: C.cyan, info: 'Cheaper than one by one. The new bonuses are random.', price: this.cost(rerollAllCost(run, it)), act: () => this.apply(anvilRerollAll(run, it)) },
+      ...it.affixes.map((a, i): Op => ({
+        icon: '', name: statLine(a.stat, a.value * (a.stat === 'amount' ? 1 : k)), col: C.slate, info: 'Only this bonus changes, into another random one.', price: one, act: () => this.apply(anvilReroll(run, it, i)),
+      })),
+    ];
+  }
+
+  // --- lista przedmiotów ---
+
+  private bonusLines(it: Item): [string, number][] {
+    return itemTip(it).lines!.flatMap(([t, col]) => wrapText(t, (LIST[2] - 16) / 0.9).map((l): [string, number] => [l, col]));
+  }
+
+  /** Prostokąty wierszy listy (y od jej góry, bez przewinięcia) i nagłówki obu części. */
+  private layout(): { rows: { y: number; h: number }[]; bagY: number; h: number } {
+    const items = this.items(), rows: { y: number; h: number }[] = [];
+    let y = HEAD_H, bagY = -1;
+    items.forEach(({ it, worn }, i) => {
+      if (!worn && bagY < 0) { bagY = i ? y : 0; y = bagY + HEAD_H; }
+      const h = ITEM_H + (i === this.sel ? this.bonusLines(it).length * BONUS_LH + 4 : 0);
+      rows.push({ y, h });
+      y += h + ITEM_GAP;
+    });
+    return { rows, bagY, h: y };
+  }
+
+  /** Zaznacza przedmiot i przewija listę tak, żeby był widoczny (z nagłówkiem nad pierwszym). */
+  private reveal(i: number): void {
+    this.sel = i;
+    const row = this.layout().rows[i];
+    if (row) this.list.y = Math.min(i ? row.y : 0, Math.max(this.list.y, row.y + row.h - LIST[3]));
+  }
+
+  // --- wejście ---
 
   /** Przełącza zwój (gdy jest w zapasie) albo tryb ryzyka. */
   private toggle(k: ScrollId | 'risk'): void {
@@ -187,266 +245,406 @@ export class AnvilView {
   }
 
   /** Start próby kucia: sprawdzenie, potwierdzenie ryzyka zniszczenia, animacja młota (wynik po jej końcu). */
-  private strike(): void {
-    const it = this.item();
-    if (!it) return;
+  private strike(it: Item): void {
     const block = forgeBlock(this.run, it, this.opts);
     if (block) { this.say(block, true); sfx.play('hurt'); return; }
     if (this.opts.risk && failRisks(it, this.opts).crack > 0 && !this.confirmRisk) {
       this.confirmRisk = true;
-      this.say('Tryb ryzyka: przedmiot może zostać ZNISZCZONY. Enter jeszcze raz, żeby kuć.', true);
+      this.lock = ACT_LOCK;
+      this.say('Risk mode: the item can be DESTROYED. Strike once more to forge.', true);
       return;
     }
     this.confirmRisk = false;
+    this.noteT = 0;
     this.hammer = HAMMER_T;
     this.result = null;
   }
 
   /** Koniec animacji: rzut i wynik (zwoje z zapasu zużyte, odznaczone gdy się skończyły). */
-  private finishStrike(): void {
-    const it = this.item();
-    if (!it) return;
+  private finishStrike(it: Item): void {
     const res = forgeAttempt(this.run, it, this.opts);
     this.result = { text: res.note, outcome: res.outcome, t: RESULT_T };
     for (const k of ['bless', 'dragon', 'talisman'] as ScrollId[]) if ((this.run.scrolls[k] ?? 0) <= 0) this.opts[k] = false;
     sfx.play(res.outcome === 'success' ? 'levelup' : res.outcome === 'destroy' ? 'explode' : 'hurt');
     this.onChange();
-    if (res.outcome === 'destroy' || !this.item()) this.stage = 'pick';
-    else if (!nextStep(it) || it.cracked) this.stage = 'ops';
+    this.lock = ACT_LOCK;
+    if (res.outcome !== 'destroy' && nextStep(it) && !it.cracked) return;
+    // Koniec kucia (zniszczony, pęknięty, +15): wynik przechodzi do paska pod działaniami.
+    this.say(res.note, res.outcome !== 'success');
+    this.stage = res.outcome === 'destroy' ? 'pick' : 'ops';
+    this.reveal(Math.max(0, Math.min(this.sel, this.items().length - 1)));
   }
 
-  /** Etap kuźni: klawisze 1-4 przełączają zwoje i ryzyko (pad: góra/dół i RB albo X), Enter / przycisk kuje, Esc wraca do menu. */
-  private updateForge(input: Input, back: boolean): void {
-    if (this.hammer > 0) return;
-    if (back) { this.stage = 'ops'; return; }
-    const nums = ['n1', 'n2', 'n3', 'n4'] as const;
-    nums.forEach((n, i) => { if (input.pressed(n)) this.toggle(OPT_KEYS[i]); });
-    const n = OPT_KEYS.length;
-    if (input.pressed('down')) this.optSel = (this.optSel + 1) % n;
-    if (input.pressed('up')) this.optSel = (Math.max(0, this.optSel) + n - 1) % n;
+  /** Iskry spod młota albo z przepisu warsztatu. */
+  private spark(x: number, y: number, n: number): void {
+    for (let i = 0; i < n; i++) this.sparks.push({ x, y, vx: rng.range(-70, 70), vy: rng.range(-110, -30), t: rng.range(0.3, 0.6) });
+  }
+
+  private smelt(): void {
+    if (this.lock > 0) return;
+    const res = craft(this.run, CRAFTS[this.craftSel]);
+    this.apply(res);
+    if (res.ok) this.spark(COL_X + 20, COL_Y + this.craftSel * (CRAFT_H + ROW_GAP) + 16, 12);
+  }
+
+  private transfer(): void {
+    const to = this.item();
+    if (!to || !this.donor) return;
+    const res = anvilTransfer(this.run, this.donor, to);
+    this.apply(res);
+    if (!res.ok) return;
+    this.donor = null;
+    this.stage = 'pick';
+    this.reveal(this.items().findIndex((x) => x.it === to));
+  }
+
+  /** Prostokąt wiersza działania / bonusu: `n` wierszy w tej samej wysokości kolumny (najwyżej ROW_H każdy). */
+  private rowRect(i: number, n: number): [number, number, number, number] {
+    const h = Math.min(ROW_H, (ROWS_H - (n - 1) * ROW_GAP) / n);
+    return [COL_X, COL_Y + i * (h + ROW_GAP), COL_W, h];
+  }
+
+  /** Wspólna obsługa wierszy działań: strzałki i Enter (`focused`), mysz (najechanie zaznacza, klik działa), dotyk (drugie stuknięcie działa). Zwraca zaznaczenie. */
+  private updateRows(input: Input, rows: Op[], sel: number, focused: boolean, moved: boolean): number {
+    const n = rows.length, m = input.mouse;
+    if (focused) {
+      if (input.pressed('up')) { sel = (sel + n - 1) % n; sfx.play('hover'); }
+      if (input.pressed('down')) { sel = (sel + 1) % n; sfx.play('hover'); }
+    }
+    let go = focused && input.pressed('confirm');
+    rows.forEach((o, i) => {
+      if (!inside(m.x, m.y, ...this.rowRect(i, n))) return;
+      const pick = () => { sel = i; if (this.stage === 'pick') this.stage = 'ops'; };
+      if (moved && input.lastDevice !== 'touch') pick();
+      if (!input.pressed('click') || this.lock > 0) return;
+      // Klik w zaznaczony wiersz działa, w inny tylko zaznacza (dotyk, a myszą po rozłożeniu, gdy kursor stoi w miejscu).
+      if (o.opens || (this.stage !== 'pick' && sel === i)) go = true;
+      pick();
+    });
+    if (go && this.lock <= 0) {
+      const o = rows[sel];
+      if (o.act) o.act();
+      else { this.say(o.info, true); sfx.play('hurt'); }
+    }
+    return sel;
+  }
+
+  /** Etap kuźni: klawisze 1-4 przełączają zwoje i ryzyko (pad: krzyżak i RB), Enter / przycisk kuje. */
+  private updateForge(input: Input, it: Item): void {
+    (['n1', 'n2', 'n3', 'n4'] as const).forEach((n, i) => { if (input.pressed(n)) this.toggle(OPT_KEYS[i]); });
+    const n = OPT_KEYS.length, step = (input.pressed('down') ? 2 : 0) + (input.pressed('right') ? 1 : 0) - (input.pressed('up') ? 2 : 0) - (input.pressed('left') ? 1 : 0);
+    if (step) this.optSel = this.optSel < 0 ? 0 : (this.optSel + step + n) % n;
     if (input.pressed('skip') && this.optSel >= 0) this.toggle(OPT_KEYS[this.optSel]);
-    if (input.pressed('confirm')) this.strike();
-    if (!input.pressed('click')) return;
-    const m = input.mouse;
-    OPT_KEYS.forEach((k, i) => { if (inside(m.x, m.y, DET_X, OPT_Y + i * OPT_H, DET_W, OPT_H)) this.toggle(k); });
-    if (inside(m.x, m.y, DET_X + 40, FORGE_BTN_Y, DET_W - 80, 16)) this.strike();
+    const m = input.mouse, click = input.pressed('click');
+    if (click) OPT_KEYS.forEach((k, i) => { if (inside(m.x, m.y, ...optRect(i))) this.toggle(k); });
+    if (this.lock <= 0 && (input.pressed('confirm') || (click && inside(m.x, m.y, ...MAIN_BTN)))) this.strike(it);
   }
 
-  /** Warsztat: strzałki wybierają przepis, Enter / klik (drugi raz w ten sam) przetapia, Esc wraca. */
-  private updateCraft(input: Input, back: boolean): void {
-    const n = CRAFTS.length;
-    if (back) { this.stage = 'pick'; return; }
+  /** Warsztat: strzałki wybierają przepis, Enter / przycisk / drugi klik w ten sam przetapia. */
+  private updateCraft(input: Input): void {
+    const n = CRAFTS.length, m = input.mouse;
     if (input.pressed('up')) this.craftSel = (this.craftSel + n - 1) % n;
     if (input.pressed('down')) this.craftSel = (this.craftSel + 1) % n;
-    let go = input.pressed('confirm');
-    if (input.pressed('click')) CRAFTS.forEach((_, i) => {
-      if (!inside(input.mouse.x, input.mouse.y, DET_X, CRAFT_Y + i * CRAFT_H, DET_W, CRAFT_H - 2)) return;
-      if (this.craftSel === i) go = true;
+    if (input.pressed('confirm')) this.smelt();
+    if (!input.pressed('click')) return;
+    if (inside(m.x, m.y, ...MAIN_BTN)) this.smelt();
+    else CRAFTS.forEach((_, i) => {
+      if (!inside(m.x, m.y, COL_X, COL_Y + i * (CRAFT_H + ROW_GAP), COL_W, CRAFT_H)) return;
+      if (this.craftSel === i) this.smelt();
       this.craftSel = i;
     });
-    if (go) {
-      const res = craft(this.run, CRAFTS[this.craftSel]);
-      this.apply(res);
-      if (res.ok) for (let i = 0; i < 12; i++) this.sparks.push({ x: DET_X + 20, y: CRAFT_Y + this.craftSel * CRAFT_H + 14, vx: rng.range(-60, 60), vy: rng.range(-90, -20), t: rng.range(0.3, 0.6) });
-    }
   }
 
-  /** Panel warsztatu: przepisy (wynik, składniki z zapasem, odłamki, złoto, szansa). */
-  private renderCraft(r: Renderer): void {
-    const g = r.g, run = this.run;
-    panel(r, DET_X, 32, DET_W, 196);
-    drawText(g, 'Warsztat: przetapianie', DET_X + DET_W / 2, 37, C.orange, { align: 'center' });
-    CRAFTS.forEach((c, i) => {
-      const y = CRAFT_Y + i * CRAFT_H, on = i === this.craftSel, out = MAT_BY_ID[c.out], block = craftBlock(run, c);
-      panel(r, DET_X + 4, y, DET_W - 8, CRAFT_H - 2, on ? C.gold : C.slate);
-      drawSprite(g, out.icon, DET_X + 18, y + 13);
-      drawText(g, out.name, DET_X + 30, y + 3, out.color);
-      drawText(g, `${Math.round(craftChance(run, c) * 100)}%   ${fmt(craftGold(run, c))} zł`, DET_X + DET_W - 10, y + 3, block ? C.lavender : C.yellow, { align: 'right' });
-      // Składniki: ikona i zapas/potrzeba, odłamki jako katalizator.
-      let x = DET_X + 30;
-      for (const [id, n] of Object.entries(c.need) as [MatId, number][]) {
-        drawSprite(g, MAT_BY_ID[id].icon, x + 6, y + 24);
-        drawText(g, `${run.mats[id]}/${n}`, x + 15, y + 19, run.mats[id] >= n ? C.white : C.salmon);
-        x += 44;
-      }
-      if (c.shards) { drawSprite(g, 'sh_shard', x + 6, y + 24); drawText(g, `${run.shards}/${c.shards}`, x + 15, y + 19, run.shards >= c.shards ? C.white : C.salmon); }
-    });
-    for (const sp of this.sparks) r.rect(sp.x, sp.y, 2, 2, sp.t > 0.3 ? C.yellow : C.orange);
-    drawText(g, 'Enter: przetop   Esc: wróć   Porażka: połowa składników przepada   Szansa rośnie z poziomem kowadła', W / 2, 234, C.lavender, { align: 'center' });
+  /** Klik w przedmiot na liście: zaznacza go (poza przenoszeniem super-bonusu wraca do działań). */
+  private clickItem(input: Input): boolean {
+    const m = input.mouse;
+    if (!input.pressed('click') || !inside(m.x, m.y, ...LIST)) return false;
+    const y = m.y - LIST[1] + Math.round(this.list.y), i = this.layout().rows.findIndex((row) => y >= row.y && y < row.y + row.h);
+    if (i < 0) return true;
+    if (this.stage !== 'target') this.go('pick');
+    else sfx.play('select');
+    this.reveal(i);
+    return true;
   }
 
   /** Zwraca true, gdy kowadło ma zostać zamknięte. */
   update(input: Input, dt: number): boolean {
     this.noteT = Math.max(0, this.noteT - dt);
-    this.hover = '';
-    // Animacja młota (3 uderzenia z iskrami), potem wynik.
+    this.lock = Math.max(0, this.lock - dt);
     for (const s of this.sparks) { s.t -= dt; s.x += s.vx * dt; s.y += s.vy * dt; s.vy += 200 * dt; }
     this.sparks = this.sparks.filter((s) => s.t > 0);
     if (this.result) { this.result.t -= dt; if (this.result.t <= 0) this.result = null; }
-    if (this.hammer > 0) {
+    const it = this.item();
+    // Animacja młota (3 uderzenia z iskrami), potem wynik.
+    if (this.hammer > 0 && it) {
       const before = Math.floor((HAMMER_T - this.hammer) / 0.3);
       this.hammer -= dt;
-      const after = Math.floor((HAMMER_T - this.hammer) / 0.3);
-      if (after > before) {
-        sfx.play('hit');
-        for (let i = 0; i < 10; i++) this.sparks.push({ x: DET_X + DET_W / 2, y: 84, vx: rng.range(-70, 70), vy: rng.range(-110, -30), t: rng.range(0.3, 0.6) });
-      }
-      if (this.hammer <= 0) this.finishStrike();
+      if (Math.floor((HAMMER_T - this.hammer) / 0.3) > before) { sfx.play('hit'); this.spark(COL_X + 24, COL_Y + 26, 10); }
+      if (this.hammer <= 0) this.finishStrike(it);
       return false;
     }
-    const back = input.pressed('back') || input.pressed('pause') || backHit(input);
-    if (this.cardButtons(input)) { this.lastMouse = input.mouse.lastMove; return false; }
-    if (this.stage === 'pick') {
-      if (back) return true;
-      // Ulepszenie kowadła: R albo przycisk pod siatką.
-      if (input.pressed('reroll') || (input.pressed('click') && inside(input.mouse.x, input.mouse.y, 14, 192, 200, 18))) this.apply(upgradeAnvil(this.run));
-      else if (input.pressed('banish') || (input.pressed('click') && inside(input.mouse.x, input.mouse.y, 14, WORKSHOP_Y, 200, 16))) { this.stage = 'craft'; sfx.play('select'); }
-      else if (this.gridInput(input, true)) { this.stage = 'ops'; this.menu.sel = 0; }
-    } else if (this.stage === 'forge') {
-      this.updateForge(input, back);
-    } else if (this.stage === 'craft') {
-      this.updateCraft(input, back);
-    } else if (this.stage === 'ops') {
-      if (back) this.stage = 'pick';
-      // Klik w siatkę zmienia przedmiot bez wychodzenia z menu; klawisze sterują menu.
-      else if (!(input.pressed('click') && this.gridInput(input, false))) this.menu.update(input);
-    } else {
-      if (back) { this.stage = 'ops'; this.donor = null; }
-      else if (this.gridInput(input, true)) {
-        const res = anvilTransfer(this.run, this.donor!, this.item()!);
-        this.donor = null;
-        this.stage = 'pick';
-        this.apply(res);
-      }
+    const m = input.mouse, moved = this.lastMouse !== null && (m.x !== this.lastMouse[0] || m.y !== this.lastMouse[1]), n = this.items().length;
+    this.lastMouse = [m.x, m.y];
+    this.list.update(input, ...LIST);
+    if (input.pressed('back') || input.pressed('pause') || backHit(input)) {
+      if (this.stage === 'pick') return true;
+      this.go(this.stage === 'ops' || this.stage === 'craft' ? 'pick' : 'ops');
+      return false;
     }
-    this.lastMouse = input.mouse.lastMove;
+    if (this.clickItem(input)) return false;
+    if (this.stage === 'craft') { this.updateCraft(input); return false; }
+    if (this.stage === 'pick' || this.stage === 'ops') {
+      const click = (b: readonly [number, number, number, number]) => input.pressed('click') && inside(m.x, m.y, ...b);
+      if (input.pressed('reroll') || click(ANVIL_BTN)) { if (this.lock <= 0) this.apply(upgradeAnvil(this.run)); return false; }
+      if (input.pressed('banish') || click(WORKSHOP_BTN)) { this.go('craft'); return false; }
+    }
+    if (!it) return false;
+    if (this.stage === 'forge') { this.updateForge(input, it); return false; }
+    if (this.stage === 'reroll') { this.bonusSel = this.updateRows(input, this.bonuses(it), this.bonusSel, true, moved); return false; }
+    if (this.stage === 'ops') {
+      if (input.pressed('left')) { this.go('pick'); return false; }
+      this.opSel = this.updateRows(input, this.ops(it), this.opSel, true, moved);
+      return false;
+    }
+    if (input.pressed('up')) { this.reveal((this.sel + n - 1) % n); sfx.play('hover'); }
+    if (input.pressed('down')) { this.reveal((this.sel + 1) % n); sfx.play('hover'); }
+    if (this.stage === 'target') {
+      if (this.lock <= 0 && (input.pressed('confirm') || (input.pressed('click') && inside(m.x, m.y, ...MAIN_BTN)))) this.transfer();
+      return false;
+    }
+    if (input.pressed('confirm') || input.pressed('right')) { this.opSel = 0; this.go('ops'); return false; }
+    this.opSel = this.updateRows(input, this.ops(it), this.opSel, false, moved);
     return false;
   }
 
+  // --- rysowanie ---
+
   render(r: Renderer): void {
-    const g = r.g, run = this.run;
-    dim(r);
-    drawText(g, 'Kowadło', W / 2, 10, C.yellow, { align: 'center', scale: 2, outline: C.black });
+    const run = this.run, it = this.item();
+    r.withAlpha(0.88, () => r.cover(C.black));
     backButton(r);
-    drawSprite(g, 'coin', W - 118, 18);
-    drawText(g, fmt(Math.floor(run.gold)), W - 110, 13, C.yellow, { outline: C.black });
-    drawSprite(g, 'sh_shard', W - 58, 18);
-    drawText(g, fmt(run.shards), W - 50, 13, C.cyan, { outline: C.black });
-    // Zapasy kuźni: materiały (lewo) i zwoje (przy tytule).
-    // Od x 76: lewy górny róg zajmuje wspólny przycisk Wstecz (widgets.ts BACK_BTN).
-    MATERIALS.forEach((m, i) => {
-      drawSprite(g, m.icon, 76 + i * 23, 18);
-      drawText(g, String(run.mats[m.id]), 84 + i * 23, 13, run.mats[m.id] ? m.color : C.lavender, { outline: C.black });
+    drawText(r.g, this.stage === 'craft' ? 'Workshop' : 'Kowadło', 74, 5, C.yellow, { scale: 1.5, outline: C.black });
+    this.renderStock(r);
+    this.renderList(r);
+    if (this.stage === 'craft') this.renderCraft(r);
+    else if (!it) {
+      this.frame(r, COL_X, COL_Y, COL_W, 40, false, C.slate);
+      drawText(r.g, 'No items to work on', COL_X + 10, COL_Y + 12, C.white, { scale: 1.2 });
+    } else if (this.stage === 'forge') this.renderForge(r, it);
+    else if (this.stage === 'target') this.renderTarget(r, it);
+    else if (this.stage === 'reroll') this.renderRows(r, this.bonuses(it), this.bonusSel, true);
+    else this.renderRows(r, this.ops(it), this.opSel, this.stage === 'ops');
+    for (const sp of this.sparks) r.rect(sp.x, sp.y, 2, 2, sp.t > 0.3 ? C.yellow : C.orange);
+    if (this.stage === 'pick' || this.stage === 'ops') {
+      const max = run.anvilLevel >= BAL.anvilUpgrade.max, c = anvilUpgradeCost(run);
+      const label = max ? `Kowadło poziom ${run.anvilLevel} (max)` : `[R] Ulepsz kowadło (poz. ${run.anvilLevel}): ${fmt(c.gold)} zł, ${fmt(c.shards)} odł.`;
+      button(r, ...ANVIL_BTN, label, { accent: C.orange, col: max ? C.gold : undefined, scale: Math.min(1, (ANVIL_BTN[2] - 8) / textWidth(label)) });
+      button(r, ...WORKSHOP_BTN, '[B] Warsztat: przetapianie materiałów', { accent: C.orange });
+    }
+  }
+
+  /** Zapasy w nagłówku: materiały, zwoje, złoto i odłamki. */
+  private renderStock(r: Renderer): void {
+    const g = r.g, run = this.run;
+    let x = W - 6;
+    const put = (icon: string, text: string, col: number, gap: number) => {
+      drawText(g, text, x, 7, col, { align: 'right' });
+      x -= textWidth(text) + 9;
+      drawSprite(g, icon, x, 13);
+      x -= gap;
+    };
+    put('sh_shard', fmt(run.shards), C.cyan, 13);
+    put('coin', fmt(Math.floor(run.gold)), C.gold, 16);
+    for (const s of [...SCROLLS].reverse()) put(s.icon, String(run.scrolls[s.id]), run.scrolls[s.id] ? s.color : C.lavender, 11);
+    x -= 6;
+    for (const m of [...MATERIALS].reverse()) put(m.icon, String(run.mats[m.id]), run.mats[m.id] ? m.color : C.lavender, 11);
+  }
+
+  /** Tło wiersza (jak na liście awansu i w ekwipunku): zaznaczony jaśniejszy z białą ramką, pasek w kolorze kategorii. */
+  private frame(r: Renderer, x: number, y: number, w: number, h: number, on: boolean, col: number): void {
+    if (on) ember(r, x, y, w, h, 4);
+    r.roundRect(x, y, w, h, 4, on ? C.slate : C.navy);
+    r.roundFrame(x, y, w, h, 4, on ? C.white : C.slate, on ? 1.5 : 0.75);
+    r.rect(x + 1.5, y + 4, 2.5, h - 8, col);
+  }
+
+  private renderList(r: Renderer): void {
+    const g = r.g, items = this.items(), { rows, bagY, h: total } = this.layout(), bag = `Plecak ${this.run.bag.length}/${BAL.bagSize}`;
+    const y0 = LIST[1] - this.list.begin(r, LIST[0] - 2, LIST[1] - 1, LIST[2] + 4, LIST[3] + 1), w = LIST[2] - 3;
+    if (bagY !== 0) sectionTitle(r, 'Założone', LIST[0] + 2, y0, w - 4);
+    if (bagY >= 0) sectionTitle(r, bag, LIST[0] + 2, y0 + bagY, w - 4);
+    items.forEach(({ it, slot }, i) => {
+      const y = y0 + rows[i].y, h = rows[i].h, on = i === this.sel, x = LIST[0], tx = x + 29;
+      if (y > LIST[1] + LIST[3] || y + h < LIST[1]) return;
+      hovered(x, y, w, h);
+      this.frame(r, x, y, w, h, on, it === this.donor ? C.orange : itemColor(it));
+      drawItemSlot(r, it, x + 6, y + 2.5, 20, false);
+      drawText(g, it === this.donor ? 'Gives its super-bonus' : slot, tx, y + 1, it === this.donor ? C.orange : C.lavender, { scale: 0.9 });
+      drawText(g, it.name, tx, y + 11, itemColor(it), { scale: Math.min(1, (w - 33) / textWidth(it.name)) });
+      if (on) this.bonusLines(it).forEach(([l, col], k) => drawText(g, l, x + 8, y + ITEM_H + 1 + k * BONUS_LH, col, { scale: 0.9 }));
     });
-    SCROLLS.forEach((s, i) => {
-      drawSprite(g, s.icon, 296 + i * 22, 18);
-      drawText(g, String(run.scrolls[s.id]), 304 + i * 22, 13, run.scrolls[s.id] ? s.color : C.lavender, { outline: C.black });
+    this.list.end(r, total, ...LIST);
+  }
+
+  /** Cena w jednym rzędzie od `x`; zwraca szerokość (`draw` = false: tylko pomiar). */
+  private drawPrice(r: Renderer, price: Price[], x: number, y: number, draw = true): number {
+    const x0 = x;
+    for (const p of price) {
+      if (p.icon) { if (draw) drawSprite(r.g, p.icon, x + 7, y + 6); x += 16; }
+      if (draw) drawText(r.g, p.text, x, y, p.col);
+      x += textWidth(p.text) + 10;
+    }
+    return x - x0 - 10;
+  }
+
+  /** Wiersze działań albo bonusów: nazwa, szansa po prawej, cena pod nazwą (w niskich wierszach obok niej). */
+  private renderRows(r: Renderer, rows: Op[], sel: number, focused: boolean): void {
+    const g = r.g;
+    rows.forEach((o, i) => {
+      const [x, y, w, h] = this.rowRect(i, rows.length), on = focused && i === sel, off = !o.act, low = h < 30 || (!off && o.chance === undefined), tx = x + (o.icon ? 38 : 12);
+      hovered(x, y, w, h);
+      this.frame(r, x, y, w, h, on, off ? C.slate : o.col);
+      if (o.icon) r.withAlpha(off ? 0.4 : 1, () => drawSprite(g, o.icon, x + 21, y + h / 2, { scale: h < 30 ? 1 : 1.5 }));
+      const pw = low && o.price ? this.drawPrice(r, o.price, 0, 0, false) : 0;
+      const room = w - (tx - x) - 10 - (low ? pw + 8 : 40), ns = Math.min(low ? 1 : 1.2, room / textWidth(o.name));
+      drawText(g, o.name, tx, low ? y + h / 2 - 6 * ns : y + 2, off ? C.lavender : C.white, { scale: ns });
+      if (low && o.price) this.drawPrice(r, o.price, x + w - 8 - pw, y + h / 2 - 6);
+      else if (o.price) this.drawPrice(r, o.price, tx, y + 18);
+      else drawText(g, o.info, tx, y + 18, C.lavender, { scale: Math.min(1, (w - (tx - x) - 10) / textWidth(o.info)) });
+      if (o.chance !== undefined) drawText(g, pct(o.chance), x + w - 8, y + 2, chanceCol(o.chance), { align: 'right', scale: 1.2 });
+      if (o.chance !== undefined) drawText(g, 'chance', x + w - 8, y + 18, C.lavender, { align: 'right', scale: 0.9 });
     });
+    const o = rows[sel];
+    this.renderInfo(r, focused ? (o.act ? o.info : '') : 'Pick an item on the left, then what to do with it.');
+  }
 
-    panel(r, 6, 32, 216, 152, this.stage === 'target' ? C.yellow : undefined);
-    sectionTitle(r, 'Założone', GRID_X, 36, 200);
-    sectionTitle(r, `Plecak ${run.bag.length}/${BAL.bagSize}`, GRID_X, 70, 200);
-    for (let cy = 0; cy < ROWS; cy++) {
-      for (let cx = 0; cx < COLS; cx++) {
-        const [x, y] = this.cellPos(cx, cy);
-        const it = this.cellItem(cx, cy);
-        drawItemSlot(r, it, x, y, CELL, cx === this.cx && cy === this.cy);
-        if (it && it === this.donor) r.frame(x - 2, y - 2, CELL + 4, CELL + 4, C.orange);
-      }
-    }
+  /** Pasek pod wierszami: komunikat po działaniu albo opis zaznaczonego działania (ustępuje podpowiedzi z HINT_BOX). */
+  private renderInfo(r: Renderer, text: string): void {
+    if (hintShowing()) return;
+    const bad = this.noteBad, on = this.noteT > 0;
+    fitText(r, [[on ? this.note : text, on ? (bad ? C.salmon : C.lime) : C.lgray]], COL_X + 4, INFO_Y + 3, COL_W - 8, BTN_Y - INFO_Y - 6);
+  }
 
-    const it = this.item();
-    if (this.stage === 'craft') {
-      this.affixY = [];
-      this.renderCraft(r);
-    } else if (it && this.stage === 'forge') {
-      this.affixY = [];
-      this.renderForge(r, it);
-    } else if (it) {
-      this.affixY = drawItemCard(r, it, DET_X, 32, DET_W, DET_H, undefined, this.stage !== 'target', run.stats);
-      if (this.stage !== 'target') {
-        for (const y of this.affixY) {
-          panel(r, RB_X, y - 1, RB_W, RB_H, C.slate);
-          drawText(g, 'R', RB_X + RB_W / 2, y - 1, C.cyan, { align: 'center' });
-        }
-        if (it.affixes.length) {
-          button(r, DET_X, ALL_Y, DET_W, 16, `Przekuj wszystkie: ${costText(rerollAllCost(run, it))}`, { col: C.cyan, accent: C.cyan });
-        }
-      }
-    } else {
-      this.affixY = [];
-      panel(r, DET_X, 32, DET_W, DET_H, C.slate);
-      drawText(g, 'Pusty slot', DET_X + DET_W / 2, 126, C.lavender, { align: 'center' });
+  /** Przenoszenie super-bonusu: co przechodzi, skąd, dokąd i za ile. */
+  private renderTarget(r: Renderer, to: Item): void {
+    const g = r.g, from = this.donor!, same = from === to, block = same ? 'Wybierz inny przedmiot' : to.unique ? 'Unikat nie przyjmie super-bonusu' : '';
+    const row = (y: number, it: Item, head: string, note: string, col: number) => {
+      this.frame(r, COL_X, y, COL_W, 44, false, itemColor(it));
+      drawItemSlot(r, it, COL_X + 9, y + 9, 26, false);
+      drawText(g, head, COL_X + 42, y + 2, C.lavender);
+      drawText(g, it.name, COL_X + 42, y + 14, itemColor(it), { scale: Math.min(1.15, (COL_W - 50) / textWidth(it.name)) });
+      drawText(g, note, COL_X + 42, y + 29, col, { scale: Math.min(1, (COL_W - 50) / textWidth(note)) });
+    };
+    fitText(r, [['Super-bonus to move', C.lavender], [superLine(from), C.yellow]], COL_X + 4, COL_Y, COL_W - 8, 44);
+    row(COL_Y + 48, from, 'From', 'This item will be lost', C.salmon);
+    if (!same) row(COL_Y + 96, to, 'To', block || (to.super ? `${tr('Replaces')}: ${tr(superLine(to).split(':')[0])}` : 'Has no super-bonus yet'), block || to.super ? C.salmon : C.lime);
+    if (!block) {
+      drawText(g, 'Price', COL_X + 4, COL_Y + 148, C.lavender);
+      this.drawPrice(r, this.cost(anvilCost(this.run, 'transfer', to)), COL_X + 14 + textWidth('Price'), COL_Y + 148);
     }
+    this.renderInfo(r, 'Pick the item on the left that should get the super-bonus.');
+    button(r, ...MAIN_BTN, block || '[Enter] Move the super-bonus', { active: !block, col: block ? C.salmon : undefined });
+  }
 
-    if (this.stage === 'ops' && it) this.menu.render(r);
-    if (this.stage === 'pick') {
-      const max = run.anvilLevel >= BAL.anvilUpgrade.max;
-      button(r, 14, 192, 200, 18, max ? `Kowadło poziom ${run.anvilLevel} (max)` : `[R] Ulepsz kowadło (poz. ${run.anvilLevel}): ${costText(anvilUpgradeCost(run))}`, { accent: C.orange, col: max ? C.gold : undefined });
-      button(r, 14, WORKSHOP_Y, 200, 16, '[B] Warsztat: przetapianie materiałów', { accent: C.orange });
-      drawText(g, 'Enter / klik: wybierz przedmiot', 114, 232, C.lavender, { align: 'center' });
-    }
-    // Wynik ostatniej próby kucia (także po wyjściu z panelu, np. po zniszczeniu przedmiotu).
-    if (this.result && this.stage !== 'forge') drawText(g, this.result.text, W / 2, H - 26, OUTCOME_COL[this.result.outcome], { align: 'center', outline: C.black });
-    const hint = this.stage === 'target' && this.donor
-      ? `Wybierz cel dla: ${superLine(this.donor).split(':')[0]}. Dawca przepadnie (${it ? costText(anvilCost(run, 'transfer', it)) : '-'}).`
-      : this.hover;
-    if (this.noteT > 0) drawText(g, this.note, W / 2, H - 13, this.noteBad ? C.salmon : C.lime, { align: 'center', outline: C.black });
-    else if (hint) drawText(g, hint, W / 2, H - 13, C.lavender, { align: 'center', outline: C.black });
+  /** Warsztat: przepisy (wynik, składniki z zapasem, odłamki, złoto, szansa). */
+  private renderCraft(r: Renderer): void {
+    const g = r.g, run = this.run;
+    CRAFTS.forEach((c, i) => {
+      const y = COL_Y + i * (CRAFT_H + ROW_GAP), out = MAT_BY_ID[c.out], ch = craftChance(run, c);
+      hovered(COL_X, y, COL_W, CRAFT_H);
+      this.frame(r, COL_X, y, COL_W, CRAFT_H, i === this.craftSel, out.color);
+      drawSprite(g, out.icon, COL_X + 21, y + CRAFT_H / 2, { scale: 1.5 });
+      drawText(g, out.name, COL_X + 38, y + 3, out.color, { scale: 1.2 });
+      drawText(g, `x${run.mats[c.out]}`, COL_X + 44 + textWidth(out.name) * 1.2, y + 5, C.lavender);
+      this.drawPrice(r, [
+        ...(Object.entries(c.need) as [MatId, number][]).map(([id, n]) => this.mat(id, n)),
+        ...(c.shards ? [{ icon: 'sh_shard', text: `${run.shards}/${c.shards}`, col: run.shards >= c.shards ? C.white : C.salmon }] : []),
+        this.gold(craftGold(run, c)),
+      ], COL_X + 38, y + 22);
+      drawText(g, pct(ch), COL_X + COL_W - 8, y + 3, chanceCol(ch), { align: 'right', scale: 1.2 });
+      drawText(g, 'chance', COL_X + COL_W - 8, y + 22, C.lavender, { align: 'right', scale: 0.9 });
+    });
+    this.renderInfo(r, 'A failure loses half of the materials. A better anvil raises the chance.');
+    const block = craftBlock(run, CRAFTS[this.craftSel]);
+    button(r, ...MAIN_BTN, block ?? '[Enter] Smelt', { active: !block, col: block ? C.salmon : undefined });
+  }
+
+  /** Tabela „Teraz / Po”: wartości po udanym kuciu jako zakres (przyrost jest losowy) i nagrody progu. */
+  private forgeRows(it: Item): { name: string; old: string; next: string }[] {
+    const A = BAL.anvil, lo = compareRows(forged(it, A.upgradeMin), it), hi = compareRows(forged(it, A.upgradeMax), it), to = (it.upg ?? 0) + 1, first = to > (it.peak ?? 0);
+    const rows = lo.map((a, i) => ({ name: a.name, old: a.old, next: a.next === hi[i].next ? a.next : `${a.next} - ${hi[i].next}` }));
+    if (to === 3 && first) rows.push({ name: 'New bonus', old: '', next: 'random' });
+    if (to === 9) rows.push({ name: 'Przebudzenie', old: '', next: AWAKENINGS[BASE_BY_ID[it.base].kind].name });
+    if (to === 12 && first) rows.push({ name: 'Super-bonus', old: '', next: it.super ? '+50%' : 'random' });
+    return rows;
   }
 
   /**
-   * Panel kuźni: przedmiot i poziomy, szansa z rozbiciem, koszt (materiał, złoto), skutki porażki, zwoje i tryb ryzyka,
-   * najbliższy próg i przycisk Kuj. W trakcie animacji młot uderza w kowadło, potem wielki napis wyniku.
+   * Panel kuźni: przedmiot z poziomami, ceną i szansą w pierścieniu, tabela „Teraz / Po”, skutki porażki, najbliższy próg,
+   * zwoje z trybem ryzyka i przycisk Kuj. W trakcie animacji młot uderza w kowadło, potem duży napis wyniku.
    */
   private renderForge(r: Renderer, it: Item): void {
-    const g = r.g, run = this.run, x = DET_X, cx = DET_X + DET_W / 2, lvl = it.upg ?? 0, s = nextStep(it);
-    panel(r, x, 32, DET_W, 196, this.opts.risk ? C.red : C.orange);
-    drawText(g, it.name, cx, 36, itemColor(it), { align: 'center', shadow: C.black });
-    drawText(g, s ? `+${lvl}  >  +${lvl + 1}` : `+${lvl} (max)`, cx, 46, C.yellow, { align: 'center', scale: 2, outline: C.black });
-    // Kowadło, przedmiot i młot (unosi się i opada przy każdym z 3 uderzeń).
-    r.rect(cx - 22, 88, 44, 6, C.dgray); r.rect(cx - 14, 94, 28, 6, C.slate); r.rect(cx - 22, 88, 44, 1, C.lgray);
-    drawSprite(g, BASE_BY_ID[it.base].icon, cx, 78, { scale: 2, flash: this.hammer > 0 && Math.floor(this.hammer * 10) % 3 === 0 });
-    const ph = this.hammer > 0 ? ((HAMMER_T - this.hammer) % 0.3) / 0.3 : 0;
-    const hy = 86 - (this.hammer > 0 ? Math.round(Math.abs(Math.sin(ph * Math.PI)) * 14) : 0);
-    r.rect(cx + 18, hy - 6, 12, 8, C.lgray); r.rect(cx + 18, hy - 6, 12, 2, C.white); r.rect(cx + 28, hy - 2, 14, 3, C.brown);
-    for (const sp of this.sparks) r.rect(sp.x, sp.y, 2, 2, sp.t > 0.3 ? C.yellow : C.orange);
-    if (this.result) {
-      const col = OUTCOME_COL[this.result.outcome], big = { success: 'SUCCESS!', fail: 'FAILED', down: 'LEVEL DROPPED!', crack: 'CRACKED!', destroy: 'DESTROYED!' }[this.result.outcome];
-      drawText(g, big, cx, 64, col, { align: 'center', scale: 2, outline: C.black });
-    }
+    const g = r.g, run = this.run, x = COL_X, y = COL_Y, lvl = it.upg ?? 0, s = nextStep(it);
     if (!s) return;
-    const ch = forgeChance(it, this.opts), risks = failRisks(it, this.opts), pct = (v: number) => `${Math.round(v * 100)}%`;
-    const parts = [pct(ch.base), ch.pity && `litość ${pct(ch.pity)}`, ch.dragon && `smok ${pct(ch.dragon)}`, ch.risk && `ryzyko ${pct(ch.risk)}`].filter(Boolean);
-    // Szansa w pierścieniu (BoardUI: pierścień postępu) po lewej stronie kowadła; kolor jak linia szansy pod spodem.
-    const chCol = ch.total >= 0.5 ? C.lime : ch.total >= 0.2 ? C.yellow : C.salmon;
-    ring(r, x + 32, 76, 13, 3.5, ch.total, chCol);
-    drawText(g, pct(ch.total), x + 32, 71, chCol, { align: 'center', shadow: C.black });
-    drawText(g, `Szansa: ${parts.join(' + ')}${parts.length > 1 ? ` = ${pct(ch.total)}` : ''}`, x + 8, 103, ch.total >= 0.5 ? C.lime : ch.total >= 0.2 ? C.yellow : C.salmon);
-    const mat = MAT_BY_ID[s.mat], have = run.mats[s.mat];
-    drawSprite(g, mat.icon, x + 15, 120);
-    drawText(g, `${tr(mat.name)} ${have}/${s.count}   ${fmt(forgeGold(run, it))} zł`, x + 25, 114, have >= s.count ? C.white : C.salmon);
-    // Skutki porażki tłumaczone po kawałku przed złożeniem listy (wzorzec z całą listą we wstawce łapał nie ten kawałek).
-    const fail = risks.crack > 0 ? tr(`${this.opts.risk ? 'DESTROYED' : 'crack'} ${pct(risks.crack)}`) : '';
-    const failText = [risks.down > 0 && tr(`level drop ${pct(risks.down)}`), fail].filter(Boolean).join(', ') || 'you only lose the material';
-    drawText(g, `On failure: ${failText}`, x + 8, 125, this.opts.risk && risks.crack ? C.red : C.lgray);
-    // Zwoje i tryb ryzyka.
-    OPT_KEYS.forEach((k, i) => {
-      const y = OPT_Y + i * OPT_H, on = this.opts[k];
-      const label = k === 'risk' ? `Ryzyko: +${Math.round(BAL.forge.risk * 100)}%, pęknięcie = zniszczenie` : `${tr(OPT_LABEL[k])} (${run.scrolls[k]})`;
-      if (i === this.optSel) r.roundFrame(x + 4, y - 1, DET_W - 8, OPT_H - 1, 2, C.yellow, 0.5);
-      r.rect(x + 8, y + 2, 7, 7, C.black);
-      if (on) r.rect(x + 9, y + 3, 5, 5, k === 'risk' ? C.red : C.lime);
-      drawText(g, `${i + 1}`, x + 18, y, C.lavender);
-      drawText(g, label, x + 26, y, on ? (k === 'risk' ? C.red : C.white) : k !== 'risk' && !run.scrolls[k] ? C.lavender : C.lgray);
-    });
-    // Najbliższy próg kuźni (Przebudzenie z opisem dla typu przedmiotu).
-    const tier = FORGE_TIERS.find((t) => t.at > lvl);
-    if (tier) {
-      const desc = tier.at === 9 ? `${AWAKENINGS[BASE_BY_ID[it.base].kind].name}: ${AWAKENINGS[BASE_BY_ID[it.base].kind].desc(1)}` : tier.desc;
-      wrapText(`Próg +${tier.at} ${tier.name}: ${desc}`, DET_W - 16).slice(0, 2).forEach((l, k) => drawText(g, l, x + 8, 187 + k * 10, C.cyan));
+    this.frame(r, x, y, COL_W, 44, false, this.opts.risk ? C.red : C.orange);
+    // Kowadło, przedmiot i młot (unosi się i opada przy każdym z 3 uderzeń).
+    const ax = x + 25, ph = this.hammer > 0 ? ((HAMMER_T - this.hammer) % 0.3) / 0.3 : 0, hy = y + 24 - (this.hammer > 0 ? Math.round(Math.abs(Math.sin(ph * Math.PI)) * 14) : 0);
+    r.rect(ax - 16, y + 32, 32, 4, C.dgray); r.rect(ax - 10, y + 36, 20, 4, C.slate); r.rect(ax - 16, y + 32, 32, 1, C.lgray);
+    drawSprite(g, BASE_BY_ID[it.base].icon, ax, y + 22, { scale: 1.5, flash: this.hammer > 0 && Math.floor(this.hammer * 10) % 3 === 0 });
+    r.rect(ax + 12, hy - 6, 10, 7, C.lgray); r.rect(ax + 12, hy - 6, 10, 2, C.white); r.rect(ax + 22, hy - 3, 9, 2, C.brown);
+    const ch = forgeChance(it, this.opts), risks = failRisks(it, this.opts), tx = x + 62;
+    if (this.result) {
+      const big = { success: 'SUCCESS!', fail: 'FAILED', down: 'LEVEL DROPPED!', crack: 'CRACKED!', destroy: 'DESTROYED!' }[this.result.outcome], col = OUTCOME_COL[this.result.outcome];
+      drawText(g, big, tx, y + 3, col, { scale: 1.8, outline: C.black });
+      drawText(g, this.result.text, tx, y + 28, col, { scale: Math.min(1, 180 / textWidth(this.result.text)) });
+    } else {
+      drawText(g, it.name, tx, y + 2, itemColor(it), { scale: Math.min(1, 180 / textWidth(it.name)) });
+      drawText(g, `+${lvl} > +${lvl + 1}`, tx, y + 11, C.yellow, { scale: 1.5, outline: C.black });
+      this.drawPrice(r, [this.mat(s.mat, s.count), this.gold(forgeGold(run, it))], tx, y + 29);
     }
-    const block = forgeBlock(run, it, this.opts);
-    button(r, x + 40, FORGE_BTN_Y, DET_W - 80, 16, this.hammer > 0 ? 'Kucie...' : block ?? (this.confirmRisk ? '[Enter] Na pewno?' : '[Enter] Kuj'), { accent: this.opts.risk ? C.red : C.gold, col: block ? C.salmon : undefined, active: !block && this.hammer <= 0 });
+    ring(r, x + COL_W - 24, y + 22, 16, 4, ch.total, chanceCol(ch.total));
+    drawText(g, pct(ch.total), x + COL_W - 24, y + 16, chanceCol(ch.total), { align: 'center' });
+    // Składniki szansy i skutki porażki tłumaczone po kawałku przed złożeniem listy (wzorzec z całą listą we wstawce łapał nie ten kawałek).
+    const parts = [pct(ch.base), ch.pity && tr(`pity ${pct(ch.pity)}`), ch.dragon && tr(`dragon ${pct(ch.dragon)}`), ch.risk && tr(`risk ${pct(ch.risk)}`)].filter(Boolean);
+    const fail = [risks.down > 0 && tr(`level drop ${pct(risks.down)}`), risks.crack > 0 && tr(`${this.opts.risk ? 'DESTROYED' : 'crack'} ${pct(risks.crack)}`)].filter(Boolean).join(', ') || 'you only lose the material';
+    const notes: [string, number][] = [];
+    if (parts.length > 1) notes.push([`${tr('Chance')}: ${parts.join(' + ')} = ${pct(ch.total)}`, chanceCol(ch.total)]);
+    if (ch.total < 1) notes.push([`On failure: ${fail}`, risks.crack ? (this.opts.risk ? C.red : C.salmon) : C.lgray]);
+    // Najbliższy próg kuźni (Przebudzenie z opisem dla typu przedmiotu).
+    const tier = FORGE_TIERS.find((t) => t.at > lvl), awk = AWAKENINGS[BASE_BY_ID[it.base].kind];
+    if (tier) notes.push([`Próg +${tier.at} ${tier.name}: ${tier.at === 9 ? `${awk.name}: ${awk.desc(1)}` : tier.desc}`, C.cyan]);
+    const lines = notes.flatMap(([t, col]) => wrapText(t, (COL_W - 12) / 0.95).map((l): [string, number] => [l, col])), ny = OPT_Y - 4 - lines.length * 10.5;
+    lines.forEach(([l, col], i) => drawText(g, l, x + 6, ny + i * 10.5, col, { scale: 0.95 }));
+    this.renderTable(r, this.forgeRows(it), y + 47, ny - 2);
+    // Zwoje i tryb ryzyka: komunikat o braku zwoju albo ryzyku zastępuje etykietę przycisku Kuj.
+    OPT_KEYS.forEach((k, i) => {
+      const [ox, oy, w, h] = optRect(i), on = this.opts[k], none = k !== 'risk' && !run.scrolls[k], col = k === 'risk' ? C.red : C.lime;
+      const label = k === 'risk' ? `Risk: +${pct(BAL.forge.risk)}, crack destroys` : `${tr(OPT_LABEL[k])} (${run.scrolls[k]})`;
+      hovered(ox, oy, w, h);
+      r.roundRect(ox, oy, w, h, 3, on ? C.slate : C.navy);
+      r.roundFrame(ox, oy, w, h, 3, i === this.optSel ? C.yellow : on ? col : C.slate, on || i === this.optSel ? 1.25 : 0.75);
+      r.rect(ox + 5, oy + 7, 7, 7, C.black);
+      if (on) r.rect(ox + 6, oy + 8, 5, 5, col);
+      drawText(g, String(i + 1), ox + 16, oy + 4, C.lavender);
+      drawText(g, label, ox + 24, oy + 4, on ? (k === 'risk' ? C.salmon : C.white) : none ? C.lavender : C.lgray, { scale: Math.min(1, (w - 28) / textWidth(label)) });
+    });
+    const block = this.noteT > 0 && this.noteBad ? this.note : forgeBlock(run, it, this.opts), label = this.hammer > 0 ? 'Kucie...' : block ?? '[Enter] Kuj';
+    button(r, ...MAIN_BTN, label, { accent: this.opts.risk ? C.red : C.gold, col: block ? C.salmon : undefined, active: !block && this.hammer <= 0, scale: Math.min(1, (COL_W - 8) / textWidth(label)) });
+  }
+
+  /** Tabela w pasie `y`..`bottom`: przy wielu bonusach niższe wiersze zamiast ucinania. */
+  private renderTable(r: Renderer, rows: { name: string; old: string; next: string }[], y: number, bottom: number): void {
+    const g = r.g, x = COL_X, w = COL_W, rh = Math.min(13, (bottom - y) / (rows.length + 1)), sc = Math.min(1, rh / 12), cNew = x + w - 6, cOld = cNew - 92, at = { align: 'right', scale: sc } as const;
+    r.rect(x, y, w, rh - 1, C.black);
+    drawText(g, 'Stat', x + 6, y, C.lavender, { scale: sc });
+    drawText(g, 'Now', cOld, y, C.lavender, at);
+    drawText(g, 'After', cNew, y, C.white, at);
+    rows.forEach((d, i) => {
+      const ry = y + (i + 1) * rh;
+      if (i % 2) r.withAlpha(0.35, () => r.rect(x, ry, w, rh, C.black));
+      drawText(g, d.name, x + 6, ry, C.lgray, { scale: sc });
+      drawText(g, d.old || '-', cOld, ry, d.old ? C.lgray : C.dgray, at);
+      drawText(g, d.next, cNew, ry, d.next === d.old ? C.lgray : C.lime, at);
+    });
   }
 }

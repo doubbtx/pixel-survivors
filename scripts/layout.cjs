@@ -71,7 +71,14 @@ const GAME = [
   { k: 'ArrowDown ArrowDown ArrowDown', w: 200 }, { k: 'Enter', w: 700, chk: 'synergies', on: 'synergies' }, { k: 'Escape', w: 600 },
   { js: `(async()=>{${R}const m=await import('/src/data/shop.ts');r.gold=5000;r.shop=m.rollShop(r,r.depth);s.openShop('map');})()`, wait: 900, chk: 'shop', on: 'shop' },
   { k: 'ArrowRight', w: 300, chk: 'shop2' }, { k: 'ArrowDown ArrowDown', w: 300, chk: 'shop3' },
-  { js: `(()=>{${R}r.shop=null;s.state='play';s.openAnvil('play');})()`, wait: 900, chk: 'anvil', on: 'anvil' }, { k: 'Enter', w: 500, chk: 'anvil2' }, { k: 'Escape', w: 500 }, { k: 'KeyB', w: 500, chk: 'anvil_workshop' },
+  { js: `(()=>{${R}r.shop=null;s.state='play';s.openAnvil('play');})()`, wait: 900, chk: 'anvil', on: 'anvil' },
+  // Najdłuższe treści: legendarny przedmiot +11 z kompletem bonusów i super-bonusem, potem pęknięty; wszystkie etapy kowadła.
+  { js: `(async()=>{${R}const I=await import('/src/data/items.ts');const mk=(k,u)=>{let i=I.rollItem(6,'boss',0,k,4);for(let t=0;t<200&&!i.super;t++)i=I.rollItem(6,'boss',0,k,4);for(let n=0;n<u;n++){I.upgradeItem(i);if(n===2)I.addForgeAffix(i);}return i;};
+    r.equipment.weapon=mk('weapon',11);r.equipment.helmet=mk('helmet',4);r.equipment.helmet.cracked=true;r.equipment.weapon.pity=0.1;s.anvil.reveal(0);})()` },
+  { k: 'Enter', w: 500, chk: 'anvil2' }, { k: 'Enter', w: 500, chk: 'anvil_forge' }, { js: `(()=>{${R}Object.assign(s.anvil.opts,{dragon:true,risk:true});})()`, wait: 200, chk: 'anvil_forge_risk' }, { k: 'Escape', w: 500 },
+  { k: 'ArrowDown ArrowDown Enter', w: 450, chk: 'anvil_reforge' }, { k: 'Escape', w: 500 },
+  { k: 'ArrowDown Enter', w: 450, chk: 'anvil_move' }, { k: 'ArrowDown', w: 400, chk: 'anvil_move_to' }, { k: 'Escape Escape', w: 450 },
+  { js: `(()=>{${R}s.anvil.reveal(1);})()`, wait: 300, chk: 'anvil_cracked' }, { k: 'KeyB', w: 500, chk: 'anvil_workshop' },
   { js: `(()=>{${R}s.state='play';r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Strażnik skarbca',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Strażnik skarbca',4321],['Shattered Knight',900],['Kultysta',500],['Bombardment',300],['Kolce',12]]);})()`, wait: 2500, chk: 'end1', on: 'end' }, ...right('end', 5),
 ];
 

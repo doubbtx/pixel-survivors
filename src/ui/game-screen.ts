@@ -766,6 +766,8 @@ export class GameScreen implements Screen {
     this.hints.update(dt, this.state === 'map' && run.expedition?.offer ? 'map_offer' : this.state);
     // Mapa: ramka podpowiedzi leży na dalszych węzłach, więc gaśnie, gdy gracz zaczyna wybierać (playtest 0.62).
     if (this.state === 'map' && inp.anyPressed()) this.hints.dismiss();
+    // Kowadło i sklep: samo przeglądanie strzałkami zostawia podpowiedź, wejście głębiej (kuźnia, wybór karty) ją zdejmuje.
+    if ((this.state === 'anvil' || this.state === 'shop') && (inp.pressed('confirm') || inp.pressed('click'))) this.hints.dismiss();
     // Muzyka: intensywność z liczby wrogów, lochu i wydarzenia; boss na pełno; poza walką ciszej.
     const fight = this.state === 'play' && run.outcome === 'none';
     const crowd = Math.min(1, run.enemies.count / BAL.musicCrowd) * 0.8 + (run.dungeon || run.levelEvent ? 0.2 : 0);
@@ -1571,7 +1573,7 @@ const HINT_BOX: Partial<Record<string, HintBox>> = {
   power: { x: 118, y: -1, w: 316 },
   loot: { x: 3, y: 204, w: 135 },
   shop: { x: 6, y: 232, w: 266, up: true },
-  anvil: { x: 10, y: 181, w: 208, up: true },
+  anvil: { x: 180, y: 247, w: 296, up: true }, // pasek opisu pod działaniami (ui/anvil.ts INFO_Y)
 };
 
 /** Górna krawędź komunikatu na mapie Ekspedycji: pod nagłówkiem. */
