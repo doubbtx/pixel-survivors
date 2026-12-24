@@ -81,7 +81,43 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
   następny przedmiot.
 - **Zasada:** po działaniu, które zmienia zaznaczenie albo znaczenie przycisku, daj krótką blokadę (`ACT_LOCK` w `ui/items.ts`).
 
+### Mechanizm ratunkowy nagradza przeczekanie (0.67)
+- **Przyczyna:** boss słabł z czasem, żeby pomóc słabym zestawom, a zyskiwał na tym ten, kto stał i się leczył. Cięcie leczenia
+  i tarcz Aurela nic nie zmieniało (rozstęp bohaterów 31 → 38 punktów), dopóki długa walka nic nie kosztowała (→ 15).
+- **Zasada:** gdy ktoś wygrywa za łatwo, najpierw zmierz, JAK wygrywa (czas walk, źródła leczenia), a dopiero potem tnij liczby.
+
+### Odnawianie po zabójstwie bez limitu (0.67)
+- **Przyczyna:** w tłumie zabójstwa padają co ułamek sekundy, więc „co 12. zabójstwo odnawia umiejętność” dawało Vesper
+  nietykalność przez 74% aktów 2-3. Na starcie, przy małym tłumie, nie było tego widać.
+- **Zasada:** każdy efekt „za zabójstwo” dostaje najkrótszy odstęp w sekundach. Sprawdzaj go w akcie 3, nie tylko w 1.
+
+### Finał rozstrzygała wylosowana broń (0.67)
+- **Objaw:** Rozwój pomagał w aktach 1-2, a w akcie 3 nie; Kestra i Ignara nie wygrywały go nigdy.
+- **Przyczyna:** HP bossa było u wszystkich podobne, a obrażenia w jeden cel różniły się 200 razy (20 s albo pół godziny walki).
+- **Zasada:** przy bossie mierz HP / obrażenia w jeden cel, osobno od obrażeń w tłum. Sam czas walki myli: słabe zestawy giną, zanim
+  się wydłuży, a z większym Rozwojem dociera ich więcej. Dwie poprawki oparte na czasie walk trzeba było wycofać.
+
+### Jeden zestaw ziaren udawał poprawę (0.67)
+- **Objaw:** wygrane Eksperta w pierwszej wyprawie „spadły” do 2 z 56, a na innych ziarnach było ich 7 z 24.
+- **Przyczyna:** ziarno daje podobne szczęście wszystkim bohaterom (wygrane skupiały się w 2 ziarnach z 4), więc 7 bohaterów × 8 ziaren
+  to bliżej 8 niż 56 niezależnych prób. Łącznie wyszło 9 z 80, tyle samo co przed zmianą (8 z 84).
+- **Zasada:** porównuj wersje na tych samych ziarnach, a wynik podawaj z co najmniej dwóch zestawów. Przedział licz, losując całe ziarna.
+  Lepiej dać więcej ziaren niż więcej bohaterów.
+
+### Nowy stan walki nie trafia do zapisu (0.67)
+- **Przyczyna:** wydarzenie poziomu i czas walki z bossem nie były w `RunSnapshot.stage`, więc „Zapisz i wyjdź” je kasowało.
+- **Zasada:** stan, który zmienia zasady w trakcie poziomu, dopisz do `stage` razem z testem wznowienia w `scripts/save.test.cjs`.
+
 ## Praca i narzędzia
+
+### Model gracza nie widzi tego, co człowiek (0.67)
+- **Przyczyna:** symulowani gracze pomijali ukrytych wrogów razem z kręgiem ugryzienia Topielca, więc ginęli od niego w ponad
+  połowie śmierci w akcie 2 i akt wyglądał na trudniejszy, niż jest.
+- **Zasada:** gdy jeden wróg dominuje w śmierciach, sprawdź najpierw, czy `decide` w `dev/players.ts` widzi jego zapowiedź.
+
+### Kopia gry z dowiązanym `node_modules` nie wczytuje czcionki (0.67)
+- **Objaw:** test układu zgłasza dziesiątki wystających napisów, których w grze nie ma.
+- **Zasada:** do testu układu używaj kopii z prawdziwym `node_modules`; dowiązanie wystarcza tylko do symulacji walk.
 
 ### „Zacięcie” z testu bywa winą bota
 - W 0.65.1 bot stał godzinami w Skarbcu, bo uciekał wolnym golemom poza zasięg broni. Zanim zmienisz grę, sprawdź pozycje i HP
