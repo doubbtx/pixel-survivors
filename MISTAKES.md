@@ -78,8 +78,15 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 
 ### Edycja `src` w trakcie testu przerywa bota
 - Vite przeładowuje stronę. Długie testy uruchamiaj na kopii projektu z osobnym portem (`URL_GAME=http://localhost:5175/`).
+- To samo robi zmiana `package.json` i `tsconfig.json` oraz druga kopia repo wewnątrz projektu (np. `.claude/worktrees/`
+  innego agenta): przeładowanie przerwało pomiar dwa razy (0.65.1). Kopia do testów musi leżeć poza katalogiem projektu.
 - Kopia z dowiązanym `node_modules` nie wczyta czcionki (Vite 403), więc `scripts/layout.cjs` zgłosi ponad 100 fałszywych nakładek (0.60, 0.65.1).
   Test układu uruchamiaj na głównym serwerze albo z prawdziwym `node_modules`.
+
+### Ten sam test, inne wyniki przy tym samym ziarnie (0.65.1)
+- **Przyczyna:** `performance.now` w oknach wyboru (blokada losowania) i w dźwiękach oraz `Math.random` przy wczytaniu strony.
+- **Zasada:** test bez rysowania podmienia zegar na zegar gry i ustawia ziarno przed wczytaniem strony (`scripts/players.cjs`).
+  Zanim porównasz wersje, puść to samo dwa razy i sprawdź, czy wyniki są identyczne.
 
 ### Dokumentacja rozjeżdża się z kodem (0.65)
 - `AGENTS.md` podawał wersję zapisu 10, gdy w kodzie była 13, i nie znał kilkunastu plików. Przy zmianie `SAVE_VERSION`, stanów
