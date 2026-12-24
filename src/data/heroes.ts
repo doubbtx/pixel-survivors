@@ -140,7 +140,7 @@ export const HEROES: HeroDef[] = [
     weapon: 'arrow',
     tags: ['Pociski', 'Krytyk'],
     passive: { name: 'Sokole oko', desc: 'Co 4. strzał z łuku wypuszcza 2 dodatkowe strzały, zawsze krytyczne.', kind: 'nthVolley', value: 4 },
-    resource: { kind: 'focus', name: 'Celność', color: C.lime, desc: 'Trafienia z dystansu dają celność (więcej krytyków). Pełna celność wypuszcza darmową Salwę. Trafienie cię zabiera połowę.' },
+    resource: { kind: 'focus', name: 'Celność', color: C.lime, desc: 'Ranged hits build focus (more crits). Full focus fires a free Volley and gives a shield that grows with your level. Getting hit costs you half.' },
     abilities: [
       {
         id: 'k_volley', name: 'Salwa', icon: 'ab_k_volley', desc: 'Wachlarz strzał w stronę celownika, każda przebija kilku wrogów.', slot: 'q', kind: 'volley', color: C.peach,
@@ -214,7 +214,7 @@ export const HEROES: HeroDef[] = [
     weapon: 'staff',
     tags: ['Ogień', 'Umiejętności'],
     passive: { name: 'Echo mocy', desc: 'Co 3. użycie Q lub E powtarza się po chwili za darmo.', kind: 'echoCast', value: 3 },
-    resource: { kind: 'heat', name: 'Żar', color: C.orange, desc: 'Q and E heat you up: spells get stronger, but overheating hurts. Dodging (from 40 heat) releases it as a blast of fire and gives a shield of 8% HP.' },
+    resource: { kind: 'heat', name: 'Żar', color: C.orange, desc: 'Q and E heat you up: spells get stronger, but overheating hurts. Dodging (from 40 heat) releases it as a blast of fire and gives a shield that grows with your level.' },
     abilities: [
       {
         id: 'i_fireball', name: 'Kula ognia', icon: 'ab_i_fireball', desc: 'Kula ognia w miejscu celownika: wybuch i płonąca ziemia.', slot: 'q', kind: 'fireball', color: C.orange,

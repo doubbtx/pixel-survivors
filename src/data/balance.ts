@@ -80,7 +80,12 @@ export const BAL = {
   resource: {
     focus: { max: 40, range: 70, gap: 0.15, crit: 0.005, keep: 0.25, hurtLoss: 0.5 },
     fury: { max: 100, meleeR: 52, hit: 1, gap: 0.12, hurt: 1.5, kill: 1, might: 0.15, dr: 0.2, idle: 3, decay: 15, rage: 6, rageHold: 1.5, rageMight: 0.4, rageAtk: 0.3, rageLeech: 0.03 },
-    heat: { max: 100, cast: 20, spell: 0.6, burnFrom: 75, burn: 0.03, decay: 3, ventMin: 40, ventR: 50, vent: 0.7, ventShield: 0.08, ventShieldCap: 0.2 },
+    heat: { max: 100, cast: 20, spell: 0.6, burnFrom: 75, burn: 0.03, decay: 3, ventMin: 40, ventR: 50, vent: 0.7 },
+    /**
+     * Tarcza za dobrze użyty zasób (Kestra: pełna Celność, Ignara: zrzucenie żaru), ułamek maks. HP: base + perLevel × poziom, do `cap` (0.67).
+     * Ich pasywki nie rosły w trakcie wyprawy: Ekspert dochodził nimi do aktu 3 jak innymi, ale nie skończył go ani razu na 30 wejść.
+     */
+    skillShield: { base: 0.05, perLevel: 0.0015, cap: 0.25 },
     souls: { max: 30, range: 150, auto: 10, ultDmg: 0.03, ultExtra: 10 },
     /** Kombo (Vesper): +1 za trafienie co `gap` s; obrażenia do +might przy pełnym; Egzekucja +exec za punkt; Taniec ostrzy tnie co danceEvery kroków. */
     streak: { max: 40, gap: 0.08, might: 0.5, exec: 0.04, danceEvery: 6 },
@@ -615,11 +620,12 @@ export const BAL = {
     surviveScale: 0.5,
     /** Mapa „przetrwaj” kończy się też po tylu zabójstwach (× liczby z mapy „pokonaj”). */
     surviveKills: 1,
-    /** HP bossa aktu ponad zwykły wzór (0.37: walki trwały medianę 6-9 s; przy ×4 bot god P50 19 s, P90 119 s — ×3 z zapasem dla słabszych buildów); w dalszych aktach więcej (0.67). */
-    bossHp: [3, 3.5, 5] as number[],
+    /** HP bossa aktu ponad zwykły wzór (0.37: walki trwały medianę 6-9 s; przy ×4 bot god P50 19 s, P90 119 s — ×3 z zapasem dla słabszych buildów); w dalszych aktach więcej (0.67).
+     *  Akt 3: dużo stałego HP i niska podłoga `bossTtk`; przy odwrotnych proporcjach HP goniło siłę gracza i Rozwój nic w finale nie dawał. */
+    bossHp: [3, 3.5, 8] as number[],
     /** Podłoga HP bossa aktu w sekundach DPS (zamiast BAL.bossTtk.boss; 0.67: boss aktu 3 padał Ekspertowi w 44 s, aktu 1 w 113 s).
      *  × BAL.bossTtk.perAct; razem poniżej bossSoften.after, bo dłuższa podłoga karała wściekłością każdego, nie tylko przeczekujących. */
-    bossTtk: [30, 40, 55] as number[],
+    bossTtk: [30, 40, 38] as number[],
     /**
      * Dodatkowe HP i obrażenia wrogów wg aktu (ułamek, akt 4 jak 3; 0.67). Mnożnik siły (BAL.power) ma sufit, a zestaw rośnie dalej,
      * więc akt 3 był łatwiejszy niż akt 2 i 37% Ekspertów kończyło go w pierwszej wyprawie. Akt 1 bez zmian.
