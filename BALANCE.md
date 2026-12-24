@@ -96,6 +96,11 @@ Ekspert: `type=expert seeds=4 first=60 runs=8`, Niedzielny: `type=casual seeds=2
 | Ekspert: pierwsza wygrana po 5-8 wyprawach | mediana 5; 21 z 28 serii w 8 wyprawach | trafiony, poza Kestrą i Ignarą (po 1 z 4 serii) |
 | Pierwsza wyprawa wygrana najwyżej w 2% | 9 z 84 (11%, przedział wg ziaren 1-24%) | nietrafiony |
 | Niedzielny: pierwsza wygrana po 10-15 wyprawach | 1 z 14 serii w 15 wyprawach | nietrafiony |
+| Start: bohaterowie różnią się najwyżej o 15 punktów | 19 punktów (Borgun 46%, Kestra 26%) | blisko, nietrafiony |
+
+Start to pokonany boss aktu 1 w pierwszej wyprawie (Niedzielny, Ekspert, Pechowiec, Speedrunner; 36 ziaren, 144 wyprawy na bohatera):
+Borgun 46%, Morwen 39%, Ignara 38%, Aurel 38%, Vesper 34%, Takezo 33%, Kestra 26%. Przy równych bohaterach sam przypadek dawałby ok. 10
+punktów rozstępu (95% przypadków do 15), więc pewna jest tylko różnica między Borgunem a Kestrą.
 
 Wygrane Eksperta według numeru wyprawy (na 28): 7, 3, 5, 2, 4, 6, 9, 11.
 Niedzielny kończy akt 1 w 128 z 210 wypraw, akt 2 w 32, akt 3 w 3. Akt 2 na 30 wypraw: Borgun 11, Takezo i Vesper po 7, Morwen i Aurel po 3,
