@@ -113,6 +113,7 @@ export class SimPlayer {
   private thinkAt = 0;
   private castAt = 0;
   private noticed = new WeakMap<object, { t: number; seen: boolean }>();
+  private bites = new WeakMap<object, { x: number; y: number; t: number; r: number }>();
   private seenView: unknown = null;
   private taken = new Set<string>();
   private reloads = 0;
@@ -332,6 +333,14 @@ export class SimPlayer {
     const shots: any[] = [];
     for (const b of run.bullets.items) if (Math.hypot(b.x - p.x, b.y - p.y) < 150 && this.notices(b)) shots.push(b);
     const zones = run.strikes.filter((s: any) => s.t < P.horizon + 0.6 && Math.hypot(s.x - p.x, s.y - p.y) < 120 && this.notices(s));
+    // Topielec pod błotem: krąg ugryzienia widać na ekranie jak każdą strefę.
+    for (const e of run.enemies.items) {
+      if (e.dead || !e.hidden || e.def.behavior !== 'burrow' || e.phase !== 2) { this.bites.delete(e); continue; }
+      const z = this.bites.get(e) ?? { x: e.tx, y: e.ty, t: 0, r: BAL.biomeEnemies.burrowR };
+      z.t = e.actT;
+      this.bites.set(e, z);
+      if (Math.hypot(z.x - p.x, z.y - p.y) < 120 && this.notices(z)) zones.push(z);
+    }
     const goal = this.goal(run), T = [0.25, 0.5, 0.75, 1].map((f) => f * P.horizon);
     const arena = run.arena as { x: number; y: number; r: number } | null;
     let best = stay, top = -Infinity, danger = 0;

@@ -83,7 +83,7 @@ export const BAL = {
     heat: { max: 100, cast: 20, spell: 0.6, burnFrom: 75, burn: 0.03, decay: 3, ventMin: 40, ventR: 50, vent: 0.7, ventShield: 0.08, ventShieldCap: 0.2 },
     souls: { max: 30, range: 150, auto: 10, ultDmg: 0.03, ultExtra: 10 },
     /** Kombo (Vesper): +1 za trafienie co `gap` s; obrażenia do +might przy pełnym; Egzekucja +exec za punkt; Taniec ostrzy tnie co danceEvery kroków. */
-    streak: { max: 40, gap: 0.08, might: 0.35, exec: 0.04, danceEvery: 6 },
+    streak: { max: 40, gap: 0.08, might: 0.5, exec: 0.04, danceEvery: 6 },
     /**
      * Wiara (Aurel): zabójstwa w `range` (+1, elita 3, boss 10), leczenie +heal za każdy 1% maks. HP. Pełna: Łaska (leczenie i tarcza
      * jako ułamek HP) i zużycie `grace`. Sąd: +judgDmg obrażeń za punkt, +1 cel za judgExtra punktów, Sąd ostateczny zostawia `keep`.
@@ -230,6 +230,11 @@ export const BAL = {
   /** Zasięg wyboru celu broni naprowadzanych (było 200 / 170): strzelają do wrogów bliżej, nie z drugiego końca ekranu. */
   homing: { bolt: 160, chain: 130 },
   /**
+   * Łowczyni (pasywka Vesper): najkrótszy odstęp między odnowieniami Ciosu z cienia, s (0.67). Bez niego w tłumie aktów 2-3 cios wracał
+   * co 0,7 s, a jego nietykalność obejmowała 74% czasu gry (inni 30-43%); Ekspert kończył nią akt 3 w 45% wypraw, resztą w 6%.
+   */
+  huntressGap: 2,
+  /**
    * Boss słabnie (0.40): po `after` s walki otrzymuje coraz więcej obrażeń, do ×(1 + `max`) po kolejnych `ramp` s
    * (długie walki słabych buildów; bossowie aktów i Endless, bez Króla z kurhanu, strażników i minibossów).
    * W Ekspedycji w tym samym tempie bije mocniej, do ×(1 + `rage`) (0.67): samo słabnięcie premiowało przeczekanie. Aurel i Borgun
@@ -360,7 +365,8 @@ export const BAL = {
     miniFirst: 150, miniEvery: 240, miniAt: 0.5, miniLeapH: 22,
     mortarEvery: 3.4, mortarCount: 3, mortarSpread: 40, mortarDelay: 1.1, mortarDmg: 1.6, mortarR: 11,
     leapEvery: 2.2, leapTime: 0.6, leapHeight: 12, leapRange: 70, leapRing: 8,
-    burrowUnder: 2.6, burrowUp: 2.5, burrowWarn: 0.7, burrowR: 20,
+    // Zapowiedź ugryzienia 0.7 → 0.9 s (0.67): wyjście z kręgu to ok. 0.4 s biegu, więc przy refleksie 0.3 s zostawało 0 zapasu.
+    burrowUnder: 2.6, burrowUp: 2.5, burrowWarn: 0.9, burrowR: 20,
     flameRange: 55, flameWarn: 0.6, flameCount: 7, flameCone: 0.55, flameEvery: 3,
     snipeEvery: 3.6, snipeAim: 0.85, snipeSpeed: 230,
     splitKids: 2,

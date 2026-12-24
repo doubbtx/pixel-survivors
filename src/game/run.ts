@@ -1952,10 +1952,15 @@ export class Run {
       this.cardState.killSummon = 0;
       spawnMinion(this, e.x, e.y, this.cardDamage(BAL.minions.passiveDmg), BAL.minions.passiveLife, false, hp.name);
     }
-    // Łowczyni (Vesper): elita albo co N-te zabójstwo odnawia Q.
-    if (hp.kind === 'killReset' && (e.elite || e.boss || (this.cardState.killReset = (this.cardState.killReset ?? 0) + 1) >= Math.max(3, hp.value - this.flag('passive.n')))) {
-      this.cardState.killReset = 0;
-      if (this.abilities.q.cd > 0) { this.abilities.q.cd = 0; this.popText(this.player.x, this.player.y - 14, 'Odnowione!', C.lavender); }
+    // Łowczyni (Vesper): elita albo co N-te zabójstwo odnawia Q, najwyżej raz na BAL.huntressGap s (nadmiar czeka na kolejne zabójstwo).
+    if (hp.kind === 'killReset') {
+      const need = Math.max(3, hp.value - this.flag('passive.n')), n = e.elite || e.boss ? need : (this.cardState.killReset ?? 0) + 1;
+      this.cardState.killReset = Math.max(n, this.cardState.killReset ?? 0);
+      if (n >= need && this.totalTime >= (this.cardState.huntAt ?? 0)) {
+        this.cardState.killReset = 0;
+        this.cardState.huntAt = this.totalTime + BAL.huntressGap;
+        if (this.abilities.q.cd > 0) { this.abilities.q.cd = 0; this.popText(this.player.x, this.player.y - 14, 'Odnowione!', C.lavender); }
+      }
     }
     // Żniwo (augment Duszek): wróg zabity duszą może powstać jako sługa.
     if (this.aug('souls_raise') && (this.lastHitSrc === 'Duszki' || this.lastHitSrc === 'Rój dusz') && rng.chance(BAL.minions.harvestChance)) {

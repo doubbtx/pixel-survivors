@@ -715,7 +715,6 @@ export const EN: Record<string, string> = {
   "Echo mocy": "Power Echo",
   "Egzekucja": "Execution",
   "Egzekucja (E) zużywa całe: +{} obrażeń ciosu za punkt.": "Execution (E) consumes all of it: +{} strike damage per point.",
-  "Elita albo co 12. zabójstwo od razu odnawia Cios z cienia.": "Killing an elite, or every 12th kill, instantly resets Shadow Strike.",
   "Furia": "Fury",
   "Gniew tytana": "Titan's Wrath",
   "Grad strzał spada przez kilka sekund w miejscu celownika.": "Rains arrows on the crosshair for a few seconds.",

@@ -287,7 +287,7 @@ export const HEROES: HeroDef[] = [
     base: { maxHp: 145, speed: 66, crit: 0.12, armor: 4, regen: 0.2 },
     weapon: 'knives',
     tags: ['Krytyk', 'Szybkość'],
-    passive: { name: 'Łowczyni', desc: 'Elita albo co 12. zabójstwo od razu odnawia Cios z cienia.', kind: 'killReset', value: 12 },
+    passive: { name: 'Łowczyni', desc: 'Killing an elite, or every 12th kill, instantly resets Shadow Strike (at most every 2 s).', kind: 'killReset', value: 12 },
     resource: { kind: 'streak', name: 'Kombo', color: C.lavender, desc: 'Trafienia podbijają kombo: więcej obrażeń. Egzekucja (E) zużywa całe na potężny cios. Oberwanie je zeruje.' },
     abilities: [
       {
