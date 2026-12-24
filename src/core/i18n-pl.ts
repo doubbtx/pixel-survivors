@@ -1087,5 +1087,5 @@ export const PL: Record<string, string> = {
   "Level up and the expedition map are lists of big rows: what you get, what it leads to, the risk and the reward. The selected row shows everything in full.": "Awans i mapa wyprawy to listy dużych wierszy: co dostajesz, do czego to prowadzi, jakie jest ryzyko i nagroda. Zaznaczony wiersz pokazuje pełne opisy.",
   "Equipment: pick a slot and see only the items that fit it, best first. Backpack, loot and shop compare items in one table: Worn, New, Change.": "Ekwipunek: wybierasz slot i widzisz tylko pasujące przedmioty, od najlepszego. Plecak, łup i sklep porównują przedmioty w jednej tabeli: Założone, Nowe, Zmiana.",
   "Q and E heat you up: spells get stronger, but overheating hurts. Dodging (from 40 heat) releases it as a blast of fire and gives a shield of 8% HP.": "Q i E rozgrzewają: czary są mocniejsze, ale przegrzanie rani. Unik (od 40 żaru) zrzuca go wybuchem ognia i daje tarczę 8% HP.",
-  "Killing an elite, or every 12th kill, instantly resets Shadow Strike (at most every 2 s).": "Elita albo co 12. zabójstwo od razu odnawia Cios z cienia (najwyżej co 2 s).",
+  "Killing an elite, or every 12th kill, instantly resets Shadow Strike (at most every 3 s).": "Elita albo co 12. zabójstwo od razu odnawia Cios z cienia (najwyżej co 3 s).",
 };

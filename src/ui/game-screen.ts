@@ -358,8 +358,8 @@ export class GameScreen implements Screen {
       if (ex.blessing && --ex.blessing.maps <= 0) ex.blessing = null;
       if (m.kind !== 'dungeon') ex.camp = null;
       this.updateRecords();
-      // Rampa aktu 1 (BAL.expedition.ramp.heal): na niskich poziomach map część życia po każdej mapie.
-      const heal = ex.act === 1 && !ex.torment && m.kind !== 'boss' ? BAL.expedition.ramp.heal[ex.tier ?? 0] ?? 0 : 0;
+      // Rampa aktów 1-2 (BAL.expedition.ramp.heal, heal2): na niskich poziomach map część życia po każdej mapie.
+      const R = BAL.expedition.ramp, heal = !ex.torment && m.kind !== 'boss' ? (ex.act === 1 ? R.heal : ex.act === 2 ? R.heal2 : [])[ex.tier ?? 0] ?? 0 : 0;
       if (heal) run.heal(run.stats.maxHp * heal);
       if (m.kind === 'boss') {
         featsOnWin(run);

@@ -233,7 +233,7 @@ export const BAL = {
    * Łowczyni (pasywka Vesper): najkrótszy odstęp między odnowieniami Ciosu z cienia, s (0.67). Bez niego w tłumie aktów 2-3 cios wracał
    * co 0,7 s, a jego nietykalność obejmowała 74% czasu gry (inni 30-43%); Ekspert kończył nią akt 3 w 45% wypraw, resztą w 6%.
    */
-  huntressGap: 2,
+  huntressGap: 3,
   /**
    * Boss słabnie (0.40): po `after` s walki otrzymuje coraz więcej obrażeń, do ×(1 + `max`) po kolejnych `ramp` s
    * (długie walki słabych buildów; bossowie aktów i Endless, bez Króla z kurhanu, strażników i minibossów).
@@ -624,8 +624,8 @@ export const BAL = {
      * Dodatkowe HP i obrażenia wrogów wg aktu (ułamek, akt 4 jak 3; 0.67). Mnożnik siły (BAL.power) ma sufit, a zestaw rośnie dalej,
      * więc akt 3 był łatwiejszy niż akt 2 i 37% Ekspertów kończyło go w pierwszej wyprawie. Akt 1 bez zmian.
      */
-    actHp: [0, 0.3, 1.3] as number[],
-    actDmg: [0, 0.1, 0.25] as number[],
+    actHp: [0, 0.15, 1.6] as number[],
+    actDmg: [0, 0, 0.35] as number[],
     /** Dodatkowy tłum wrogów na mapach Ekspedycji (flaga enemyCount) w akcie. */
     crowd: (act: number) => 0.6 + 0.3 * act,
     /** Pierwszy węzeł wyprawy (playtest 0.43.2: gracze i boty ginęli tu w 50-100 s): cel zabójstw, mniej wrogów (enemyCount), cisza bez sytuacji, zadań i wydarzeń (s), pierwsza elita (s). */
@@ -647,6 +647,8 @@ export const BAL = {
       crowd: [[-0.5, -0.3, -0.2, -0.1, 0, 0, 0], [-0.5, -0.25, -0.15, -0.1, 0, 0, 0]] as number[][],
       shooters: [[-0.6, -0.6, -0.5, -0.35, -0.2, -0.1, 0], [-0.4, -0.25, -0.15, -0.1, 0, 0, 0]] as number[][],
       heal: [0.2, 0.15] as number[],
+      /** To samo w akcie 2 (0.67): słabsi gracze odpadali tu niemal zawsze, dobrzy prawie nie tracą życia, więc im to niewiele daje. */
+      heal2: [0.1] as number[],
       /**
        * Akt 2 (0.62, weteran: akt 1 Zwykła bez zagrożenia, 1. mapa aktu 2 na Magicznej zabiła po 35 s, Kultysta 31% HP):
        * bez sufitu mnożnik skakał z 2.6 na 4-14 w pierwszej mapie (głębokość ta sama, 3), tłum rósł o 0.35 (akt), a strzelców
