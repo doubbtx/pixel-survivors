@@ -52,3 +52,36 @@ Każdy wiersz JSON zawiera wynik jednej próby. Ziarna 1–5, siedem postaci i o
 (`kite` i `melee`) dają 70 prób na tryb. Bazowa superumiejętność, pełna pula odblokowań, bez rozwoju trwałego,
 bez nietykalności, pierwszy stopień Ekspedycji. Symulacja pomija renderowanie i zapis na dysk.
 Próby mierzą początek rozgrywki. Nie obejmują całej wyprawy ani oceny przyjemności przez graczy.
+
+# Typy graczy w Ekspedycji (0.65.1, punkt odniesienia)
+
+`node scripts/players.cjs seeds=6` (ziarna 1-6, Kestra, Borgun i Takezo, zapis nowego gracza, najniższa trudność): 18 wypraw na typ.
+Pełna wyprawa bez aktu 4 to 21 map, boss aktu 1 jest siódmą.
+
+| Typ | Wygrane | Pokonany boss aktu 1 | Mapy (mediana) | Czas (mediana) |
+|---|---:|---:|---:|---:|
+| Początkujący | 0 | 0 | 4 | 2:58 |
+| Niedzielny | 2 | 5 | 6 | 4:23 |
+| Ekspert | 2 | 11 | 20 | 14:41 |
+| Kombinator (964 wczytania gry) | 5 | 10 | 13 | 11:42 |
+| Kombinator bez wczytywania (`scum=0`) | 3 | 9 | 10 | 5:16 |
+| AFK | 0 | 0 | 1 | 1:03 |
+| Speedrunner | 1 | 6 | 6 | 4:18 |
+| Pechowiec | 0 | 5 | 6 | 5:16 |
+| Kolekcjoner | 4 | 11 | 13 | 13:45 |
+| Ekspert, wszystko odblokowane (`save=open`) | 6 | 12 | 21 | 14:39 |
+
+Bohaterowie w tych samych próbach, bez AFK (po 42 wyprawy):
+
+| Bohater | Doszedł do bossa aktu 1 | Pokonał go | Bez utraty HP | Wygrane wyprawy |
+|---|---:|---:|---:|---:|
+| Kestra | 26 | 9 | 2 | 2 |
+| Takezo | 34 | 14 | 4 | 1 |
+| Borgun | 32 | 25 | 15 | 11 |
+
+Wnioski i ograniczenia:
+
+- Kolejność typów jest zgodna z oczekiwaniem: refleks i dobór ulepszeń decydują, stanie w miejscu nie działa.
+- Różnice 1-3 wygranych przy 18 próbach to szum. Pewne są tylko duże: Borgun wobec Kestry i Takezo oraz Początkujący wobec Eksperta.
+- Kolekcjoner w 3 seriach po 8 wypraw wygrał 6 z 24. Po pierwszej wygranej zostawały mu 2-4 odblokowania.
+- To modele ruchu i wyborów, nie ludzie. Nie pokazują, czy gra bawi, ani jak trudna jest dla żywego gracza.
