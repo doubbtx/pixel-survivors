@@ -83,7 +83,7 @@ export const BAL = {
     heat: { max: 100, cast: 20, spell: 0.6, burnFrom: 75, burn: 0.03, decay: 3, ventMin: 40, ventR: 50, vent: 0.7, ventShield: 0.08, ventShieldCap: 0.2 },
     souls: { max: 30, range: 150, auto: 10, ultDmg: 0.03, ultExtra: 10 },
     /** Kombo (Vesper): +1 za trafienie co `gap` s; obrażenia do +might przy pełnym; Egzekucja +exec za punkt; Taniec ostrzy tnie co danceEvery kroków. */
-    streak: { max: 40, gap: 0.08, might: 0.5, exec: 0.04, danceEvery: 6 },
+    streak: { max: 40, gap: 0.08, might: 0.35, exec: 0.04, danceEvery: 6 },
     /**
      * Wiara (Aurel): zabójstwa w `range` (+1, elita 3, boss 10), leczenie +heal za każdy 1% maks. HP. Pełna: Łaska (leczenie i tarcza
      * jako ułamek HP) i zużycie `grace`. Sąd: +judgDmg obrażeń za punkt, +1 cel za judgExtra punktów, Sąd ostateczny zostawia `keep`.
@@ -610,15 +610,16 @@ export const BAL = {
     /** Mapa „przetrwaj” kończy się też po tylu zabójstwach (× liczby z mapy „pokonaj”). */
     surviveKills: 1,
     /** HP bossa aktu ponad zwykły wzór (0.37: walki trwały medianę 6-9 s; przy ×4 bot god P50 19 s, P90 119 s — ×3 z zapasem dla słabszych buildów); w dalszych aktach więcej (0.67). */
-    bossHp: [3, 4, 6] as number[],
-    /** Podłoga HP bossa aktu w sekundach DPS (zamiast BAL.bossTtk.boss; 0.67: boss aktu 3 padał Ekspertowi w 44 s, aktu 1 w 113 s). */
-    bossTtk: [30, 45, 70] as number[],
+    bossHp: [3, 3.5, 5] as number[],
+    /** Podłoga HP bossa aktu w sekundach DPS (zamiast BAL.bossTtk.boss; 0.67: boss aktu 3 padał Ekspertowi w 44 s, aktu 1 w 113 s).
+     *  × BAL.bossTtk.perAct; razem poniżej bossSoften.after, bo dłuższa podłoga karała wściekłością każdego, nie tylko przeczekujących. */
+    bossTtk: [30, 40, 55] as number[],
     /**
      * Dodatkowe HP i obrażenia wrogów wg aktu (ułamek, akt 4 jak 3; 0.67). Mnożnik siły (BAL.power) ma sufit, a zestaw rośnie dalej,
      * więc akt 3 był łatwiejszy niż akt 2 i 37% Ekspertów kończyło go w pierwszej wyprawie. Akt 1 bez zmian.
      */
-    actHp: [0, 0.4, 1.6] as number[],
-    actDmg: [0, 0.15, 0.35] as number[],
+    actHp: [0, 0.3, 1.3] as number[],
+    actDmg: [0, 0.1, 0.25] as number[],
     /** Dodatkowy tłum wrogów na mapach Ekspedycji (flaga enemyCount) w akcie. */
     crowd: (act: number) => 0.6 + 0.3 * act,
     /** Pierwszy węzeł wyprawy (playtest 0.43.2: gracze i boty ginęli tu w 50-100 s): cel zabójstw, mniej wrogów (enemyCount), cisza bez sytuacji, zadań i wydarzeń (s), pierwsza elita (s). */
