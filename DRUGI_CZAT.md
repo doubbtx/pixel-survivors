@@ -35,7 +35,8 @@ Gotowe, gdy:
 - opis każdej opcji jest widoczny w całości i bez najeżdżania myszą, po polsku i po angielsku,
 - rzadkość karty, „Nowa!”, minus karty przeklętej i zmiana obecnej mocy bossa są od razu widoczne,
 - działają klawisze 1-4, strzałki, Enter, mysz, pad i dotyk oraz podgląd C / I / Y z powrotem do tego samego wyboru,
-- podpowiedź (`HINT_BOX` w `ui/game-screen.ts`) niczego nie zasłania.
+- podpowiedź (`HINT_BOX` w `ui/game-screen.ts`) niczego nie zasłania,
+- `scripts/layout.cjs` odwiedza też ekran relikwii (dziś go pomija, więc „0 problemów” nic o nim nie mówi).
 
 ### 2. Kowadło i Kuźnia (`ui/anvil.ts`)
 
@@ -51,9 +52,9 @@ tekstu nie do przeczytania i rzeczy pod kciukami. Napraw to, co znajdziesz. Napi
 
 | Obszar | Kto zmienia |
 |---|---|
-| `src/ui/cards.ts`, `powers.ts`, `relics.ts`, `anvil.ts`, `hints.ts`, `theme.ts`, `widgets.ts` | czat 2 |
+| `src/ui/cards.ts`, `powers.ts`, `relics.ts`, `anvil.ts`, `hints.ts`, `theme.ts`, `widgets.ts`, `scripts/layout.cjs` | czat 2 |
 | `src/ui/game-screen.ts` | czat 2, tylko to, czego wymagają zadania |
-| `src/data/*`, `src/systems/*`, `src/game/*`, `src/dev/*`, `src/core/save.ts`, `scripts/*` | czat 1 |
+| `src/data/*`, `src/systems/*`, `src/game/*`, `src/dev/*`, `src/core/save.ts`, pozostałe `scripts/*` | czat 1 |
 | `BALANCE.md`, `PRODUCT.md`, `PROJECT.md`, `package.json`, `src/ui/whats-new.ts` | czat 1 do wydania 0.67, potem czat 2 |
 | `src/core/i18n-pl.ts`, `i18n-en.ts` | oba; nowe wpisy dodawaj obok podobnych, nie na końcu pliku (tam dopisuje czat 1) |
 | `AGENTS.md`, `MISTAKES.md` | oba, tylko krótkie dopiski |
