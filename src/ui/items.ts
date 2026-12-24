@@ -8,7 +8,7 @@ import { drawSprite } from '../gfx/sprites';
 import { BAL } from '../data/balance';
 import { fmt } from '../util/format';
 import {
-  RARITIES, BASE_BY_ID, SLOTS, itemAbout, UNIQUE_BY_ID, forgeMul, UNIQUE_COLOR, implicitLine, statLine, statTotal, superLine, compareItems, itemScore, salvageGold, salvageShards, itemColor,
+  RARITIES, BASE_BY_ID, SLOTS, itemAbout, UNIQUE_BY_ID, forgeMul, UNIQUE_COLOR, implicitLine, statLine, statTotal, superLine, compareItems, itemVerdict, salvageGold, salvageShards, itemColor,
   type Item, type StatDiff, type LootSource, type SlotId,
 } from '../data/items';
 import type { Run } from '../game/run';
@@ -140,9 +140,7 @@ export function drawItemCard(r: Renderer, it: Item, x: number, y: number, w: num
   // Werdykt porównania (BoardUI: pigułka statusu) w lewym dolnym rogu karty: wszystkie zmiany w jedną stronę albo ocena
   // przedmiotu (itemScore, ta sama co przy automatycznym zakładaniu) przy zmianach mieszanych.
   if (cmp) {
-    const ref = Math.max(it.ilvl, cmp.ilvl), a = itemScore(it, ref), b = itemScore(cmp, ref);
-    const up = diffs.length > 0 && diffs.every((d) => d.better), down = diffs.length > 0 && diffs.every((d) => !d.better);
-    const v = up || (!down && a > b * 1.03) ? 1 : down || a < b * 0.97 ? -1 : 0;
+    const v = itemVerdict(it, cmp);
     pill(r, x + 8, y + h - 13, v > 0 ? 'Better' : v < 0 ? 'Worse' : 'Similar', v > 0 ? C.lime : v < 0 ? C.red : C.gold);
   } else pill(r, x + 8, y + h - 13, 'Empty slot', C.lime);
   ly += 3;

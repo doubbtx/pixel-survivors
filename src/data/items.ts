@@ -735,6 +735,31 @@ export function compareItems(next: Item, cur: Item | null): StatDiff[] {
   return out;
 }
 
+/** Nazwy statystyk w tabelach porównań (bez wartości). */
+const STAT_NAME: Partial<Record<keyof Stats, string>> = {
+  might: 'Damage', maxHp: 'Max HP', regen: 'HP per second', armor: 'Armor', cdr: 'Ability haste', area: 'Attack size', crit: 'Crit chance',
+  critMult: 'Crit damage', lifesteal: 'Life steal', speedBonus: 'Move speed', magnet: 'Pickup range', duration: 'Duration',
+  growth: 'Experience', greed: 'Gold gain', elemPower: 'Element power', atkSpeed: 'Attack speed', amount: 'Projectiles',
+};
+
+/** Wiersz porównania: wartość na założonym i na nowym przedmiocie ('' = brak), zmiana ze znakiem i jej kierunek (0 = bez zmian). */
+export interface CompareRow { name: string; old: string; next: string; delta: string; dir: -1 | 0 | 1 }
+
+/** Pełne porównanie obu przedmiotów: każda statystyka któregokolwiek z nich, największe znaczenie (mnożnik broni) pierwsze. */
+export function compareRows(next: Item, cur: Item | null): CompareRow[] {
+  const a = itemStats(next), b = itemStats(cur), out: CompareRow[] = [];
+  const ma = next.implicit.mode === 'mul' ? implicitOf(next) : 0, mb = cur?.implicit.mode === 'mul' ? implicitOf(cur) : 0;
+  if (ma || mb) {
+    const k = (ma || 1) / (mb || 1), dir = Math.abs(k - 1) < 0.005 ? 0 : k > 1 ? 1 : -1;
+    out.push({ name: 'Weapon power', old: mb ? `x${mb.toFixed(2)}` : '', next: ma ? `x${ma.toFixed(2)}` : '', delta: dir ? `x${k.toFixed(2)}` : '', dir });
+  }
+  for (const s of new Set([...Object.keys(a), ...Object.keys(b)] as (keyof Stats)[])) {
+    const va = a[s] ?? 0, vb = b[s] ?? 0, d = va - vb, pct = STAT_LABEL[s]?.pct ?? false, dir = Math.abs(d) < 1e-6 ? 0 : d > 0 ? 1 : -1;
+    out.push({ name: STAT_NAME[s] ?? s, old: vb ? fmtVal(vb, pct) : '', next: va ? fmtVal(va, pct) : '', delta: dir ? `${d > 0 ? '+' : '-'}${fmtVal(Math.abs(d), pct)}` : '', dir });
+  }
+  return out;
+}
+
 /**
  * Ocena przedmiotu do „Najlepszego ekwipunku” (0.53): mnożnik broni (log ×30), statystyki
  * znormalizowane do maksymalnego rzutu afiksu na wspólnym ilvl i ważone (obrażenia > przetrwanie > wygoda), zapas dla unikatów, super-bonusów
@@ -767,6 +792,17 @@ export function itemScore(it: Item | null, ref = it?.ilvl ?? 1, over?: ScoreWeig
   if (it.super) s += 3;
   if ((it.upg ?? 0) >= 9 && !it.cracked) s += 2;
   return s;
+}
+
+/**
+ * Werdykt porównania: 1 lepszy, -1 gorszy, 0 podobny. Wszystkie zmiany w jedną stronę rozstrzygają od razu, przy mieszanych
+ * decyduje ocena przedmiotu (ta sama co przy automatycznym zakładaniu). Pusty slot: zawsze lepszy.
+ */
+export function itemVerdict(it: Item, cur: Item | null): -1 | 0 | 1 {
+  if (!cur) return 1;
+  const diffs = compareItems(it, cur), ref = Math.max(it.ilvl, cur.ilvl), a = itemScore(it, ref), b = itemScore(cur, ref);
+  const up = diffs.length > 0 && diffs.every((d) => d.better), down = diffs.length > 0 && diffs.every((d) => !d.better);
+  return up || (!down && a > b * 1.03) ? 1 : down || a < b * 0.97 ? -1 : 0;
 }
 
 /** Wpływ super-bonusów założonych przedmiotów na Run: flagi i hooki (jak karty). */

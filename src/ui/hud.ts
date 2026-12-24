@@ -354,7 +354,17 @@ function drawStatusRow(r: Renderer, run: Run, x: number, y: number): [number, nu
   return [y + 10, right];
 }
 
-/** Zegar, jeden pasek celu z licznikiem (albo pasek bossa), etykiety wydarzenia i kombo. */
+/** Cel poziomu jednym napisem; `kills` = liczba zabójstw (rysowana z ikoną czaszki). */
+function objectiveInfo(run: Run): { text: string; kills: boolean } {
+  const o = run.levelInfo.objective;
+  const kills = !run.dungeon && run.mode !== 'endless' && o.kind === 'kills';
+  const text = run.dungeon ? (run.dungeon.cleared ? 'Dungeon cleared: go to the portal' : `Loch: fala ${run.dungeon.wave}/${run.dungeon.kind === 'vault' ? BAL.secretsMap.vaultWaves : BAL.events.dungeonWaves}`)
+    : run.mode === 'endless' ? `Boss za ${fmtTime(Math.max(0, run.nextBossAt - run.time))}`
+    : o.kind === 'hunt' ? `Hunt: escapes in ${fmtTime(Math.max(0, o.time - run.time + run.huntPaused))}`
+    : kills ? `${fmt(run.levelKills)} / ${fmt(o.count)}` : o.kind === 'survive' && o.kills ? `Survive to ${fmtTime(o.time)} or ${fmt(run.levelKills)} / ${fmt(o.kills)}` : `Przetrwaj do ${fmtTime(o.kind === 'survive' ? o.time : 0)}`;
+  return { text, kills };
+}
+
 /**
  * Środek górnej krawędzi: zegar, cel albo pasek bossa, wydarzenie i kombo. Zwraca dolną krawędź (baner pod spodem).
  * `left` / `right`: krawędzie bloków w górnych rogach (większy HUD) — pasek bossa z czaszką mieści się między nimi.
@@ -375,12 +385,7 @@ function drawCenter(r: Renderer, run: Run, a: HudAnim, left: number, right: numb
     const res = run.resistOf(b);
     if (res) { drawText(g, `Resists: ${ELEMENTS[res].name}`, cx, y - 1, ELEMENTS[res].color, { align: 'center', ...SMALL }); y += 8; }
   } else if (!run.bossSpawned && !run.scripted) {
-    const o = run.levelInfo.objective, bw = 92;
-    const kills = !run.dungeon && run.mode !== 'endless' && o.kind === 'kills';
-    const text = run.dungeon ? (run.dungeon.cleared ? 'Dungeon cleared: go to the portal' : `Loch: fala ${run.dungeon.wave}/${run.dungeon.kind === 'vault' ? BAL.secretsMap.vaultWaves : BAL.events.dungeonWaves}`)
-      : run.mode === 'endless' ? `Boss za ${fmtTime(Math.max(0, run.nextBossAt - run.time))}`
-      : o.kind === 'hunt' ? `Hunt: escapes in ${fmtTime(Math.max(0, o.time - run.time + run.huntPaused))}`
-      : kills ? `${fmt(run.levelKills)} / ${fmt(o.count)}` : o.kind === 'survive' && o.kills ? `Survive to ${fmtTime(o.time)} or ${fmt(run.levelKills)} / ${fmt(o.kills)}` : `Przetrwaj do ${fmtTime(o.kind === 'survive' ? o.time : 0)}`;
+    const { text, kills } = objectiveInfo(run), bw = 92;
     meter(r, cx - bw / 2, y, bw, 3, run.objectiveProgress(), UI.reward);
     const tw = textWidth(text) * smallS() + (kills ? 10 : 0);
     if (kills) drawSprite(g, 'ui_skull', cx - tw / 2 + 3, y + 8.5);
