@@ -49,14 +49,14 @@ const GAME = [
   { k: 'F6', w: 900, chk: 'levelup', on: 'levelup' }, { k: 'Digit1', w: 500 },
   { js: `(()=>{${R}r.stats.choices=1;r.levelGapT=0;})()` }, { k: 'F6', w: 900, chk: 'levelup4', on: 'levelup' }, { k: 'Digit1', w: 500 },
   { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 }, { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 }, { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 },
-  { js: `(()=>{${R}r.pendingLoot.push(r.rollLoot('boss'));})()` }, { k: 'KeyD', w: 900, chk: 'loot', on: 'loot' }, { k: 'Enter', w: 500 },
+  // Od tego miejsca bez przypadkowych awansów i łupu (przesuwały kolejność okien); "on" pilnuje, że sprawdzany jest właściwy ekran.
+  { js: `(()=>{${R}r.xp=0;r.xpNext=1e12;r.pendingLevels=0;r.pendingLoot.length=0;s.state='play';r.pendingLoot.push(r.rollLoot('boss'));})()` }, { k: 'KeyD', w: 900, chk: 'loot', on: 'loot' }, { k: 'Enter', w: 500 },
   { js: `(()=>{${R}for(let i=0;i<4;i++)r.pendingLoot.push(r.rollLoot('boss'));})()` }, { k: 'KeyD', w: 900, chk: 'loot2', on: 'loot' },
   { k: 'ArrowDown', w: 150 }, { k: 'Enter', w: 500, chk: 'loot3' }, { k: 'ArrowDown', w: 150 }, { k: 'Enter', w: 500, chk: 'loot4' }, { k: 'Enter', w: 500 }, { k: 'Enter', w: 500 },
   // Seria łupu przy auto-ekwipunku: zwykłe i magiczne przedmioty od razu do plecaka, jeden komunikat (game-screen batchLoot).
   { js: `(()=>{${R}s.app.save.settings.autoEquip=true;for(let i=0;i<3;i++){const l=r.rollLoot('elite');l.item.rarity=1;delete l.item.super;delete l.item.unique;r.pendingLoot.push(l);}})()`, wait: 400, chk: 'loot_batch' },
   { js: `(()=>{${R}s.app.save.settings.autoEquip=false;})()` },
-  // Od tego miejsca bez przypadkowych awansów i łupu (przesuwały kolejność okien); "on" pilnuje, że sprawdzany jest właściwy ekran.
-  { js: `(()=>{${R}r.xp=0;r.xpNext=1e12;r.pendingLevels=0;r.pendingLoot.length=0;s.state='play';r.pendingCards.push('boss');})()` }, { k: 'KeyD', w: 1200, chk: 'cards', on: 'cards' },
+  { js: `(()=>{${R}r.pendingLoot.length=0;s.state='play';r.pendingCards.push('boss');})()` }, { k: 'KeyD', w: 1200, chk: 'cards', on: 'cards' },
   // Najdłuższe treści: przeklęta karta, posiadane kopie i nowe progi synergii z długimi premiami.
   { js: `(async()=>{${R}const {CARD_BY_ID:C}=await import('/src/data/cards.ts');r.addCard('s_might');Object.assign(r.tagPts,{Tarcze:5,'Życie':8,'Klątwa':1});s.cardPick.cards=[C.g_overheal,C.c_ritual,C.s_might];})()`, wait: 200, chk: 'cards_long', on: 'cards' }, { k: 'Digit3', w: 500 },
   { js: `(()=>{${R}r.power=null;r.pendingPowers++;})()` }, { k: 'KeyD', w: 1200, chk: 'power', on: 'power' }, { k: 'Digit1', w: 500 },
