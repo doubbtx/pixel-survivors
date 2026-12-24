@@ -1,4 +1,12 @@
-## Stan (wersja 0.66.0)
+## Stan (wersja 0.67.0)
+
+- 0.67.0: balans Ekspedycji mierzony na typach graczy (wyniki i nietrafione cele: BALANCE.md).
+  Uniki: tarcze z zabójstw, leczenia i synergii nie rosną przez `shieldPause` po oberwaniu, tylko część nadmiaru leczenia idzie w tarczę
+  (`overhealRate`), a boss po 90 s słabnie, ale bije mocniej (`bossSoften.rage`). Start: poprawione Kestra, Ignara i Takezo, słabsze
+  leczenie Aurela i Borguna, tarcza Ignary za zrzucenie żaru. Akty: `actHp` i `actDmg` (jawna trudność aktu), `heal2` (leczenie po mapie
+  aktu 2), `bossHp` i `bossTtk` osobno dla każdego aktu. Boss aktu 3 ma sufit HP z obrażeń w duże cele (`bossCeil`, `Run.bigDps`,
+  zapis `RunSnapshot.big`). Łowczyni Vesper najwyżej co `huntressGap` s, Topielec ostrzega o 0,2 s dłużej. Wznowienie zachowuje
+  wydarzenie poziomu i czas walki z bossem.
 
 - 0.66.0: nowy interfejs „Duże wiersze” (wybrany przez gracza z trzech wariantów) z tabelą porównania przedmiotów z wariantu „Pulpit”.
   HUD: jeden pasek u góry (poziom, życie, zasób, cel, złoto), broń w lewym dolnym rogu, umiejętności zawsze w prawym, życie stale także
