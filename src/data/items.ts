@@ -529,12 +529,12 @@ export function equippedUniques(run: Run): UniqueDef[] {
 
 /**
  * Kowadło: ulepszenie (do BAL.anvil.maxUpgrades). Każda wartość rośnie o losowe upgradeMin..upgradeMax
- * swojej wartości z łupu — liniowo i nigdy w dół. False = limit ulepszeń.
+ * swojej wartości z łupu — liniowo i nigdy w dół. False = limit ulepszeń. `step` = przyrost zamiast losowego (podgląd w Kuźni
+ * na kopii przedmiotu: raz upgradeMin, raz upgradeMax).
  */
-export function upgradeItem(it: Item): boolean {
+export function upgradeItem(it: Item, step = (): number => rng.range(BAL.anvil.upgradeMin, BAL.anvil.upgradeMax)): boolean {
   const n = it.upg ?? 0;
   if (n >= BAL.anvil.maxUpgrades) return false;
-  const step = () => rng.range(BAL.anvil.upgradeMin, BAL.anvil.upgradeMax);
   const imp = it.implicit;
   imp.up = (imp.up ?? 0) + step();
   imp.value = implicitValue(BASE_BY_ID[it.base].kind, it.ilvl, RARITIES[it.rarity].power, imp.up);
