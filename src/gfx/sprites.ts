@@ -3,7 +3,7 @@ import { Rng } from '../core/rng';
 import { BIOMES, type Biome } from '../data/levels';
 import { BADGE_BY_ID } from '../data/pacts';
 import { Painter, canvasRes, HI } from './painter';
-import { ICON_FNS, crescentPts, die } from './icons';
+import { ICON_FNS, crescent, die } from './icons';
 import { ACTORS, boss } from './actors';
 import { shrine, swordStone, portal, taskStone, totem, cover, barrel, spikes, fountain, rune, mural, mushroom, stairs, barrow, grove, banner, traitMark, buffMark, tellMark } from './objects';
 import { spark, poof, boom, arrowSprite, prop, uiSkull, ARROW_DIRS } from './world';
@@ -101,10 +101,13 @@ function star(): Painter {
   return p.outline(C.orange);
 }
 
+/** Ostrze krążące wokół bohatera: czteroramienna stal ze szlifem i klejnotem jak na ikonie broni. */
 function blade(): Painter {
   const p = new Painter(11, 11, HI);
-  p.poly([[5.5, 0.5], [10, 5.5], [5.5, 10.5], [1, 5.5]], C.lavender).poly([[5.5, 1.5], [5.5, 9.5], [2, 5.5]], C.lgray);
-  p.thin(5.5, 1, 1.5, 5.5, C.white).thin(5.5, 1, 9.5, 5.5, C.lgray).dot(5.5, 5.5, C.dgray);
+  p.poly(starPts(5.5, 5.5, 4, 5, 3), C.lavender);
+  for (const [x, y] of [[0, -5], [-5, 0]]) p.poly([[5.5 + x, 5.5 + y], [5.5 - (y ? 2.1 : 0), 5.5 - (x ? 2.1 : 0)], [5.5, 5.5]], C.white).poly([[5.5 + x, 5.5 + y], [5.5 + (y ? 2.1 : 0), 5.5 + (x ? 2.1 : 0)], [5.5, 5.5]], C.lgray);
+  for (const [x, y] of [[0, 5], [5, 0]]) p.poly([[5.5 + x, 5.5 + y], [5.5 - (y ? 2.1 : 0), 5.5 - (x ? 2.1 : 0)], [5.5, 5.5]], C.lgray).poly([[5.5 + x, 5.5 + y], [5.5 + (y ? 2.1 : 0), 5.5 + (x ? 2.1 : 0)], [5.5, 5.5]], C.dgray);
+  p.disc(5.5, 5.5, 1.5, C.dblue).disc(5.5, 5.5, 1.1, C.blue).dot(5, 5, C.white).dot(5.4, 5, C.cyan);
   return p.outline(C.slate);
 }
 
@@ -128,7 +131,7 @@ function boomerang(frame: number): Painter {
 /** Sierp krwi w locie: obracający się półksiężyc (4 klatki). */
 function sickle(frame: number): Painter {
   const p = new Painter(11, 11, HI), a = (frame * Math.PI) / 2;
-  p.polyShade(crescentPts(5.5, 5.5, 4.6, 2, a), [C.dred, C.red, C.salmon, C.white]);
+  crescent(p, 5.5, 5.5, 4.6, 2.4, a, [C.dred, C.red, C.salmon, C.white]);
   return p.outline(C.ddbrown);
 }
 
@@ -156,42 +159,61 @@ function gem(ramp: Ramp): Painter {
   return p.outline(ramp[0]);
 }
 
+/** Skrzynia z łupem: wypukłe wieko, złote okucia z nitami, zamek i poświata złota w szparze. */
 function chest(): Painter {
   const p = new Painter(19, 16, HI);
-  p.block(1, 6, 17, 9, RAMP.wood).block(1, 1, 17, 6, RAMP.wood);
-  p.rect(4, 1, 2, 14, C.gold).rect(13, 1, 2, 14, C.gold).rect(4, 1, 2, 1, C.yellow).rect(13, 1, 2, 1, C.yellow);
-  p.rect(8, 5, 3, 4, C.yellow).px(9, 7, C.ddbrown).px(8, 5, C.white);
-  for (const y of [3, 9, 12]) p.thin(1.5, y, 16.5, y, C.dbrown); // deski
-  for (const [x, y] of [[4.5, 2], [5.5, 13.5], [13.5, 2], [14.5, 13.5]] as const) p.dot(x, y, C.white); // nity
-  p.thin(1.5, 6, 17.5, 6, C.ddbrown).dot(9.5, 7.5, C.black);
+  p.block(1.5, 8, 16, 7, RAMP.wood).thin(2, 11.4, 17, 11.4, C.ddbrown);
+  p.polyShade([[1, 7.6], [1, 4.4], [3, 1.8], [16, 1.8], [18, 4.4], [18, 7.6]], [C.ddbrown, C.dbrown, C.brown, C.clay]);
+  p.thin(3, 2.2, 16, 2.2, C.tan).thin(1.6, 4.8, 17.4, 4.8, C.dbrown);
+  p.rect(1.5, 7.4, 16, 0.7, C.gold).thin(4, 7.4, 15, 7.4, C.yellow);
+  const gold = [C.rust, C.orange, C.gold, C.yellow];
+  for (const x of [3, 13.6]) p.polyShade([[x, 7.6], [x, 2.6], [x + 0.6, 1.8], [x + 2.4, 1.8], [x + 2.4, 7.6]], gold).block(x, 8.2, 2.4, 6.8, gold).spot(x + 0.9, 3.4, C.white).spot(x + 0.9, 13, C.white);
+  p.block(7.4, 5.8, 4.2, 5, gold).disc(9.5, 8, 0.9, C.ddbrown).rect(9.2, 8, 0.7, 1.7, C.ddbrown).dot(7.7, 6.2, C.white);
   return p.outline();
 }
 
+/** Mięso (leczenie): pieczeń na kości z połyskiem i przypieczonym spodem. */
 function meat(): Painter {
   const p = new Painter(15, 13, HI);
-  p.line(1, 10, 5, 7, C.cream).sphere(2, 11, 1.5, 1.5, RAMP.bone).sphere(1.5, 9.5, 1.3, 1.3, RAMP.bone);
-  p.sphere(9, 5.5, 5, 4.5, [C.ddbrown, C.dred, C.rust, C.clay]).px(7, 3, C.peach);
+  p.line(2, 9.6, 6, 7, C.cream).thin(2.4, 9.6, 6, 7.2, C.white).sphere(1.9, 11, 1.5, 1.4, RAMP.bone).sphere(1.4, 9.3, 1.3, 1.3, RAMP.bone);
+  p.sphere(9, 5.6, 5.2, 4.7, [C.ddbrown, C.dred, C.rust, C.clay]);
+  p.sphere(8.4, 5, 3.4, 2.8, [C.rust, C.rust, C.clay, C.tan]).stroke(6.4, 3.4, 8, 2.6, C.peach);
+  p.thin(10.6, 8.8, 13, 6.4, C.ddbrown).thin(9, 9.6, 10, 9.2, C.ddbrown);
   return p.outline();
 }
 
+/** Magnes: podkowa z zaokrąglonym łukiem, cieniowana, ze stalowymi końcami i iskrami przyciągania. */
 function magnet(): Painter {
   const p = new Painter(14, 14, HI);
-  p.rect(2, 3, 3, 8, C.red).rect(9, 3, 3, 8, C.red).rect(2, 9, 10, 3, C.red).rect(3, 4, 1, 6, C.salmon).rect(3, 10, 7, 1, C.salmon);
-  p.rect(2, 1, 3, 2, C.lgray).rect(9, 1, 3, 2, C.lgray).px(2, 1, C.white).px(9, 1, C.white);
+  const arc = (r: number): [number, number][] => Array.from({ length: 9 }, (_, i) => { const a = (i / 8) * Math.PI; return [7 + Math.cos(a) * r, 7.6 + Math.sin(a) * r]; });
+  const shape = (o: number, i: number): [number, number][] => [[7 + o, 4], ...arc(o), [7 - o, 4], [7 - i, 4], ...arc(i).reverse(), [7 + i, 4]];
+  p.poly(shape(5.4, 2), C.red);
+  p.poly([[1.6, 4], [1.6, 7.6], ...arc(5.4).slice(4).reverse(), ...arc(4.4).slice(4), [2.6, 4]], C.salmon);
+  p.poly([...arc(5.4).slice(0, 6), ...arc(4.2).slice(0, 6).reverse(), [11.2, 4], [12.4, 4]], C.dred);
+  for (const x of [1.6, 9]) p.block(x, 1.4, 3.4, 2.8, RAMP.stone).thin(x + 0.4, 1.8, x + 0.4, 3.8, C.white);
+  p.spot(6.7, 1.2, C.cyan).spot(5.8, 3, C.white).spot(7.6, 3.4, C.cyan);
   return p.outline();
 }
 
+/** Moneta: bity krążek z rantem i czterolistnym znakiem. */
 function coin(): Painter {
   const p = new Painter(9, 9, HI);
-  p.sphere(4.5, 4.5, 3.5, 3.5, RAMP.gold).ring(4.5, 4.5, 3.5, 0.5, C.orange).thin(4.5, 2.8, 4.5, 6.2, C.orange).dot(3, 2.8, C.white).dot(3.5, 2.5, C.white);
+  p.disc(4.5, 4.5, 3.5, C.orange).disc(4.3, 4.3, 3.2, C.yellow).disc(4.5, 4.5, 2.7, C.gold);
+  p.poly([[4.5, 2.4], [6.4, 4.5], [4.5, 6.6], [2.6, 4.5]], C.orange).poly([[4.3, 2.9], [5.6, 4.4], [4.3, 5.9], [3, 4.4]], C.yellow);
+  p.dot(2.6, 2.6, C.white).dot(3, 2.2, C.white);
   return p.outline(C.dbrown);
 }
 
+/** Wieżyczka: opancerzona kopuła na trójnogu, lufa z wylotem, świecący wizjer. */
 function turret(): Painter {
   const p = new Painter(15, 16, HI);
-  p.line(3, 14, 5, 10, C.dgray).line(11, 14, 9, 10, C.dgray);
-  p.block(3, 8, 8, 4, RAMP.stone).sphere(7, 6, 4, 3.5, RAMP.stone);
-  p.rect(9, 5, 4, 2, C.slate).px(12, 5, C.dgray).px(6, 5, C.cyan);
+  for (const [x0, x1] of [[4.4, 2], [9.6, 12]] as const) p.line(x0, 10.4, x1, 13.8, C.dgray).thin(x0, 10.4, x1, 13.8, C.lavender).rect(x1 - 0.8, 14, 2.6, 0.9, C.slate);
+  p.rect(6.4, 11, 1.4, 3.4, C.slate);
+  p.block(8.6, 4.2, 5, 2.6, RAMP.stone).rect(12.8, 3.8, 1.4, 3.4, C.slate).thin(12.8, 3.8, 12.8, 7, C.lavender).rect(13.6, 5, 0.6, 1, C.black);
+  p.sphere(6.6, 6, 4.8, 4.4, RAMP.stone);
+  p.polyShade([[1.8, 7.6], [11.4, 7.6], [10.4, 11], [2.8, 11]], [C.navy, C.slate, C.dgray, C.lavender]).thin(2.2, 7.8, 11, 7.8, C.lgray);
+  p.rect(5.2, 4.6, 3.4, 1.6, C.navy).rect(5.8, 4.9, 2.2, 1, C.cyan).dot(5.8, 4.9, C.white);
+  for (const x of [3.6, 6.6, 9.4]) p.dot(x, 9.4, C.lgray);
   return p.outline();
 }
 

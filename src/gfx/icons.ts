@@ -105,13 +105,10 @@ function fuseMark(p: Painter): void {
   p.px(1, 0, C.hotpink).px(0, 1, C.hotpink).px(2, 1, C.hotpink).px(1, 2, C.hotpink).px(1, 1, C.white);
 }
 
-/** Półksiężyc: łuk zewnętrzny (promień R) minus przesunięty łuk wewnętrzny, wypukły w stronę kąta `rot`. */
-export function crescentPts(cx: number, cy: number, R: number, cut: number, rot: number): [number, number][] {
-  const pts: [number, number][] = [], n = 14, span = 2.3;
-  for (let i = 0; i <= n; i++) { const a = rot - span + (2 * span * i) / n; pts.push([cx + Math.cos(a) * R, cy + Math.sin(a) * R]); }
-  const ix = cx - Math.cos(rot) * cut, iy = cy - Math.sin(rot) * cut, r = R * 0.9;
-  for (let i = n; i >= 0; i--) { const a = rot - span * 0.82 + (2 * span * 0.82 * i) / n; pts.push([ix + Math.cos(a) * r, iy + Math.sin(a) * r]); }
-  return pts;
+/** Sierp księżyca: tarcza o promieniu `R` z wygryzionym kołem przesuniętym o `cut` (ostre, niezerwane końce). Maluj przed resztą ikony: wygryzienie kasuje to, co pod spodem. */
+export function crescent(p: Painter, cx: number, cy: number, R: number, cut: number, rot: number, ramp: readonly number[]): Painter {
+  const rim = Array.from({ length: 28 }, (_, i): [number, number] => [cx + Math.cos((i / 14) * Math.PI) * R, cy + Math.sin((i / 14) * Math.PI) * R]);
+  return p.polyShade(rim, ramp).disc(cx - Math.cos(rot) * cut, cy - Math.sin(rot) * cut, R * 0.88, -1);
 }
 
 /** Kostka do gry: zaokrąglony kwadrat z oczkami (1–6). */
@@ -135,16 +132,14 @@ export const ICON_FNS: Record<string, IconFn> = {
   ...HERO_ICONS,
   // ===================== bronie =====================
   ic_sickle: (p) => {
-    // Sierp krwi: drewniany trzonek i zakrzywione ostrze z czerwoną krawędzią, kropla krwi.
-    p.stroke(3, 15, 7, 9, C.dbrown).thin(3.5, 14.5, 7, 9.5, C.clay);
-    p.polyShade(crescentPts(9, 6.5, 6, 2.6, -0.5), [C.slate, C.lgray, C.lavender, C.white]);
-    p.poly(crescentPts(9, 6.5, 6, 4.6, -0.5), C.red);
+    // Sierp krwi: stalowe ostrze, dolna połowa we krwi, drewniany trzonek ze złotą obejmą.
+    crescent(p, 8.8, 6.6, 6, 2.6, -0.5, [C.dred, C.red, C.lgray, C.white]);
+    p.line(8, 12, 3.4, 14.4, C.dbrown).thin(8, 12, 3.4, 14.4, C.clay).line(8.4, 11.6, 7.8, 12, C.gold);
     p.px(13, 12, C.red).px(13, 13, C.dred);
   },
   ic_sickle_evo: (p) => {
     // Księżyc żniwiarza: krwawy półksiężyc z poświatą i kroplami.
-    p.polyShade(crescentPts(8, 8, 7, 3, -0.6), [C.dred, C.red, C.salmon, C.white]);
-    p.poly(crescentPts(8, 8, 7, 1.3, -0.6), C.salmon);
+    crescent(p, 8, 8, 7, 3, -0.6, [C.dred, C.red, C.salmon, C.white]);
     p.px(4, 13, C.red).px(3, 14, C.dred).px(13, 14, C.salmon);
     sparkle(p, 12, 4);
   },

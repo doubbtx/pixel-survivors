@@ -11,84 +11,104 @@ export const FX_FRAMES = { spark: 4, poof: 5, boom: 6 } as const;
 export const ARROW_DIRS = 16;
 export const PROP_KINDS = 6;
 
-/** Iskra trafienia 11×11: błysk → gwiazdka → rozbiegające się punkty. */
+/** Iskra trafienia 11×11: błysk → gwiazdka → kreski rozbiegające się od środka. */
 export function spark(f: number): Painter {
   const p = new Painter(11, 11, HI);
   const c = 5;
-  if (f === 0) p.rect(c - 1, c - 1, 3, 3, C.white).spot(c, c - 2, C.yellow).spot(c, c + 2, C.yellow).spot(c - 2, c, C.yellow).spot(c + 2, c, C.yellow);
+  if (f === 0) p.poly([[c, 2], [c + 1.6, c - 0.6], [9, c + 0.5], [c + 1.6, c + 1.6], [c + 0.5, 9], [c - 0.6, c + 1.6], [2, c + 0.5], [c - 0.6, c - 0.6]], C.yellow).disc(c + 0.5, c + 0.5, 1.8, C.white);
   if (f === 1) {
-    p.stroke(c, 1, c, 9, C.yellow).stroke(1, c, 9, c, C.yellow).stroke(c, 3, c, 7, C.white).stroke(3, c, 7, c, C.white);
-    p.spot(c - 2, c - 2, C.gold).spot(c + 2, c - 2, C.gold).spot(c - 2, c + 2, C.gold).spot(c + 2, c + 2, C.gold);
+    p.stroke(c, 0.6, c, 9.6, C.yellow).stroke(0.6, c, 9.6, c, C.yellow).stroke(c, 3, c, 7, C.white).stroke(3, c, 7, c, C.white);
+    for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) p.thin(c + 0.4 + x * 1.6, c + 0.4 + y * 1.6, c + 0.4 + x * 2.8, c + 0.4 + y * 2.8, C.gold);
   }
-  if (f === 2) for (const [x, y] of [[c, 0], [c, 10], [0, c], [10, c], [2, 2], [8, 2], [2, 8], [8, 8]]) p.spot(x, y, C.gold);
-  if (f === 3) for (const [x, y] of [[c, 0], [0, c], [10, c], [c, 10]]) p.spot(x, y, C.orange);
-  return p;
-}
-
-/** Obłok po śmierci wroga 18×18: kłęby rosną i rzedną. */
-export function poof(f: number): Painter {
-  const p = new Painter(18, 18, HI);
-  const r = new Rng(31 + f);
-  const grow = 2 + f * 1.4;
-  const ramp = f < 2 ? RAMP.bone : f < 4 ? [C.slate, C.dgray, C.lavender, C.lgray] : [C.navy, C.slate, C.dgray, C.lavender];
-  for (let k = 0; k < 5; k++) {
-    const a = (k / 5) * Math.PI * 2 + 0.4;
-    const rr = Math.max(1, 3.4 - f * 0.55);
-    p.sphere(9 + Math.cos(a) * grow, 9 + Math.sin(a) * grow, rr, rr, ramp);
+  if (f >= 2) {
+    const [r0, r1, col] = f === 2 ? [3.4, 5, C.gold] : [4.4, 5.2, C.orange];
+    for (let k = 0; k < 8; k++) {
+      if (f === 3 && k % 2) continue;
+      const a = (k / 8) * Math.PI * 2;
+      p.thin(c + 0.4 + Math.cos(a) * r0, c + 0.4 + Math.sin(a) * r0, c + 0.4 + Math.cos(a) * r1, c + 0.4 + Math.sin(a) * r1, col);
+    }
   }
-  if (f >= 3) for (let i = 0; i < 6; i++) p.spot(r.int(1, 16), r.int(1, 16), C.dgray);
   return p;
 }
 
 /**
- * Eksplozja 34×34: błysk z promieniami, nieregularna chmura kul ognia (bez jednej gładkiej sfery — po powiększeniu
- * wyglądała jak piłka), iskry, potem rozpad w dym.
+ * Chmura z kłębów malowana warstwami: najpierw wszystkie kłęby najciemniejszym kolorem, potem coraz mniejsze i jaśniejsze,
+ * przesunięte ku światłu. Kłęby zlewają się w jedną bryłę (osobno cieniowane kule wyglądały jak stos piłek).
+ * `hole` wygryza z każdego kłębu środek od strony wybuchu, więc chmura rwie się na strzępy.
  */
+function cloud(p: Painter, puffs: readonly (readonly [number, number, number])[], ramp: readonly number[], hole = 0): void {
+  ramp.forEach((col, i) => {
+    const k = 1 - i * 0.23, off = i * 0.13;
+    for (const [x, y, r] of puffs) p.disc(x - r * off, y - r * off, r * k, col);
+  });
+  if (hole) for (const [x, y, r] of puffs) {
+    const dx = p.w / 2 - x, dy = p.h / 2 - y, d = Math.hypot(dx, dy) || 1;
+    p.disc(x + (dx / d) * r * (1.25 - hole * 0.5), y + (dy / d) * r * (1.25 - hole * 0.5), r * (0.5 + hole * 0.5), -1);
+  }
+}
+
+/** Kłęby rozłożone wokół środka obrazka: liczba, odległość i promień (z losowym rozrzutem). */
+function puffsAround(p: Painter, r: Rng, n: number, dist: number, rad: number): [number, number, number][] {
+  return Array.from({ length: n }, (_, k) => {
+    const a = (k / n) * Math.PI * 2 + r.range(-0.3, 0.3), d = dist * r.range(0.75, 1);
+    return [p.w / 2 + Math.cos(a) * d, p.h / 2 + Math.sin(a) * d, rad * r.range(0.75, 1.15)];
+  });
+}
+
+/** Obłok po śmierci wroga 18×18: zwarta chmurka pęcznieje, rwie się od środka i znika. */
+export function poof(f: number): Painter {
+  const p = new Painter(18, 18, HI), r = new Rng(31);
+  const dist = [2, 3.4, 5, 6.3, 7.2][f], rad = [3.2, 3.2, 2.9, 2.2, 1.4][f];
+  const ramp = f < 2 ? [C.lavender, C.lgray, C.white] : f < 4 ? [C.dgray, C.lavender, C.lgray] : [C.dgray, C.lavender];
+  const puffs = puffsAround(p, r, 6, dist, rad);
+  if (f < 2) puffs.push([9, 9, 3.6 - f]);
+  cloud(p, puffs, ramp, f >= 2 ? 0.1 + (f - 1) * 0.2 : 0);
+  return p;
+}
+
+/** Eksplozja 34×34: gwiazda błysku, zwarta kula ognia, rwąca się korona płomieni z żarem, na koniec strzępy dymu. */
 export function boom(f: number): Painter {
   const p = new Painter(34, 34, HI);
-  const r = new Rng(91 + f);
+  const r = new Rng(91);
   const c = 17;
-  /** Kule rozrzucone wokół środka: liczba, odległość, promień, rampa. */
-  const blobs = (n: number, dist: number, rad: number, ramp: readonly number[]) => {
+  const embers = (n: number, near: number, far: number, col: number) => {
     for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2 + r.range(-0.35, 0.35), d = dist * r.range(0.55, 1), rr = rad * r.range(0.7, 1.15);
-      p.sphere(c + Math.cos(a) * d, c + Math.sin(a) * d, rr, rr, ramp);
+      const a = (k / n) * Math.PI * 2 + r.range(-0.3, 0.3), d = r.range(near, far);
+      p.stroke(c + Math.cos(a) * d, c + Math.sin(a) * d, c + Math.cos(a) * (d + 1), c + Math.sin(a) * (d + 1), col);
     }
   };
-  const embers = (n: number, spread: number, col: number) => {
-    for (let k = 0; k < n; k++) {
-      const a = r.range(0, Math.PI * 2), d = r.range(spread * 0.6, spread);
-      p.spot(c + Math.cos(a) * d, c + Math.sin(a) * d, col);
-    }
+  const flash = (n: number, long: number, short: number, inner: number, col: number) => {
+    const pts: [number, number][] = [];
+    for (let k = 0; k < n * 2; k++) { const a = (k / n) * Math.PI + 0.2, d = k % 2 ? inner : k % 4 ? short : long; pts.push([c + Math.cos(a) * d, c + Math.sin(a) * d]); }
+    p.poly(pts, col);
   };
   if (f === 0) {
-    // Błysk: jasny rdzeń i krótkie promienie.
-    for (let k = 0; k < 8; k++) {
-      const a = (k / 8) * Math.PI * 2 + 0.2, l = k % 2 ? 6 : 9;
-      p.thin(c, c, c + Math.cos(a) * l, c + Math.sin(a) * l, k % 2 ? C.gold : C.yellow);
-    }
-    p.sphere(c, c, 4, 4, [C.gold, C.yellow, C.white, C.white]);
+    flash(10, 11, 8, 4.6, C.orange);
+    flash(10, 9.4, 6.6, 3.8, C.yellow);
+    p.disc(c, c, 3.8, C.white);
   }
   if (f === 1) {
-    blobs(6, 5, 4.5, RAMP.fire);
-    p.sphere(c, c, 5, 5, [C.orange, C.gold, C.yellow, C.white]);
-    embers(10, 14, C.yellow);
+    flash(12, 14, 11.6, 7.6, C.rust);
+    cloud(p, [...puffsAround(p, r, 8, 6, 4.6), [c, c, 6.4]], [C.rust, C.orange, C.gold, C.yellow]);
+    p.disc(c - 0.6, c - 0.6, 3.6, C.white);
+    embers(9, 13, 14.6, C.yellow);
   }
   if (f === 2) {
-    blobs(8, 9, 5, [C.dred, C.rust, C.orange, C.gold]);
-    blobs(5, 4, 4, [C.rust, C.orange, C.gold, C.yellow]);
-    embers(12, 16, C.gold);
+    cloud(p, [...puffsAround(p, r, 10, 10, 5), ...puffsAround(p, r, 6, 5, 4.4)], [C.dred, C.rust, C.orange, C.gold]);
+    cloud(p, [...puffsAround(p, r, 6, 3.4, 3.4), [c, c, 4.6]], [C.gold, C.yellow]);
+    p.disc(c - 0.8, c - 0.8, 2.4, C.white);
+    embers(11, 14.6, 15.4, C.gold);
   }
   if (f === 3) {
-    blobs(9, 11, 4, [C.dbrown, C.rust, C.orange, C.gold]);
-    blobs(3, 3, 3, [C.rust, C.orange, C.gold, C.yellow]);
-    embers(10, 16, C.orange);
+    // Bez osobnych kulek w środku: okrągłe i pomarańczowe czytałoby się jak wrogie pociski.
+    cloud(p, [...puffsAround(p, r, 13, 11.6, 4.6), ...puffsAround(p, r, 9, 10, 3.6)], [C.dred, C.rust, C.orange, C.gold], 0.45);
+    embers(10, 3.6, 6.4, C.orange);
   }
-  if (f >= 4) {
-    const smoke = f === 4 ? [C.black, C.slate, C.dgray, C.lavender] : [C.black, C.navy, C.slate, C.dgray];
-    blobs(f === 4 ? 9 : 7, 12 + (f - 4) * 3, f === 4 ? 3.5 : 2.5, smoke);
-    embers(6, 16, C.dgray);
+  if (f === 4) {
+    cloud(p, [...puffsAround(p, r, 12, 13, 3.6), ...puffsAround(p, r, 7, 12, 2.6)], [C.slate, C.dgray, C.lavender], 0.7);
+    embers(6, 8, 10.4, C.rust);
   }
+  if (f === 5) cloud(p, puffsAround(p, r, 9, 14, 2.6), [C.slate, C.dgray], 0.8);
   return p;
 }
 
