@@ -83,7 +83,7 @@ export const BAL = {
     heat: { max: 100, cast: 20, spell: 0.6, burnFrom: 75, burn: 0.03, decay: 3, ventMin: 40, ventR: 50, vent: 0.7, ventShield: 0.08, ventShieldCap: 0.2 },
     souls: { max: 30, range: 150, auto: 10, ultDmg: 0.03, ultExtra: 10 },
     /** Kombo (Vesper): +1 za trafienie co `gap` s; obrażenia do +might przy pełnym; Egzekucja +exec za punkt; Taniec ostrzy tnie co danceEvery kroków. */
-    streak: { max: 40, gap: 0.08, might: 0.35, exec: 0.04, danceEvery: 6 },
+    streak: { max: 40, gap: 0.08, might: 0.5, exec: 0.04, danceEvery: 6 },
     /**
      * Wiara (Aurel): zabójstwa w `range` (+1, elita 3, boss 10), leczenie +heal za każdy 1% maks. HP. Pełna: Łaska (leczenie i tarcza
      * jako ułamek HP) i zużycie `grace`. Sąd: +judgDmg obrażeń za punkt, +1 cel za judgExtra punktów, Sąd ostateczny zostawia `keep`.
@@ -230,6 +230,11 @@ export const BAL = {
   /** Zasięg wyboru celu broni naprowadzanych (było 200 / 170): strzelają do wrogów bliżej, nie z drugiego końca ekranu. */
   homing: { bolt: 160, chain: 130 },
   /**
+   * Łowczyni (pasywka Vesper): najkrótszy odstęp między odnowieniami Ciosu z cienia, s (0.67). Bez niego w tłumie aktów 2-3 cios wracał
+   * co 0,7 s, a jego nietykalność obejmowała 74% czasu gry (inni 30-43%); Ekspert kończył nią akt 3 w 45% wypraw, resztą w 6%.
+   */
+  huntressGap: 3,
+  /**
    * Boss słabnie (0.40): po `after` s walki otrzymuje coraz więcej obrażeń, do ×(1 + `max`) po kolejnych `ramp` s
    * (długie walki słabych buildów; bossowie aktów i Endless, bez Króla z kurhanu, strażników i minibossów).
    * W Ekspedycji w tym samym tempie bije mocniej, do ×(1 + `rage`) (0.67): samo słabnięcie premiowało przeczekanie. Aurel i Borgun
@@ -360,7 +365,8 @@ export const BAL = {
     miniFirst: 150, miniEvery: 240, miniAt: 0.5, miniLeapH: 22,
     mortarEvery: 3.4, mortarCount: 3, mortarSpread: 40, mortarDelay: 1.1, mortarDmg: 1.6, mortarR: 11,
     leapEvery: 2.2, leapTime: 0.6, leapHeight: 12, leapRange: 70, leapRing: 8,
-    burrowUnder: 2.6, burrowUp: 2.5, burrowWarn: 0.7, burrowR: 20,
+    // Zapowiedź ugryzienia 0.7 → 0.9 s (0.67): wyjście z kręgu to ok. 0.4 s biegu, więc przy refleksie 0.3 s zostawało 0 zapasu.
+    burrowUnder: 2.6, burrowUp: 2.5, burrowWarn: 0.9, burrowR: 20,
     flameRange: 55, flameWarn: 0.6, flameCount: 7, flameCone: 0.55, flameEvery: 3,
     snipeEvery: 3.6, snipeAim: 0.85, snipeSpeed: 230,
     splitKids: 2,
@@ -615,11 +621,19 @@ export const BAL = {
      *  × BAL.bossTtk.perAct; razem poniżej bossSoften.after, bo dłuższa podłoga karała wściekłością każdego, nie tylko przeczekujących. */
     bossTtk: [30, 40, 55] as number[],
     /**
-     * Dodatkowe HP i obrażenia wrogów wg aktu (ułamek, akt 4 jak 3; 0.67). Mnożnik siły (BAL.power) ma sufit, a zestaw rośnie dalej,
-     * więc akt 3 był łatwiejszy niż akt 2 i 37% Ekspertów kończyło go w pierwszej wyprawie. Akt 1 bez zmian.
+     * Sufit HP bossa aktu w sekundach DPS w duże cele (Run.bigDps, 0 = bez sufitu; 0.67). HP bossa aktu 3 było u wszystkich
+     * podobne, a DPS w jeden cel różnił się 200 razy: do 3 min walki Ekspert wygrywał 10 z 12, powyżej 2 z 22, więc o finale decydowała
+     * wylosowana broń, a nie gra. bigDps zaniża prawdziwy DPS w bossa ok. 4 razy, stąd duża liczba. Najmniej `bossCeilMin` × zwykłe HP.
      */
-    actHp: [0, 0.3, 1.3] as number[],
-    actDmg: [0, 0.1, 0.25] as number[],
+    bossCeil: [0, 0, 700, 300] as number[],
+    bossCeilMin: 0.05,
+    /**
+     * Dodatkowe HP i obrażenia wrogów wg aktu (ułamek; 0.67). Mnożnik siły (BAL.power) ma sufit, a zestaw rośnie dalej,
+     * więc akt 3 był łatwiejszy niż akt 2 i 37% Ekspertów kończyło go w pierwszej wyprawie. Akt 1 bez zmian. Akt 4 ma już z samej
+     * głębokości 3,6 raza więcej HP niż akt 3: przy tych samych liczbach Skarbiec i boss trwały tam po 12-14 min.
+     */
+    actHp: [0, 0.15, 1.6, 0.4] as number[],
+    actDmg: [0, 0, 0.6] as number[],
     /** Dodatkowy tłum wrogów na mapach Ekspedycji (flaga enemyCount) w akcie. */
     crowd: (act: number) => 0.6 + 0.3 * act,
     /** Pierwszy węzeł wyprawy (playtest 0.43.2: gracze i boty ginęli tu w 50-100 s): cel zabójstw, mniej wrogów (enemyCount), cisza bez sytuacji, zadań i wydarzeń (s), pierwsza elita (s). */
@@ -641,6 +655,8 @@ export const BAL = {
       crowd: [[-0.5, -0.3, -0.2, -0.1, 0, 0, 0], [-0.5, -0.25, -0.15, -0.1, 0, 0, 0]] as number[][],
       shooters: [[-0.6, -0.6, -0.5, -0.35, -0.2, -0.1, 0], [-0.4, -0.25, -0.15, -0.1, 0, 0, 0]] as number[][],
       heal: [0.2, 0.15] as number[],
+      /** To samo w akcie 2 (0.67): słabsi gracze odpadali tu niemal zawsze, dobrzy prawie nie tracą życia, więc im to niewiele daje. */
+      heal2: [0.1] as number[],
       /**
        * Akt 2 (0.62, weteran: akt 1 Zwykła bez zagrożenia, 1. mapa aktu 2 na Magicznej zabiła po 35 s, Kultysta 31% HP):
        * bez sufitu mnożnik skakał z 2.6 na 4-14 w pierwszej mapie (głębokość ta sama, 3), tłum rósł o 0.35 (akt), a strzelców

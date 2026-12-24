@@ -197,6 +197,8 @@ export interface RunSnapshot {
   expedition?: ExpeditionState;
   /** Średni DPS (siła buildu, BAL.power) — żeby po wczytaniu wrogowie nie byli na chwilę za słabi. */
   dpsEma?: number;
+  /** DPS w duże cele [obrażenia, czas]: od niego zależy HP bossa. */
+  big?: [number, number];
   /** Augmenty broni. */
   augments?: string[];
   /** Zasób bohatera (od 0.13). */
@@ -1317,7 +1319,7 @@ export class Run {
   }
 
   /**
-   * DPS w duże cele (podłoga HP bossa i minibossa, BAL.bossTtk); 0, dopóki gracz nie walczył z elitą. Miniboss bierze
+   * DPS w duże cele (podłoga HP bossa i minibossa, BAL.bossTtk, sufit HP bossa aktu 3); 0, dopóki gracz nie walczył z elitą. Miniboss bierze
    * większy z tego i DPS buildu × `emaFrac` (systems/spawner.ts).
    */
   bigDps(): number {
@@ -1952,10 +1954,15 @@ export class Run {
       this.cardState.killSummon = 0;
       spawnMinion(this, e.x, e.y, this.cardDamage(BAL.minions.passiveDmg), BAL.minions.passiveLife, false, hp.name);
     }
-    // Łowczyni (Vesper): elita albo co N-te zabójstwo odnawia Q.
-    if (hp.kind === 'killReset' && (e.elite || e.boss || (this.cardState.killReset = (this.cardState.killReset ?? 0) + 1) >= Math.max(3, hp.value - this.flag('passive.n')))) {
-      this.cardState.killReset = 0;
-      if (this.abilities.q.cd > 0) { this.abilities.q.cd = 0; this.popText(this.player.x, this.player.y - 14, 'Odnowione!', C.lavender); }
+    // Łowczyni (Vesper): elita albo co N-te zabójstwo odnawia Q, najwyżej raz na BAL.huntressGap s (nadmiar czeka na kolejne zabójstwo).
+    if (hp.kind === 'killReset') {
+      const need = Math.max(3, hp.value - this.flag('passive.n')), n = e.elite || e.boss ? need : (this.cardState.killReset ?? 0) + 1;
+      this.cardState.killReset = Math.max(n, this.cardState.killReset ?? 0);
+      if (n >= need && this.totalTime >= (this.cardState.huntAt ?? 0)) {
+        this.cardState.killReset = 0;
+        this.cardState.huntAt = this.totalTime + BAL.huntressGap;
+        if (this.abilities.q.cd > 0) { this.abilities.q.cd = 0; this.popText(this.player.x, this.player.y - 14, 'Odnowione!', C.lavender); }
+      }
     }
     // Żniwo (augment Duszek): wróg zabity duszą może powstać jako sługa.
     if (this.aug('souls_raise') && (this.lastHitSrc === 'Duszki' || this.lastHitSrc === 'Rój dusz') && rng.chance(BAL.minions.harvestChance)) {
@@ -2491,6 +2498,7 @@ export class Run {
       } : undefined,
       expedition: this.expedition ? structuredClone(this.expedition) : undefined,
       dpsEma: this.dpsEma,
+      big: [this.bigDmg, this.bigTime],
       augments: [...this.augments],
       resource: this.res,
       power: this.power ? [this.power.id, this.power.level] : undefined,
@@ -2569,6 +2577,7 @@ export class Run {
     run.anvilLevel = s.anvilLevel ?? 1;
     run.expedition = s.expedition ? structuredClone(s.expedition) : null;
     run.dpsEma = s.dpsEma ?? 0;
+    [run.bigDmg, run.bigTime] = s.big ?? [0, 0];
     run.augments = (s.augments ?? []).filter((id) => AUGMENT_BY_ID[id]);
     if (s.power && BOSS_POWER_BY_ID[s.power[0]]) run.power = { id: s.power[0], level: s.power[1] };
     run.indexAugments();

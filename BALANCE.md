@@ -85,3 +85,38 @@ Wnioski i ograniczenia:
 - Różnice 1-3 wygranych przy 18 próbach to szum. Pewne są tylko duże: Borgun wobec Kestry i Takezo oraz Początkujący wobec Eksperta.
 - Kolekcjoner w 3 seriach po 8 wypraw wygrał 6 z 24. Po pierwszej wygranej zostawały mu 2-4 odblokowania.
 - To modele ruchu i wyborów, nie ludzie. Nie pokazują, czy gra bawi, ani jak trudna jest dla żywego gracza.
+
+# Ekspedycja 0.67: serie wypraw i cele
+
+Serie na jednym zapisie, z Rozwojem kupowanym między wyprawami, 7 bohaterów, najniższa trudność.
+Ekspert: `type=expert seeds=4 first=60 runs=8`, Niedzielny: `type=casual seeds=2 first=60 runs=15`. „Wygrana” to ukończony akt 3 (21 map).
+
+| Cel | Wynik 0.67 | Ocena |
+|---|---|---|
+| Ekspert: pierwsza wygrana po 5-8 wyprawach | mediana 5; 21 z 28 serii w 8 wyprawach | trafiony, poza Kestrą i Ignarą (po 1 z 4 serii) |
+| Pierwsza wyprawa wygrana najwyżej w 2% | 9 z 84 (11%, przedział wg ziaren 1-24%) | nietrafiony |
+| Niedzielny: pierwsza wygrana po 10-15 wyprawach | 1 z 14 serii w 15 wyprawach | nietrafiony |
+| Start: bohaterowie różnią się najwyżej o 15 punktów | 19 punktów (Borgun 46%, Kestra 26%) | blisko, nietrafiony |
+
+Start to pokonany boss aktu 1 w pierwszej wyprawie (Niedzielny, Ekspert, Pechowiec, Speedrunner; 36 ziaren, 144 wyprawy na bohatera):
+Borgun 46%, Morwen 39%, Ignara 38%, Aurel 38%, Vesper 34%, Takezo 33%, Kestra 26%. Przy równych bohaterach sam przypadek dawałby ok. 10
+punktów rozstępu (95% przypadków do 15), więc pewna jest tylko różnica między Borgunem a Kestrą.
+
+Wygrane Eksperta według numeru wyprawy (na 28): 7, 3, 5, 2, 4, 6, 9, 11.
+Niedzielny kończy akt 1 w 128 z 210 wypraw, akt 2 w 32, akt 3 w 3. Akt 2 na 30 wypraw: Borgun 11, Takezo i Vesper po 7, Morwen i Aurel po 3,
+Kestra 1, Ignara 0. Model Niedzielnego nie uczy się i nie włącza Trybu łatwego, więc zaniża wynik człowieka.
+
+Rozwój w pierwszej wyprawie Eksperta (te same ziarna 100-107, 56 wypraw na wiersz):
+
+| Esencja na start | Akt 3 przed sufitem HP bossa | Akt 3 w 0.67 |
+|---:|---:|---:|
+| 0 | 4 | 2 |
+| 2500 | 17 | 23 |
+| 12000 | 15 | 20 |
+
+Wnioski:
+
+- O finale decydują obrażenia w jeden cel. Gdy walka z bossem aktu 3 wymagała do 2 min, Ekspert wygrał 31 z 38, a powyżej 3 min 5 z 26.
+- Ziarno daje podobne szczęście wszystkim bohaterom, więc jeden zestaw ziaren nie wystarcza do porównania (MISTAKES.md).
+- Powyżej 2500 esencji Rozwój nie zwiększa już szansy na finał w sposób widoczny na 56 próbach.
+- Akt 4 sprawdzał tylko nietykalny bot (czas walk), więc jego trudność dla gracza jest niezmierzona.

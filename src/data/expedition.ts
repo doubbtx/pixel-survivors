@@ -324,7 +324,6 @@ export const nodeDepth = (ex: ExpeditionState): number => depthAt(ex.act, exRow(
 export const mapReward = (m: MapNode): number => (m.mods ?? []).reduce((s, id) => s + (MAP_MOD_BY_ID[id]?.reward ?? 0), 0) * (isArena(m.kind) ? BAL.expedition.arenaReward : 1)
   + (m.affinity?.kind === 'resist' ? BAL.expedition.resistReward : 0);
 
-/** Flagi mapy na czas poziomu: modyfikatory, bonus, nagroda (ilość i jakość łupu). */
 /** Wartość z listy wg aktu (dalsze akty jak ostatni wpis). */
 export const byAct = (list: number[], act: number): number => list[Math.min(act, list.length) - 1];
 
@@ -334,6 +333,7 @@ function crowded(f: Record<string, number>, act: number): Record<string, number>
   return { ...f, enemyCount: (f.enemyCount ?? 0) + X.crowd(act), enemyHp: (f.enemyHp ?? 0) + byAct(X.actHp, act), enemyDmg: (f.enemyDmg ?? 0) + byAct(X.actDmg, act) };
 }
 
+/** Flagi mapy na czas poziomu: modyfikatory, bonus, nagroda (ilość i jakość łupu). */
 function mapFlags(m: MapNode): Record<string, number> {
   const f: Record<string, number> = {};
   const add = (o: Record<string, number> | undefined) => { for (const [k, v] of Object.entries(o ?? {})) f[k] = (f[k] ?? 0) + v; };

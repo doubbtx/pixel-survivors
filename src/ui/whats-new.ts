@@ -18,6 +18,16 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.67',
+    lines: [
+      "A fairer start: every hero now has a similar chance against the first boss. Kestra, Ignara and Takezo are tougher, while Borgun and Aurel can no longer win by standing still.",
+      "Dodging matters more: shields from kills, healing and synergies stop growing for 2 s after you get hit. After 90 s an expedition boss still weakens, but also hits harder.",
+      "Act 3 is a real final: enemies are tougher and hit harder, but the boss has less HP if your weapons are weak against single targets, so dodging decides. Act 2 is gentler and gives back some HP after each map.",
+      "Vesper: Shadow Strike resets at most every 3 s. Ignara: releasing heat with a dodge gives a shield. The Drowner warns longer before it bites.",
+      "Fixed: Golden Hour, Blood Moon and a boss's weakness no longer disappear after you load a saved game.",
+    ],
+  },
+  {
     version: '0.66',
     lines: [
       "New, more readable interface. In a fight: one bar at the top, a health bar always under your hero, abilities in the bottom right corner. Passives are in Build (C), synergies and resource details in Pause.",
