@@ -26,12 +26,6 @@ export function resFrac(run: Run): number {
   return Math.min(1, run.res / resMax(run));
 }
 
-/** Tarcza za dobrze użyty zasób (Kestra, Ignara): rośnie z poziomem postaci. */
-function skillShield(run: Run): void {
-  const S = R.skillShield;
-  run.addShield(run.stats.maxHp * (S.base + S.perLevel * run.level), S.cap);
-}
-
 function gain(run: Run, v: number): void {
   run.res = Math.min(resMax(run), run.res + v * (1 + run.flag('res.gain')));
 }
@@ -90,7 +84,6 @@ export function resourceOnHit(run: Run, e: Enemy): void {
     if (run.res < resMax(run)) return;
     // Pełna celność: darmowa Salwa (w następnym kroku — trafienie może być w środku zapytania o wrogów).
     run.res = resMax(run) * F.keep;
-    skillShield(run);
     run.schedule(0, () => castAbility(run, 'q', true));
     run.popText(p.x, p.y - 14, 'Celny strzał!', C.lime);
   } else {
@@ -230,7 +223,7 @@ function vent(run: Run): void {
   const dmg = run.cardDamage(H.vent * heat) * power(run) * (1 + run.flag('heat.vent'));
   run.explode(p.x, p.y, r, dmg, VENT_SRC, C.orange, 5);
   run.addFire(p.x, p.y, r * 0.6, dmg * 0.08, 2 * run.stats.duration, VENT_SRC);
-  skillShield(run);
+  run.addShield(run.stats.maxHp * H.ventShield, H.ventShieldCap);
   run.popText(p.x, p.y - 14, 'Wydech!', C.orange);
 }
 

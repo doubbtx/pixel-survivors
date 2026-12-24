@@ -786,6 +786,7 @@ export const EN: Record<string, string> = {
   "Taniec ostrzy": "Blade Dance",
   "Taran tytana": "Titan's Ram",
   "Trafienia podbijają kombo: więcej obrażeń. Egzekucja (E) zużywa całe na potężny cios. Oberwanie je zeruje.": "Hits build combo for more damage. Execution (E) spends it all on one massive strike. Getting hit resets it.",
+  "Trafienia z dystansu dają celność (więcej krytyków). Pełna celność wypuszcza darmową Salwę. Trafienie cię zabiera połowę.": "Ranged hits build focus (more crits). Full focus fires a free Volley. Getting hit costs you half.",
   "Uderzasz w ziemię: ranisz i ogłuszasz wrogów wokół siebie.": "Slam the ground, damaging and stunning enemies around you.",
   "Unik przy {}+ żaru: wybuch ognia tym silniejszy, im więcej żaru.": "Dodging at {}+ heat: a fire explosion that grows with your heat.",
   "Uświęcona ziemia": "Hallowed Ground",
