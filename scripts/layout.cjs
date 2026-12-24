@@ -24,6 +24,8 @@ const langs = args.lang ? [args.lang] : ['en', 'pl'];
 const go = (mod, cls, extra = '') => ({ js: `(async()=>{const s=window.__screen();const M=await import('/src/ui/menus.ts');const X=await import('/src/ui/${mod}.ts');s.app.go(new X.${cls}(s.app${extra}));})()`, wait: 800 });
 const B = ',new M.MainMenu(s.app)';
 const R = 'const s=window.__screen(),r=s.run;';
+/** Rozwój wszystkich bohaterów: poziomy kolejnych wierszy każdej gałęzi i esencja. */
+const META = (levels, essence) => `(async()=>{const T=await import('/src/data/meta.ts'),m=window.__screen().app.save.meta;for(const id in T.HERO_TREES){const h=T.heroMeta(m,id),at={};h.essence=${essence};h.total=54321;h.nodes={};for(const n of T.HERO_TREES[id]){const i=at[n.branch]=(at[n.branch]??-1)+1;h.nodes[n.id]=Math.min(n.max,${levels}[i]);}}})()`;
 const right = (prefix, n) => Array.from({ length: n }, (_, i) => ({ k: 'ArrowRight', w: 300, chk: `${prefix}${i + 2}` }));
 
 const MENU = [
@@ -32,7 +34,10 @@ const MENU = [
   go('menus', 'SlotScreen', ",'endless'"), { chk: 'slot_endless' },
   go('menus', 'HeroSelect', ",'expedition'"), { chk: 'hero1' }, ...right('hero', 2),
   { k: 'ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown', w: 150, chk: 'hero_last3' }, { k: 'ArrowLeft', w: 300, chk: 'hero_last2' },
-  go('meta', 'MetaScreen', B), { chk: 'meta1' }, { k: 'KeyE', w: 300, chk: 'meta2' }, { k: 'KeyE KeyE KeyE KeyE KeyE', w: 200, chk: 'meta7' },
+  // Rozwój: nowy gracz, pierwszy zakup (przycisk w zaznaczonym wierszu), potem każda gałąź każdego bohatera w trakcie rozwoju (wiersz pełny, kupiony, dostępny, za drogi, zablokowany), na końcu komplet.
+  go('meta', 'MetaScreen', B), { chk: 'meta_new' }, { js: META('[0,0,0,0,0]', 25), chk: 'meta_first' }, { js: META('[5,3,2,1,0]', 100) },
+  ...Array.from({ length: 7 }, (_, h) => [...(h ? [{ k: 'KeyE', w: 100 }] : []), ...Array.from({ length: 5 }, (_, b) => ({ k: 'ArrowRight', w: 100, chk: `meta${h + 1}_${b + 1}` }))]).flat(),
+  { js: META('[5,5,5,5,1]', 123456) }, { k: 'ArrowDown', w: 100, chk: 'meta_full' },
   go('collection', 'CollectionScreen', B), { chk: 'collection' }, { k: 'Tab', w: 400, chk: 'arsenal' },
   go('codex', 'CodexScreen', B), { chk: 'codex1' }, ...right('codex', 4),
   go('menus', 'RecordsScreen'), { chk: 'records' },
@@ -81,7 +86,7 @@ const GAME = [
   { k: 'ArrowDown ArrowDown Enter', w: 450, chk: 'anvil_reforge' }, { k: 'Escape', w: 500 },
   { k: 'ArrowDown Enter', w: 450, chk: 'anvil_move' }, { k: 'ArrowDown', w: 400, chk: 'anvil_move_to' }, { k: 'Escape Escape', w: 450 },
   { js: `(()=>{${R}s.anvil.reveal(1);})()`, wait: 300, chk: 'anvil_cracked' }, { k: 'KeyB', w: 500, chk: 'anvil_workshop' },
-  { js: `(()=>{${R}s.state='play';r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Strażnik skarbca',share:2679,last:'Strażnik skarbca',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Strażnik skarbca',4321],['Shattered Knight',900],['Kultysta',500],['Bombardment',300],['Kolce',12]]);})()`, wait: 2500, chk: 'end1', on: 'end' }, ...right('end', 5),
+  { js: `(()=>{${R}s.state='play';for(const h of Object.values(s.app.save.meta.heroes))h.essence=99999;r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Strażnik skarbca',share:2679,last:'Strażnik skarbca',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Strażnik skarbca',4321],['Shattered Knight',900],['Kultysta',500],['Bombardment',300],['Kolce',12]]);})()`, wait: 2500, chk: 'end1', on: 'end' }, ...right('end', 5),
 ];
 
 const PATCH = () => {

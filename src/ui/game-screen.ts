@@ -40,7 +40,7 @@ import { HelpScreen } from './help';
 import { CodexScreen } from './codex';
 import { AUGMENT_BY_ID, augmentWorks } from '../data/augments';
 import { MainMenu, HeroSelect, SettingsScreen } from './menus';
-import { MetaScreen } from './meta';
+import { MetaScreen, affordableUpgrades } from './meta';
 import { HERO_BY_ID, resourceDesc } from '../data/heroes';
 import { PowerPickView } from './powers';
 import { RelicPickView } from './relics';
@@ -202,10 +202,10 @@ export class GameScreen implements Screen {
       it.act = () => { this.confirmQuit.reset(); act?.(); };
     }
     this.endMenu = new Menu([
-      { label: () => `Rozwój: ${HERO_BY_ID[heroId].name}`, act: () => app.go(new MetaScreen(app, new MainMenu(app), heroId)) },
+      { label: () => this.progressLabel(), act: () => app.go(new MetaScreen(app, new MainMenu(app), heroId)) },
       { label: () => (mode === 'expedition' ? 'Nowa ekspedycja' : 'New Endless run'), act: () => app.go(new HeroSelect(app, mode)) },
       { label: () => 'Menu główne', act: () => app.go(new MainMenu(app)) },
-    ], W / 2, 216, 200, 15);
+    ], W / 2, 216, 240, 15);
     if (mode === 'expedition' && !snapshot) {
       // Pierwsza wyprawa bohatera na Zwykłej, bez Udręki (playtest 0.63: świeży Takezo dostawał Magiczną zapamiętaną z runu Kestry).
       const seen = heroRecord(app.save, heroId).bestExpedition > 0;
@@ -1241,7 +1241,7 @@ export class GameScreen implements Screen {
       : `Ekspedycja: ukończone węzły ${ex!.cleared}${won ? `, esencja x${BAL.expedition.winEssenceMul}` : ''}`;
     // Esencja za run (oba tryby) i wyczyny runu (jeśli są).
     const feats = [...new Set(run.featsRun)].map((id) => FEAT_BY_ID[id].name).join(', ');
-    const essence = `+${fmt(this.essence)} esencji dla: ${run.hero.name} (Rozwój w menu głównym)`;
+    const essence = `+${fmt(this.essence)} essence for: ${run.hero.name}`;
     const info: [string, number][] = [[modeLine, C.lgray], [essence, C.cyan]];
     // Przyczyna śmierci (0.62, playtest: „nie wiem, co mnie zabiło”): główne źródło z ostatnich HIT_LOG s i śmiertelny cios.
     const k = run.outcome === 'dead' ? run.killedBy : null;
@@ -1271,6 +1271,12 @@ export class GameScreen implements Screen {
     else this.renderBuild();
     this.endMenu.render(r);
     if (this.endPage === 5 && this.endTip) drawTip(r, ...this.endTip);
+  }
+
+  /** Przycisk Rozwoju na ekranie końca: od razu mówi, na ile ulepszeń starcza esencji (dokładnie do 9). */
+  private progressLabel(): string {
+    const name = HERO_BY_ID[this.heroId].name, n = affordableUpgrades(heroMeta(this.app.save.meta, this.heroId), heroTree(this.heroId), 10);
+    return n ? `Progression: ${name} (you can afford ${n > 9 ? '10+ upgrades' : n === 1 ? '1 upgrade' : `${n} upgrades`})` : `Progression: ${name}`;
   }
 
   /**
