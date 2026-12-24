@@ -1598,7 +1598,7 @@ export class Run {
     else {
       p.hp = this.stats.maxHp;
       const cap = this.flag('overhealShield');
-      if (cap > 0 && !this.shieldPaused) this.addShield(v - room, cap);
+      if (cap > 0 && !this.shieldPaused) this.addShield((v - room) * BAL.overhealRate, cap);
     }
     // Wiara (Aurel) rośnie z leczenia — na końcu, bo pełna wiara sama leczy (Łaska).
     if (got > 0) resourceOnHeal(this, got * faith);

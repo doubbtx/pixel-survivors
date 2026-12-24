@@ -140,7 +140,7 @@ export const SYNERGIES: SynergyDef[] = [
     tag: 'Życie', thresholds: STD, tiers: [
       { desc: '+10% maks. HP', mul: { maxHp: 1.1 } },
       { desc: 'Co 5 s leczysz 3% HP', hooks: { onTick: (run, dt) => { if (every(run, 'syn.life', dt, 5)) run.heal(run.stats.maxHp * 0.03); } } },
-      { desc: '+15% max HP, overhealing becomes a shield (paused for 2 s after a hit)', mul: { maxHp: 1.15 }, flags: { overhealShield: 0.3 } },
+      { desc: '+15% max HP, half of overhealing becomes a shield (paused for 2 s after a hit)', mul: { maxHp: 1.15 }, flags: { overhealShield: 0.3 } },
     ],
   },
   {

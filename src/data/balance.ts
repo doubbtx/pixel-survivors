@@ -275,7 +275,7 @@ export const BAL = {
   // 0.63.2 (gracz: pierwsza wyprawa na Zwykłej do aktu 3, stanie z tarczą): niżej na każdym poziomie, tarcza za zabójstwa w tym samym budżecie.
   sustain: { tier: [0.035, 0.025, 0.018, 0.013] as number[], perTorment: 0.001, endless: 0.025, endlessFrom: 3, perDepth: 0.002, min: 0.008 },
   /** Piętno Aurela (0.43): leczenie za trafienie napiętnowanego (ułamek maks. HP, w budżecie drainPerSec; do Wiary liczy się `faith` leczenia), maks. czas, przedłużanie w Uświęconej ziemi (s/s), tarcza Opiekuna za napiętnowanego w `guardR`, wybuch Włóczni świtu. */
-  brand: { heal: 0.004, faith: 0.5, max: 12, shieldCap: 0.1, sanct: 1.5, guardR: 120, shieldPer: 0.02, boom: 0.6, boomR: 24, speed: 260, life: 0.6, width: 9 },
+  brand: { heal: 0.003, faith: 0.5, max: 12, shieldCap: 0.1, sanct: 1.5, guardR: 120, shieldPer: 0.02, boom: 0.6, boomR: 24, speed: 260, life: 0.6, width: 9 },
   relics: { max: 3, offer: 3, prismWeak: 2.25, prismResist: 0.25, huntElite: 0.4, huntRegular: 0.1, cloakTime: 1, cloakCd: 8, cloakHp: 0.75, maceTime: 6, maceDmgLoss: 0.15, turncoatHp: 1.5, turncoatAura: 0.5, hornWindow: 15, chaliceHeal: 0.15, bossDmg: 1.25, shopMarkup: 1.25 },
   /** Odstęp próbek telemetrii runu (s). */
   telemetryEvery: 15,
@@ -728,6 +728,11 @@ export const BAL = {
    * przy pełnym HP działała jak drugi, odnawialny pasek życia. Teraz tarczę trzyma ten, kto unika.
    */
   shieldPause: 2,
+  /**
+   * Jaka część nadmiaru leczenia zamienia się w tarczę (0.67). Przy całości Aurel z synergią Życie dostawał u bossa aktu 1 ok. 55% HP
+   * tarczy na minutę bez żadnego uniku.
+   */
+  overhealRate: 0.5,
 
   // --- ładowanie ultimate zabójstwami ---
   ultKillsDefault: 120,

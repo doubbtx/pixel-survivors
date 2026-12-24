@@ -136,7 +136,7 @@ export function describeAbilityLevel(def: AbilityDef): string {
 export const HEROES: HeroDef[] = [
   {
     id: 'kestra', name: 'Kestra', role: 'Strzelec', sprite: 'kestra', color: C.lime,
-    base: { maxHp: 165, speed: 62, crit: 0.08, armor: 5, regen: 0.2 },
+    base: { maxHp: 160, speed: 62, might: 1.12, crit: 0.08, armor: 5, regen: 0.2 },
     weapon: 'arrow',
     tags: ['Pociski', 'Krytyk'],
     passive: { name: 'Sokole oko', desc: 'Co 4. strzał z łuku wypuszcza 2 dodatkowe strzały, zawsze krytyczne.', kind: 'nthVolley', value: 4 },
@@ -210,7 +210,7 @@ export const HEROES: HeroDef[] = [
   },
   {
     id: 'ignara', name: 'Ignara', role: 'Mag ognia', sprite: 'ignara', color: C.orange,
-    base: { maxHp: 165, speed: 58, might: 1.1, cdr: 0.1, elemPower: 0.15, armor: 5, regen: 0.2 },
+    base: { maxHp: 160, speed: 58, might: 1.2, cdr: 0.1, elemPower: 0.15, armor: 5, regen: 0.2 },
     weapon: 'staff',
     tags: ['Ogień', 'Umiejętności'],
     passive: { name: 'Echo mocy', desc: 'Co 3. użycie Q lub E powtarza się po chwili za darmo.', kind: 'echoCast', value: 3 },
@@ -284,7 +284,7 @@ export const HEROES: HeroDef[] = [
   },
   {
     id: 'vesper', name: 'Vesper', role: 'Zabójczyni', sprite: 'vesper', color: C.salmon,
-    base: { maxHp: 145, speed: 66, crit: 0.12, armor: 4, regen: 0.2 },
+    base: { maxHp: 145, speed: 66, might: 1.08, crit: 0.12, armor: 4, regen: 0.2 },
     weapon: 'knives',
     tags: ['Krytyk', 'Szybkość'],
     passive: { name: 'Łowczyni', desc: 'Elita albo co 12. zabójstwo od razu odnawia Cios z cienia.', kind: 'killReset', value: 12 },
