@@ -1046,6 +1046,7 @@ export const PL: Record<string, string> = {
   "First raise {} to level {} (now {})": "Najpierw rozwiń {} do poziomu {} (teraz {})",
   "Upgrade": "Ulepszenie",
   "After buying": "Po zakupie",
+  "[Q] Previous hero": "[Q] Poprzedni bohater",
   "Cost": "Koszt",
   "Buy: {}": "Kup: {}",
   "[Enter] Buy: {}": "[Enter] Kup: {}",

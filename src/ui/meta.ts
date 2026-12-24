@@ -203,7 +203,8 @@ export class MetaScreen implements Screen {
     const r = this.app.r, g = r.g, h = this.hm, tree = this.tree, meta = this.app.save.meta;
     r.clear(C.black);
     titleBar(r, 'Rozwój', 4);
-    if (!isTouch()) drawText(g, 'Q / E: bohater', W - 10, 8, C.lavender, { align: 'right', scale: smallS() });
+    // Pad: B znaczy „wstecz”, więc bohatera zmienia tylko klawisz Q (na padzie X).
+    if (!isTouch()) drawText(g, this.app.input.lastDevice === 'pad' ? '[Q] Previous hero' : 'Q / E: bohater', W - 10, 8, C.lavender, { align: 'right', scale: smallS() });
     // Zakładki bohaterów (segmentowe, imię w kolorze bohatera na aktywnej).
     screenTabs(r, TAB_X, TAB_Y, TAB_TW, TAB_H, HEROES.map((hero) => hero.name), this.hero);
     // Liczby bohatera w jednym wierszu: esencja po lewej, Paragon, prestiż i premia po prawej.
@@ -220,6 +221,8 @@ export class MetaScreen implements Screen {
     cols.forEach((list, i) => {
       const [x, y, w, th] = tabRect(TAB_X, BR_Y, TAB_TW, BR_H, cols.length, i), cy = y + th / 2;
       const got = list.reduce((s, n) => s + Math.min(n.max, h.nodes[n.id] ?? 0), 0), all = list.reduce((s, n) => s + n.max, 0);
+      // Aktywna zakładka ma kolor toru pierścienia: ciemne kółko pod spodem.
+      if (i === this.col) r.roundRect(x + 3.5, cy - 5.5, 11, 11, 5.5, C.navy);
       ring(r, x + 9, cy, 3.5, 1.5, got / all, got >= all ? C.gold : C.lavender);
       if (list.some((n) => canBuy(h, tree, n))) { r.roundRect(x + w - 12, cy - 3, 6, 6, 3, C.cyan); r.roundFrame(x + w - 12, cy - 3, 6, 6, 3, C.black, 0.75); }
     });
