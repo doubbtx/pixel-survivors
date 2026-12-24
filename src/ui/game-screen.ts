@@ -186,7 +186,7 @@ export class GameScreen implements Screen {
       { label: () => 'Evolution book', act: () => app.go(new CodexScreen(app, this)) },
       { label: () => 'Pomoc', act: () => app.go(new HelpScreen(app, this)) },
       { label: () => 'Ustawienia', act: () => app.go(new SettingsScreen(app, this)) },
-      { label: () => 'Zapisz i wyjdź', act: () => { this.saveSlot(this.overlayReturn === 'play'); app.go(new MainMenu(app)); } },
+      { label: () => 'Zapisz i wyjdź', act: () => { if (this.saveSlot(this.overlayReturn === 'play')) app.go(new MainMenu(app)); } },
       {
         // Poddanie z potwierdzeniem: przepada cały run.
         label: () => (this.confirmQuit.armed ? 'Na pewno? Run przepadnie' : 'Poddaj run'),
@@ -226,12 +226,12 @@ export class GameScreen implements Screen {
   /**
    * Zapis slotu trybu. `inProgress` = trwa poziom (wznowienie od zapisanego postępu); inaczej Ekspedycja zapisuje pozycję na mapie.
    */
-  private saveSlot(inProgress: boolean): void {
-    if (this.tut) return;
+  private saveSlot(inProgress: boolean): boolean {
+    if (this.tut) return true;
     const run = this.run;
     this.syncCollection();
     this.app.save.slots[this.mode] = run.toSnapshot(run.depth, inProgress);
-    this.app.persist();
+    return this.app.persist();
   }
 
   /** Przenosi karty zobaczone i wybrane w runie do kolekcji (zapisuje się przy najbliższym persist). */

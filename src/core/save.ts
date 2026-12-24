@@ -1,6 +1,7 @@
 import type { Lang } from './i18n';
 import type { RunSnapshot, SlotMode } from '../game/run';
 import type { MetaState } from '../data/meta';
+import { HERO_BY_ID } from '../data/heroes';
 import { ALL_UNLOCKS } from '../data/unlocks';
 
 /**
@@ -9,7 +10,7 @@ import { ALL_UNLOCKS } from '../data/unlocks';
  * która przekształca dane do wersji o 1 wyższej. Ładowanie aplikuje migracje po kolei.
  */
 const KEY = 'pixel-survivors-save';
-export const SAVE_VERSION = 12;
+export const SAVE_VERSION = 13;
 
 export interface HeroRecord {
   bestTime: number;
@@ -229,6 +230,8 @@ const MIGRATIONS: Record<number, Migration> = {
     const unlocks = (old.unlocks as string[] | undefined) ?? [];
     return { ...old, version: 12, unlocks: played ? [...new Set([...unlocks, ...ALL_UNLOCKS])] : unlocks };
   },
+  // 12 → 13: opcjonalne liczniki etapu i odnowienia odtwarza Run.fromSnapshot.
+  12: (old) => ({ ...old, version: 13 }),
 };
 
 function defaults(): SaveData {
@@ -259,27 +262,78 @@ function defaults(): SaveData {
   };
 }
 
+class NewerSave extends Error {}
+
+const BACKUP = KEY + '-backup';
+let lastRead: string | null = null;
+let blocked = false;
+export let saveWarning = '';
+
+/** Uszkodzonego lub nowszego zapisu nie zastępujemy danymi startowymi. */
 export function loadSave(): SaveData {
-  const base = defaults();
-  let raw: Record<string, unknown> | null = null;
+  blocked = true;
+  saveWarning = '';
   try {
-    const s = localStorage.getItem(KEY);
-    raw = s ? (JSON.parse(s) as Record<string, unknown>) : null;
+    lastRead = localStorage.getItem(KEY);
   } catch {
-    raw = null;
+    saveWarning = 'Storage unavailable. Progress will not be saved.';
+    return defaults();
   }
-  if (!raw) return base;
-  let v = typeof raw.version === 'number' ? raw.version : 0;
-  while (v < SAVE_VERSION) {
-    const m = MIGRATIONS[v];
-    if (!m) return base; // nieznana stara wersja — bezpieczny start od domyślnych
-    raw = m(raw);
-    v++;
+  try {
+    const data = lastRead === null ? defaults() : decode(lastRead);
+    blocked = false;
+    return data;
+  } catch (error) {
+    if (error instanceof NewerSave) {
+      saveWarning = 'Newer save. Update the game to save progress.';
+      return defaults();
+    }
+    saveWarning = 'Damaged save. Saving disabled.';
+    try {
+      const backup = localStorage.getItem(BACKUP);
+      if (backup) {
+        const data = decode(backup);
+        saveWarning = 'Backup loaded. Saving disabled to protect your data.';
+        return data;
+      }
+    } catch { /* Zachowaj obie kopie do odzyskania. */ }
+    return defaults();
+  }
+}
+
+function decode(text: string): SaveData {
+  const base = defaults();
+  let raw: Record<string, unknown> = JSON.parse(text);
+  if (!Number.isInteger(raw?.version)) throw new Error('version');
+  const version = raw.version as number;
+  if (version > SAVE_VERSION) throw new NewerSave();
+  for (let v = version; v < SAVE_VERSION; v++) {
+    const migrate = MIGRATIONS[v];
+    if (!migrate) throw new Error('migration');
+    raw = migrate(raw);
   }
   const d = raw as unknown as Partial<SaveData>;
+  for (const list of [d.achievements, d.unlocks, d.seenHints, d.collection?.seen, d.collection?.banned,
+    d.collection?.uniques, d.collection?.secrets]) {
+    if (list != null && !Array.isArray(list)) throw new Error('list');
+  }
+  for (const mode of ['endless', 'expedition'] as const) {
+    const slot = d.slots?.[mode];
+    if (slot == null) continue;
+    if (slot.mode !== mode || !Object.hasOwnProperty.call(HERO_BY_ID, slot.hero) || !slot.abilities ||
+        !Array.isArray(slot.weapons) || !Array.isArray(slot.passives) || !Array.isArray(slot.cards)) throw new Error('slot');
+    const stage = slot.stage;
+    if (stage?.killTimes != null && !Array.isArray(stage.killTimes)) throw new Error('killTimes');
+    if (stage?.timers) {
+      for (const id of ['q', 'e', 'dash', 'ult'] as const) {
+        const timer = stage.timers[id];
+        if (!Number.isFinite(timer?.cd) || !Number.isFinite(timer?.activeT)) throw new Error('timer');
+      }
+    }
+  }
   return {
     version: SAVE_VERSION,
-    settings: settingsOf(base.settings, d.settings),
+    settings: settingsOf(base.settings, d.settings ?? {}),
     records: { ...d.records },
     slots: { endless: d.slots?.endless ?? null, expedition: d.slots?.expedition ?? null },
     notice: d.notice ?? '',
@@ -320,11 +374,24 @@ function settingsOf(base: Settings, saved: Partial<Settings> & { hideProjectiles
   };
 }
 
-export function writeSave(d: SaveData): void {
+export function writeSave(d: SaveData): boolean {
+  if (blocked) return false;
   try {
-    localStorage.setItem(KEY, JSON.stringify(d));
+    // Inna karta mogła zapisać nowszy stan od ostatniego odczytu.
+    if (localStorage.getItem(KEY) !== lastRead) {
+      saveWarning = 'Save changed in another tab. Reload the game.';
+      blocked = true;
+      return false;
+    }
+    const next = JSON.stringify(d);
+    if (lastRead !== null && lastRead !== next) localStorage.setItem(BACKUP, lastRead);
+    localStorage.setItem(KEY, next);
+    lastRead = next;
+    saveWarning = '';
+    return true;
   } catch {
-    // brak miejsca / tryb prywatny — gra działa dalej bez zapisu
+    saveWarning = 'Save failed. Check storage and retry before quitting.';
+    return false;
   }
 }
 

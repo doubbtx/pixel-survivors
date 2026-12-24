@@ -1,9 +1,10 @@
 {
   "name": "pixel-survivors",
   "private": true,
-  "version": "0.64.0",
+  "version": "0.64.1",
   "type": "module",
   "scripts": {
+    "test": "node scripts/save.test.cjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "build:release": "tsc --noEmit && vite build --mode release",

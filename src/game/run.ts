@@ -179,7 +179,10 @@ export interface RunSnapshot {
   /** Umiejętności po ewolucji. */
   abilityEvo?: AbilitySlot[];
   /** Postęp przerwanego poziomu (zapis w trakcie): czas, zabójstwa, elity, zdarzenia, HP bossa (ułamek). */
-  stage?: { time: number; kills: number; eliteT: number; nextEvent: number; bossHpFrac: number; nextBossAt?: number; revivesUsed?: number };
+  stage?: { time: number; kills: number; eliteT: number; nextEvent: number; bossHpFrac: number; nextBossAt?: number; revivesUsed?: number;
+    feat?: Run['feat']; killTimes?: number[]; bossElapsed?: number;
+    timers?: Record<AbilitySlot, { cd: number; activeT: number }>; iframes?: number;
+  };
   /** Mapa i pozycja Ekspedycji. */
   expedition?: ExpeditionState;
   /** Średni DPS (siła buildu, BAL.power) — żeby po wczytaniu wrogowie nie byli na chwilę za słabi. */
@@ -493,6 +496,8 @@ export class Run {
   goldSlimeT = 0;
   /** HP bossa po wznowieniu przerwanego poziomu (ułamek; 1 = pełne). */
   bossHpFrac = 1;
+  // Czas poprzednich części walki do wyczynu, bez przesuwania animacji i ataków bossa.
+  bossElapsed = 0;
   /** Augmenty broni (id z data/augments.ts) i nadane przez nie żywioły (nazwa źródła → żywioł). */
   augments: string[] = [];
   augElem = new Map<string, Element>();
@@ -672,6 +677,7 @@ export class Run {
     this.dungeon = null;
     // HP bossa z zapisu dotyczy tylko bieżącego poziomu (fromSnapshot ustawia je po startLevel).
     this.bossHpFrac = 1;
+    this.bossElapsed = 0;
     this.resetMushinWindow();
     this.shrineT = BAL.events.shrineEvery * 0.5;
     this.portalT = BAL.events.portalEvery;
@@ -1976,7 +1982,8 @@ export class Run {
 
   /** Boss pokonany = poziom ukończony. */
   private onBossKilled(): void {
-    const bossAge = this.boss?.age ?? Infinity;
+    const bossAge = (this.boss?.age ?? Infinity) + this.bossElapsed;
+    this.bossElapsed = 0;
     this.boss = null;
     this.pendingLoot.push(this.rollLoot('boss'));
     this.pendingCards.push('boss');
@@ -2425,6 +2432,7 @@ export class Run {
   /** Zapis postaci do kontynuacji od poziomu `nextDepth`. */
   toSnapshot(nextDepth: number, inProgress: boolean): RunSnapshot {
     const ab = this.abilities;
+    const timer = ({ cd, activeT }: AbilityInst) => ({ cd, activeT });
     return {
       hero: this.hero.id, altUlt: this.altUlt || undefined, mode: this.mode, depth: nextDepth, inProgress,
       level: this.level, xp: this.xp, gold: this.gold, kills: this.kills, totalTime: this.totalTime, hp: this.player.hp,
@@ -2441,8 +2449,12 @@ export class Run {
       abilityEvo: (Object.keys(ab) as AbilitySlot[]).filter((k) => ab[k].def.evolved),
       stage: inProgress ? {
         time: this.time, kills: this.levelKills, eliteT: this.eliteT, nextEvent: this.nextEvent,
-        bossHpFrac: this.boss && !this.dungeon ? this.boss.hp / this.boss.maxHp : 1, nextBossAt: this.nextBossAt,
+        bossHpFrac: this.boss && !this.dungeon ? this.boss.hp / this.boss.maxHp : this.bossHpFrac, nextBossAt: this.nextBossAt,
         revivesUsed: this.revivesUsed,
+        feat: { ...this.feat }, killTimes: [...this.killTimes],
+        bossElapsed: this.bossElapsed + (this.boss && !this.dungeon ? this.boss.age : 0),
+        timers: { q: timer(ab.q), e: timer(ab.e), dash: timer(ab.dash), ult: timer(ab.ult) },
+        iframes: this.player.iframes,
       } : undefined,
       expedition: this.expedition ? structuredClone(this.expedition) : undefined,
       dpsEma: this.dpsEma,
@@ -2539,6 +2551,18 @@ export class Run {
       run.bossHpFrac = s.stage.bossHpFrac;
       run.nextBossAt = s.stage.nextBossAt ?? BAL.endlessBossEvery;
       run.revivesUsed = s.stage.revivesUsed ?? 0;
+      run.bossElapsed = s.stage.bossElapsed ?? 0;
+      if (s.stage.feat) run.feat = { ...s.stage.feat };
+      else run.feat.start = run.time; // W starym zapisie brak historii wyczynów sprzed wznowienia.
+      run.killTimes = [...(s.stage.killTimes ?? [])];
+      run.player.iframes = s.stage.iframes ?? run.player.iframes;
+      if (s.stage.timers) {
+        for (const slot of ['q', 'e', 'dash', 'ult'] as const) {
+          const timer = s.stage.timers[slot];
+          run.abilities[slot].cd = timer.cd;
+          run.abilities[slot].activeT = timer.activeT;
+        }
+      }
       // startLevel ustawił scenariusz przy zerowym postępie — po przywróceniu postępu jeszcze raz (bez serii uderzeń).
       resetScript(run);
       run.showBanner(`Wznowiono poziom ${s.depth}`);

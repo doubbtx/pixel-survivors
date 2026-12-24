@@ -1,4 +1,9 @@
-## Stan (wersja 0.64.0)
+## Stan (wersja 0.64.1)
+
+- 0.64.1: zapis v13 zachowuje liczniki wyczynów, czas walki z bossem i odnowienia umiejętności.
+  W starszym zapisie bez liczników okno wyczynów poziomu zaczyna się po wznowieniu.
+  Poprzedni zapis trafia pod klucz `pixel-survivors-save-backup`. Odczyt kopii po błędzie jest tylko do odczytu.
+  W razie błędu zapisu gra ostrzega, a „Zapisz i wyjdź” pozostawia gracza w pauzie do ponownej próby.
 
 - Etap 1: ruch, broń automatyczna, XP, awans 3 karty z losuj/pomiń/wygnaj.
 - Etap 2: 10 broni + ewolucje, 13 pasywek, 6 typów wrogów + elity, boss z 3 fazami, 2 bohaterów

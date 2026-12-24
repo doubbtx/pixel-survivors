@@ -351,7 +351,9 @@ Przed zmianami sprawdź odpowiednie fragmenty [PROJECT.md](PROJECT.md), gdzie op
 
 ## Testowanie
 
-- Bot testowy (najpierw `npm run dev`): `node scripts/bot.cjs bot=endless runs=6 time=240 turbo=6` (wszyscy bohaterowie),
+- `npm test` sprawdza migracje, ochronę zapisu i wznowienie etapu w obu trybach.
+
+- Bot testowy (najpierw `npm run dev`): `node scripts/bot.cjs bot=endless runs=7 time=240 turbo=6` (wszyscy bohaterowie),
   `bot=expedition hero=borgun runs=1 time=5400 turbo=8 god=1 fresh=1` (cała wyprawa jako nowy gracz, lista odblokowań w raporcie),
   `bot=tutorial turbo=2` (samouczek), `lang=pl` (braki tłumaczeń po polsku), `shots=N` (zrzuty co N s do /tmp/bot-shots).
   Raport: runy, błędy, braki tłumaczeń (`missing`), najwolniejszy krok, odwiedzone stany. Kod 1 przy błędach albo brakach.

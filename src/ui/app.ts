@@ -17,5 +17,5 @@ export interface App {
   loop: LoopStats;
   go(s: Screen): void;
   /** Zapisuje `save` do localStorage i stosuje ustawienia (głośność). */
-  persist(): void;
+  persist(): boolean;
 }

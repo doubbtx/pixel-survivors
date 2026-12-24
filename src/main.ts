@@ -1,10 +1,10 @@
-import { Renderer } from './core/renderer';
+import { Renderer, W } from './core/renderer';
 import { C } from './core/palette';
 import { Input, setBindings, setHudScale } from './core/input';
 import { startLoop } from './core/loop';
 import { sfx } from './core/audio';
 import { spawnEnemy } from './systems/spawner';
-import { loadSave, writeSave } from './core/save';
+import { loadSave, writeSave, saveWarning } from './core/save';
 import { grantUnlocks } from './data/unlocks';
 import type { App, Screen } from './ui/app';
 import { MainMenu, toggleFullscreen } from './ui/menus';
@@ -14,7 +14,7 @@ import { FlashWarningScreen } from './ui/flash-warning';
 import { pointer } from './ui/widgets';
 import { setLang } from './core/i18n';
 import { music } from './core/music';
-import { resetFontCache, setTextSize } from './core/font';
+import { drawText, resetFontCache, setTextSize } from './core/font';
 import '@fontsource/jersey-10/400.css';
 
 /**
@@ -59,10 +59,11 @@ const app: App = {
   loop: { fps: 0, updateMs: 0, workMs: 0 },
   go(s) { screen = s; fadeT = FADE; input.touchControls = false; input.stick = null; },
   persist() {
-    writeSave(save);
+    const saved = writeSave(save);
     renderer.setWorldRes(save.settings.lowFx || quality.low ? 2 : 3);
     sfx.setVolume(save.settings.volume);
     music.setVolume(save.settings.music);
+    return saved;
   },
 };
 // Bot testowy (tylko serwer deweloperski, `?bot=endless|expedition|tutorial`): src/dev/bot.ts.
@@ -130,6 +131,10 @@ app.loop = startLoop(
     pointer.hit = false;
     pointer.down = mouse && input.mouse.down;
     screen.render();
+    if (saveWarning) {
+      renderer.rect(0, 20, W, 14, C.black);
+      drawText(renderer.g, saveWarning, W / 2, 22, C.gold, { align: 'center' });
+    }
     updateQuality();
     canvas.style.cursor = pointer.hit ? 'pointer' : '';
     if (fadeT > 0) renderer.withAlpha(fadeT / FADE, () => renderer.cover(C.black));
