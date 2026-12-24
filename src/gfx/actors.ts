@@ -709,52 +709,52 @@ function summoner(f: number): Painter {
   return p.outline();
 }
 
-/** Kamikaze: żeliwna bomba z nitowaną obręczą, gniewnymi oczami, żarzącymi się pęknięciami, lontem z iskrą-gwiazdką i nóżkami (f=1: żar jaśniej). */
+/** Kamikaze: żeliwna bomba z wściekłymi ślepiami i wyszczerzonymi zębami, żar przebija przez pęknięcia, na lońcie duża iskra, nogi w biegu (f=1: żar i iskra jaśniej). */
 function kamikaze(f: number): Painter {
   const p = new Painter(14, 15, HI);
-  const hot = f === 1;
-  // Nóżki pod spodem.
-  p.rect(3.6, 12.4, 2, 1.4, C.dgray).rect(8.4, 12.4, 2, 1.4, C.dgray).thin(3.6, 13.6, 5.6, 13.6, C.slate).thin(8.4, 13.6, 10.4, 13.6, C.slate);
-  // Kula z połyskiem i obręczą z nitami.
-  p.sphere(7, 8, 5.2, 5, RAMP.night);
-  p.dot(4.4, 5.2, C.white).dot(4.9, 4.8, C.lgray).dot(4, 5.8, C.lavender).dot(5.4, 4.6, C.lavender);
-  p.thin(1.9, 9.4, 12.1, 9.4, C.dgray).thin(2.1, 10.1, 11.9, 10.1, C.slate);
-  for (const x of [3.4, 7, 10.6]) p.dot(x, 9.6, C.lgray);
-  // Żarzące się pęknięcia.
-  const crack = hot ? C.yellow : C.orange;
-  p.thin(9.8, 4.6, 10.8, 6.4, crack).thin(10.8, 6.4, 10.2, 7.6, crack).thin(3.4, 11, 4.6, 12, hot ? C.orange : C.rust);
-  // Gniewne brwi i oczy.
-  p.thin(4.2, 6.2, 6.2, 7.2, C.black).thin(9.8, 6.2, 7.8, 7.2, C.black);
-  p.rect(4.8, 7.6, 1.2, 1.2, hot ? C.yellow : C.red).rect(8.2, 7.6, 1.2, 1.2, hot ? C.yellow : C.red).dot(4.8, 7.6, C.white).dot(8.2, 7.6, C.white);
+  const hot = f === 1, glow = hot ? C.yellow : C.orange;
+  // Nogi w biegu.
+  for (const s of [-1, 1]) p.rect(7 + s * 2.6 - 0.7, 11.6, 1.4, 2 - (hot === s > 0 ? 0.7 : 0), C.dgray).rect(7 + s * 2.6 - 1 + s * 0.4, 13.4 - (hot === s > 0 ? 0.7 : 0), 2.4, 1.1, C.brown);
   // Nasadka, lont i iskra.
-  p.block(5.6, 2.2, 2.8, 1.4, RAMP.stone);
-  p.thin(7.2, 2.2, 8.6, 1, C.brown).thin(8.6, 1, 9.6, 1, C.tan);
-  const sx = 10.4, sy = 0.8;
-  p.dot(sx, sy, C.white).dot(sx - 0.7, sy, hot ? C.yellow : C.orange).dot(sx + 0.7, sy, hot ? C.yellow : C.orange).dot(sx, sy - 0.7, C.yellow).dot(sx, sy + 0.7, C.gold);
-  if (hot) p.dot(sx + 1.2, sy - 0.6, C.yellow).dot(sx - 1, sy + 1, C.orange);
+  p.block(5.4, 2, 3.2, 1.8, RAMP.stone).stroke(7, 2, 8.4, 0.9, C.brown).stroke(8.4, 0.9, 9.8, 1.2, C.tan);
+  p.poly(hot ? [[10.8, -0.4], [11.4, 0.8], [13, 1.4], [11.4, 2], [10.8, 3.4], [10.2, 2], [8.8, 1.4], [10.2, 0.8]] : [[10.8, 0.2], [12.2, 1.4], [10.8, 2.8], [9.4, 1.4]], C.orange).disc(10.8, 1.4, 0.9, C.yellow).dot(10.7, 1.3, C.white);
+  // Kula z wyraźnym połyskiem i żarem u dołu.
+  p.sphere(7, 7.9, 5.4, 5, [C.navy, C.slate, C.dgray, C.lavender]);
+  p.poly([[3, 5.6], [4.4, 4], [5.6, 3.6], [4.2, 5.2], [3.6, 6.4]], C.white);
+  for (const [x0, y0, x1, y1, x2, y2] of [[2.6, 9.6, 4, 10.8, 3.8, 12], [11.6, 8.4, 10.6, 10.2, 11, 11.4], [9.4, 3.8, 10.2, 5, 9.6, 5.6]] as const) p.stroke(x0, y0, x1, y1, C.rust).stroke(x1, y1, x2, y2, C.rust).thin(x0, y0, x1, y1, glow).thin(x1, y1, x2, y2, glow);
+  // Wściekłe ślepia pod brwiami.
+  for (const s of [-1, 1]) {
+    const x = 7 + s * 2.1;
+    p.disc(x, 7.4, 1.5, hot ? C.white : C.yellow).rect(x - 0.35 - s * 0.3, 7, 0.8, 1, C.red);
+    p.line(7 + s * 3.6, 5.2, 7 + s * 0.8, 6.2, C.black);
+  }
+  // Wyszczerzone zęby.
+  p.rect(4.8, 9.8, 4.4, 1.5, C.black);
+  for (const x of [5, 6.1, 7.2, 8.3]) p.rect(x, 9.8, 0.7, 1.3, C.white);
   return p.outline();
 }
 
-/** Skoczek: kryształowa zjawa z jasną i ciemną fasetą, szczytem z odblaskiem, odłamkami u dołu i iskrami teleportu (4 klatki migotania). */
+/** Skoczek: kryształowa zjawa — ostry szpic, ciemna maska ze skośnymi, świecącymi oczami, dwa odłamki-ręce i odłamki pod spodem, iskry teleportu dookoła (4 klatki migotania). */
 function blinker(f: number): Painter {
   const p = new Painter(16, 18, HI);
-  const lift = f % 2 ? -0.5 : 0;
-  // Ślad teleportu: blady odłamek w tle, przesuwa się z klatkami.
-  const gx = [2, 13, 3, 12][f];
-  p.polyShade([[gx, 9], [gx + 1.2, 11.5], [gx, 14], [gx - 1.2, 11.5]], [C.dblue, C.blue, C.blue, C.cyan]);
-  // Główny kryształ: jasna faseta lewa, ciemna prawa, szczyt z białym odblaskiem.
-  p.polyShade([[8, 1 + lift], [3, 7 + lift], [4.4, 14.6 + lift], [8, 12.6 + lift]], [C.dblue, C.blue, C.cyan, C.white]);
-  p.polyShade([[8, 1 + lift], [13, 7 + lift], [11.6, 14.6 + lift], [8, 12.6 + lift]], [C.navy, C.dblue, C.blue, C.cyan]);
-  p.polyShade([[8, 1 + lift], [5.4, 5 + lift], [8, 6.2 + lift], [10.6, 5 + lift]], [C.blue, C.cyan, C.white, C.white]);
-  p.thin(8, 6.2 + lift, 8, 12.4 + lift, C.navy).thin(3.4, 7 + lift, 4.6, 13.8 + lift, C.white).dot(6.4, 3 + lift, C.white);
-  // Oczy: ciemne szczeliny z cyjanowym żarem.
-  for (const ex of [5.6, 9.4]) p.rect(ex, 7.6 + lift, 1.4, 1.6, C.navy).dot(ex + 0.4, 8 + lift, f === 2 ? C.white : C.cyan);
-  // Odłamki unoszące się pod kryształem.
-  p.polyShade([[5.2, 15.2 + lift], [6.6, 15 + lift], [5.8, 17.6]], [C.dblue, C.blue, C.cyan, C.cyan]);
-  p.polyShade([[9.4, 15 + lift], [10.8, 15.2 + lift], [10.2, 17.6]], [C.navy, C.dblue, C.blue, C.cyan]);
+  const lift = f % 2 ? -0.5 : 0, arm = [0, 0.7, 0, -0.7][f];
+  const light = [C.dblue, C.blue, C.cyan, C.white], shade = [C.navy, C.dblue, C.blue, C.cyan];
+  // Odłamki-ręce unoszące się po bokach.
+  p.polyShade([[1.8, 7 + arm], [3, 9.6 + arm], [1.8, 13.4 + arm], [0.8, 9.6 + arm]], light);
+  p.polyShade([[14.2, 7 - arm], [15.2, 9.6 - arm], [14.2, 13.4 - arm], [13, 9.6 - arm]], shade);
+  // Główny kryształ: lewa faseta jasna, prawa ciemna, szpic z odblaskiem.
+  p.polyShade([[8, 0.8 + lift], [3.8, 6 + lift], [4.4, 12 + lift], [8, 15 + lift]], light);
+  p.polyShade([[8, 0.8 + lift], [12.2, 6 + lift], [11.6, 12 + lift], [8, 15 + lift]], shade);
+  p.poly([[8, 1.4 + lift], [5.4, 5 + lift], [8, 6 + lift]], C.white).poly([[8, 1.4 + lift], [10.6, 5 + lift], [8, 6 + lift]], C.cyan);
+  p.thin(8, 11.6 + lift, 8, 14.6 + lift, C.navy).thin(5, 11.6 + lift, 7.6, 14 + lift, C.white);
+  // Maska i skośne oczy.
+  p.poly([[4, 6.4 + lift], [8, 8 + lift], [12, 6.4 + lift], [11.4, 10 + lift], [8, 11.6 + lift], [4.6, 10 + lift]], C.navy);
+  for (const s of [-1, 1]) p.poly([[8 + s * 3.4, 7.4 + lift], [8 + s * 0.9, 8.8 + lift], [8 + s * 1.2, 9.8 + lift], [8 + s * 3, 9.4 + lift]], f === 2 ? C.white : C.cyan).dot(8 + s * 2.4 - 0.2, 8.6 + lift, C.white);
+  // Drobne odłamki pod kryształem.
+  p.polyShade([[5.2, 14 + lift], [6.6, 14.6 + lift], [5.8, 17.2]], light).polyShade([[9.4, 14.6 + lift], [10.8, 14 + lift], [10.2, 17.2]], shade);
   // Iskry teleportu.
   for (let k = 0; k < 4; k++) {
-    const a = f * 0.8 + k * (Math.PI / 2), x = 8 + Math.cos(a) * 6.6, y = 8.6 + Math.sin(a) * 6.6;
+    const a = f * 0.8 + k * (Math.PI / 2), x = 8 + Math.cos(a) * 6.6, y = 8.6 + Math.sin(a) * 7.4;
     p.dot(x, y, k % 2 ? C.white : C.cyan);
   }
   return p.outline();
@@ -960,58 +960,61 @@ function salamander(f: number): Painter {
   return p.outline();
 }
 
-/** Skorpion: segmentowany pancerz, szczypce, ogon zawinięty nad grzbietem z jarzącym się żądłem-celownikiem. */
+/** Skorpion: opancerzone segmenty, gruby ogon zawinięty nad grzbietem z jarzącym się żądłem-celownikiem, rozwarte szczypce i nogi na zmianę (4 klatki). */
 function scorpion(f: number, deco?: Deco): Painter {
   const p = new Painter(24, 19, HI);
   const l = f % 2 ? 0.5 : -0.5;
-  // Nogi.
-  for (let k = 0; k < 3; k++) {
-    const x = 9 + k * 2.5, o = (k + f) % 2 ? l : -l;
-    p.thin(x, 13, x - 1.5 + o, 17.5, C.dbrown).thin(x, 13, x + 1.5 - o, 17.5, C.dbrown);
-  }
-  // Odwłok i ogon (segmenty łukiem nad grzbietem).
-  p.sphere(11, 13, 5.5, 3, RAMP.gold);
-  for (const x of [8, 10.5, 13]) p.thin(x, 10.6, x, 15, C.orange);
-  const tail = [[6, 12], [3.5, 10], [3, 7], [4.5, 4.4], [7.5, 3]] as const;
-  for (const [x, y] of tail) p.sphere(x, y, 1.6, 1.4, RAMP.gold);
-  p.polyShade([[8.5, 2.2], [11, 3.4 + l * 0.5], [8.6, 4.2]], [C.dred, C.red, C.hotpink, C.salmon]);
-  p.dot(10.4, 3.4 + l * 0.5, C.white);
-  // Głowa i szczypce.
-  p.sphere(17, 12.5, 2.8, 2.2, RAMP.gold);
-  p.dot(17.6, 11.4, C.black).dot(18.6, 11.4, C.black);
-  for (const [y, s] of [[10.5, -1], [14.5, 1]] as const) {
-    p.thin(18.5, y, 20.5, y + s * 0.5, C.orange);
-    p.polyShade([[20, y - 1.2], [23.5, y - 0.6 - l], [22, y + 0.2], [23.5, y + 1 + l], [20, y + 1.2]], RAMP.gold);
-  }
+  // Nogi z kolanem: dalsze ciemne, bliższe jasne.
+  const legs = (y: number, c: number): void => {
+    for (let k = 0; k < 4; k++) {
+      const x = 7.6 + k * 2.6, d = k < 2 ? -1 : 1, o = (k + f) % 2 ? 0.5 : -0.5;
+      p.stroke(x, y, x + d * 1.5, y + 1.2, c).stroke(x + d * 1.5, y + 1.2, x + d * 2.1 + o, y + 4, c);
+    }
+  };
+  legs(12.8, C.dbrown);
+  // Dalsze szczypce.
+  const claw = (x: number, y: number, r: number, ramp: readonly number[]): void => {
+    p.sphere(x, y, r, r * 0.85, ramp);
+    p.polyShade([[x + 0.2, y - r * 0.8], [x + r * 2, y - r * 0.7 - l], [x + r * 0.9, y + 0.1]], ramp).polyShade([[x + 0.2, y + r * 0.8], [x + r * 1.9, y + r * 0.6 + l], [x + r * 0.9, y - 0.1]], ramp);
+  };
+  limb(p, 16.4, 12, 19, 9.4, 1, 0.8, RAMP.fire);
+  claw(20, 8.6, 1.8, RAMP.fire);
+  // Ogon: segmenty od grubego do cienkiego, żądło z żarem.
+  for (const [x, y, r] of [[4.8, 11, 2.3], [3, 8.4, 2], [3, 5.6, 1.8], [4.9, 3.5, 1.7], [7.5, 2.9, 1.7]] as const) p.sphere(x, y, r, r * 0.92, RAMP.gold);
+  p.polyShade([[7.8, 1.4], [10.6, 2.2 + l * 0.4], [12.4, 5 + l], [10, 4.4 + l * 0.5], [8, 4.4]], [C.dred, C.red, C.hotpink, C.salmon]).dot(11.6, 4.4 + l, C.white).dot(11.9, 4.7 + l, C.white);
+  // Pancerz z zachodzących płyt.
+  for (const [x, y, rx, ry] of [[7, 12.2, 3, 2.6], [10, 11.8, 3.4, 3.1], [13, 11.9, 3.3, 3], [16, 12.4, 2.9, 2.5]] as const) p.sphere(x, y, rx, ry, RAMP.gold);
+  for (const x of [8.6, 11.6, 14.4]) p.thin(x, 9.4, x + 0.8, 12, C.orange).thin(x + 0.8, 12, x, 14.6, C.orange);
+  legs(14, C.orange);
+  // Głowa: oczy i szczękoczułki.
+  p.rect(16.4, 11, 1, 1, C.black).rect(18, 11.2, 0.7, 1, C.black).dot(16.4, 11, C.white).dot(18, 11.2, C.white);
+  // Bliższe szczypce.
+  limb(p, 17, 13.8, 19, 15.2, 1.1, 0.9, RAMP.gold);
+  claw(20, 15, 2, RAMP.gold);
   deco?.(p, f);
   return p.outline();
 }
 
-/** Rozszczepieniec: pęknięta geoda — dwie połówki w ciemnej skorupie, w szczelinie kryształy i pulsujący rdzeń (pęka mocniej w klatkach 2-3). */
+/** Rozszczepieniec: żywa geoda pęknięta zygzakiem na dwie skalne połówki; w szczelinie kryształy i pulsujący rdzeń, na każdej połówce gniewne oko (w klatkach 2-3 rozchyla się mocniej). */
 function splitter(f: number, deco?: Deco): Painter {
   const p = new Painter(18, 18, HI);
-  const gap = f >= 2 ? 0.9 : 0.4, pulse = f % 2 === 1;
-  const half = (cx: number, side: number): [number, number][] => {
-    const pts: [number, number][] = [];
-    for (let i = 0; i <= 8; i++) {
-      const a = -Math.PI / 2 + (side * i * Math.PI) / 8, r = 7 - (i % 2) * 0.5;
-      pts.push([cx + Math.cos(a) * r, 9 + Math.sin(a) * r]);
-    }
-    return pts;
-  };
-  // Skorupa: lewa jaśniejsza (światło z lewej), prawa w cieniu.
-  p.polyShade(half(9 - gap, -1), [C.navy, C.plum, C.pink, C.salmon]);
-  p.polyShade(half(9 + gap, 1), [C.black, C.navy, C.plum, C.pink]);
-  // Wnętrze geody przy szczelinie: kryształy.
-  for (const [s, cx] of [[-1, 9 - gap], [1, 9 + gap]] as const) {
-    for (const y of [4.5, 8, 11.5]) p.polyShade([[cx, y - 1.4], [cx + s * 2.4, y], [cx, y + 1.4]], [C.dblue, C.blue, C.cyan, C.white]);
+  const gap = f >= 2 ? 1 : 0.5, pulse = f % 2 === 1;
+  const zig = [[0, 2], [-1, 4.4], [0.6, 6.8], [-1.2, 9], [0.6, 11.2], [-0.8, 13.4], [0, 16]] as const;
+  // Wnętrze geody: kryształ widoczny w szczelinie, z białym rdzeniem.
+  p.polyShade([[9 - gap - 1.6, 3.4], [9 + gap + 1.6, 3.4], [9 + gap + 2, 14.6], [9 - gap - 2, 14.6]], RAMP.blue);
+  for (let i = 1; i < zig.length; i++) p.stroke(9 + zig[i - 1][0], zig[i - 1][1], 9 + zig[i][0], zig[i][1], pulse ? C.white : C.cyan);
+  // Skorupa: graniaste połówki, lewa w świetle, prawa w cieniu.
+  const outer = [[2.8, 2.4], [5.6, 4.6], [7.2, 8.2], [6.9, 11.8], [5, 14.8], [2.4, 16.4]] as const;
+  for (const s of [-1, 1]) {
+    const cx = 9 + s * gap, ramp = s < 0 ? [C.navy, C.plum, C.pink, C.salmon] : [C.black, C.navy, C.plum, C.pink];
+    p.polyShade([[cx, 1.6], ...outer.map(([x, y]): [number, number] => [cx + s * x, y]), [cx, 16.4], ...[...zig].reverse().slice(1, -1).map(([x, y]): [number, number] => [cx + x, y])], ramp);
+    // Płyty skały i kryształowe drzazgi na barkach.
+    p.thin(cx + s * 5.4, 4.8, cx + s * 4, 6, s < 0 ? C.plum : C.navy).thin(cx + s * 6.8, 11.6, cx + s * 4.4, 11.8, s < 0 ? C.plum : C.navy).thin(cx + s * 4.4, 11.8, cx + s * 3.4, 14.6, s < 0 ? C.plum : C.navy);
+    p.polyShade([[cx + s * 2.6, 3.4], [cx + s * 4.6, 4.8], [cx + s * 5, 0.8]], [C.dblue, C.blue, C.cyan, C.white]);
+    // Oko pod gniewną krawędzią.
+    p.poly([[cx + s * 5.6, 6.8], [cx + s * 2.2, 8.4], [cx + s * 2.6, 10.4], [cx + s * 5.2, 10]], C.black);
+    p.rect(cx + s * 3.9 - 0.7, 8.3, 1.4, 1.3, pulse ? C.white : C.cyan).dot(cx + s * 3.9 - 0.7, 8.3, C.white);
   }
-  // Szczelina i rdzeń.
-  p.thin(9, 2.2, 9, 15.8, pulse ? C.white : C.hotpink);
-  p.disc(9, 9, pulse ? 1.8 : 1.4, C.hotpink).disc(9, 9, 0.8, C.salmon).dot(8.8, 8.6, C.white);
-  // Oczy na połówkach i rysy skorupy.
-  for (const ex of [5.2, 11.6]) p.rect(ex, 6.6, 1.4, 1.6, C.black).dot(ex + 0.4, 6.8, ex < 9 ? C.white : C.salmon);
-  p.thin(3, 11, 5, 13, C.plum).thin(14.4, 5, 13, 7, C.black).dot(4.2, 4.6, C.white).dot(4.6, 4.2, C.salmon);
   deco?.(p, f);
   return p.outline();
 }
@@ -1111,7 +1114,7 @@ const MINIBOSSES: Record<string, (f: number) => Painter> = {
   // Tyran piasku: karmazynowy pancerz i złota korona kolców na grzbiecie.
   sandtyrant: (f) => scorpion(f, (p) => {
     p.recolor([C.black, C.ddbrown, C.dred, C.red, C.orange]);
-    for (const x of [8, 10.5, 13]) p.polyShade([[x - 0.8, 10.4], [x + 0.8, 10.4], [x, 8]], RAMP.gold);
+    for (const x of [7, 10, 13]) p.polyShade([[x - 1.1, 9.8], [x + 1.1, 9.8], [x - 0.4, 6.6]], RAMP.gold);
   }),
   // Strzaskany rycerz: przyciemnione szkło, czerwony wizjer, pęknięcia z żarem.
   shatterknight: (f) => mirror(f, (p) => {
@@ -1157,83 +1160,106 @@ export function boss(b: Biome, f: number, i: number): Painter {
   return i >= 1 && BOSS_ART[i - 1] ? BOSS_ART[i - 1](f) : lich(b, f);
 }
 
-/** Królowa Bagien: rozdęta ropucha-królowa w błotnej spódnicy, korona z liści lilii z lotosem, pnącza zamiast włosów, kostur z pałki wodnej, muchy. */
+/** Królowa Bagien: rozdęta ropucha-królowa w płaszczu z szuwarów, siedzi na potężnych udach; korona z lilii z lotosem, gniewne ślepia, szeroka paszcza, w jednej łapie kostur z pałki wodnej, w drugiej kula błota (4 klatki: oddech, kapiące błoto). */
 function swampQueen(f: number): Painter {
   const p = new Painter(37, 38, HI);
   const o = f % 2 ? 0 : 1, wave = (f >> 1) & 1;
-  const mud = [C.black, C.ddbrown, C.dbrown, C.brown], skin = [C.teal, C.dgreen, C.green, C.lime];
-  // Błotna spódnica z kapiącym dołem.
+  const mud = [C.black, C.ddbrown, C.dbrown, C.brown], skin = RAMP.green, weed = [C.black, C.teal, C.teal, C.dgreen];
+  // Płaszcz z szuwarów: szeroki, z postrzępionym dołem.
   const hem: [number, number][] = [];
-  for (let x = 33; x >= 4; x -= 2) hem.push([x, 35 + ((x / 2 + wave) % 2 ? 1 : 0)]);
-  p.polyShade([[8, 24 + o], [29, 24 + o], [33, 35], ...hem, [4, 35]], mud);
-  for (const x of [9, 16, 23, 29]) p.thin(x, 30 + o, x + (wave ? 0.5 : -0.5), 35.5, C.ddbrown);
-  p.dot(7 + wave * 2, 37, C.dbrown).dot(27 - wave * 2, 37.4, C.dbrown);
-  // Kostur z pałki wodnej (z lewej).
-  p.stroke(3.5, 9, 3.5, 36, C.dbrown).thin(3.8, 9.5, 3.8, 35.5, C.brown);
-  p.sphere(3.5, 7, 1.6, 3.4, RAMP.wood).thin(3.5, 2.6, 3.5, 3.8, C.tan).thin(2, 12, 0.6, 9, C.green).thin(5, 12, 6.6, 8.6, C.green);
-  // Rozdęte ciało, jasny brzuch, brodawki.
-  p.sphere(18.5, 22 + o, 12.5, 9, skin);
-  p.sphere(18.5, 25 + o, 7.6, 5.4, [C.dgreen, C.tan, C.cream, C.cream]);
-  for (const [x, y] of [[9, 19], [12, 16], [26, 17], [28, 22], [10, 25], [25.6, 25]] as const) p.dot(x, y + o, C.teal).dot(x - 0.4, y - 0.4 + o, C.lime);
-  // Grube ramiona: lewe trzyma kostur, prawe z błotną kulą.
-  p.sphere(6.6, 21 + o, 3.4, 4.4, skin).sphere(4.6, 25 + o, 2.2, 1.8, skin);
-  p.sphere(30.6, 21 + o, 3.4, 4.4, skin).sphere(32, 26 + o, 2.8, 2.6, mud).dot(31, 25 + o, C.tan);
-  // Głowa: szeroki żabi pysk z wargą, policzki.
-  p.sphere(18.5, 12 + o, 9, 6.2, skin);
-  p.thin(11, 14.6 + o, 26, 14.6 + o, C.teal).thin(11, 15.2 + o, 26, 15.2 + o, C.dgreen).thin(10.4, 14 + o, 11, 14.6 + o, C.teal).thin(26.6, 14 + o, 26, 14.6 + o, C.teal);
-  p.dot(13, 12.4 + o, C.salmon).dot(24, 12.4 + o, C.salmon);
-  // Wyłupiaste oczy z pionową źrenicą.
-  for (const ex of [13.4, 23.6]) {
-    p.sphere(ex, 8 + o, 2.8, 2.6, [C.dbrown, C.orange, C.gold, C.yellow]);
-    p.rect(ex - 0.3, 6.6 + o, 0.8, 3, C.black).dot(ex - 1.2, 7 + o, C.white);
+  for (let k = 0; k <= 10; k++) hem.push([34.5 - k * 3.2, k % 2 ? 31 : 35.5 + ((k / 2 + wave) % 2) * 0.8]);
+  p.polyShade([[9, 13 + o], [28, 13 + o], [33.4, 22 + o], ...hem, [3.6, 22 + o]], weed);
+  for (const [x0, x1] of [[9, 5.4], [11.4, 8.6], [25.6, 28.4], [28, 31.6]] as const) p.thin(x0, 17 + o, x1, 31, C.dgreen);
+  // Kostur z pałki wodnej.
+  p.stroke(3.2, 9, 3.2, 36, C.dbrown).thin(3.2, 9.5, 3.2, 35.5, C.brown);
+  p.sphere(3.5, 6.6, 1.8, 3.6, RAMP.wood).thin(3.5, 1.6, 3.5, 3.4, C.tan).stroke(3.4, 13, 1, 9.6, C.green).stroke(3.8, 13, 6.4, 9, C.lime);
+  // Uda w przysiadzie i płetwiaste stopy.
+  for (const s of [-1, 1]) {
+    p.sphere(18.5 + s * 9.6, 30, 5.4, 4.8, skin);
+    p.polyShade([[18.5 + s * 5.4, 34], [18.5 + s * 11, 33.4], [18.5 + s * 15, 37], [18.5 + s * 3.6, 37]], skin);
+    for (const d of [7, 10.4]) p.thin(18.5 + s * d, 35, 18.5 + s * (d + 0.6), 36.8, C.teal);
   }
-  // Pnącza opadające z głowy.
-  for (const [x, l] of [[10.4, 10], [9.4, 13], [27, 11], [28, 14]] as const) p.thin(x, 9 + o, x + (wave ? 0.6 : -0.6) * (x < 18 ? -1 : 1), 9 + o + l, (x * 3) % 2 > 1 ? C.dgreen : C.green);
-  // Korona: liście lilii i lotos.
-  for (const [x, y, rx] of [[12, 4.4, 3], [25, 4.4, 3], [18.5, 3.4, 3.4]] as const) {
-    p.sphere(x, y + o, rx, 1.6, skin).thin(x, y + o, x + 1.4, y + 1.4 + o, C.teal);
+  // Rozdęte ciało z jasnym brzuchem w fałdach.
+  p.sphere(18.5, 23 + o, 11.2, 10.4, skin);
+  p.sphere(18.5, 26 + o, 8, 7.4, [C.dgreen, C.tan, C.cream, C.cream]);
+  for (const [y, w] of [[25, 6.4], [28, 6.6], [31, 5]] as const) p.thin(18.5 - w, y + o, 18.5 - w * 0.4, y + 0.8 + o, C.tan).thin(18.5 - w * 0.4, y + 0.8 + o, 18.5 + w * 0.4, y + 0.8 + o, C.tan).thin(18.5 + w * 0.4, y + 0.8 + o, 18.5 + w, y + o, C.tan);
+  // Ramiona: lewe na kosturze, prawe unosi kapiącą kulę błota.
+  limb(p, 9, 18.6 + o, 5.2, 23 + o, 2.6, 1.8, skin).sphere(3.8, 23.4 + o, 2.3, 1.9, skin);
+  for (const d of [-0.9, 0.1, 1.1]) p.thin(2.4, 23.4 + d + o, 4.2, 23.4 + d + o, C.dgreen);
+  limb(p, 28, 18.6 + o, 32, 23 + o, 2.6, 1.8, skin);
+  p.sphere(33, 20 + o, 3.2, 3, mud).spot(31.8, 18.6 + o, C.clay).sphere(33, 23 + o, 2.6, 1.4, skin);
+  p.spot(34.6, 25.6 + wave * 2.4, C.brown).spot(32, 27.4 - wave * 1.4, C.dbrown);
+  // Głowa: szeroki żabi łeb, rozwarta paszcza z językiem.
+  p.sphere(18.5, 12.6 + o, 10.4, 6.2, skin);
+  p.poly([[9.4, 12.4 + o], [14, 14.2 + o], [23, 14.2 + o], [27.6, 12.4 + o], [25.4, 16.4 + o], [18.5, 18 + o], [11.6, 16.4 + o]], C.black);
+  p.sphere(18.5, 16.8 + o, 4.4, 1.2, [C.dred, C.pink, C.salmon, C.salmon]);
+  p.thin(9.4, 12.2 + o, 14, 13.9 + o, C.lime).thin(14, 13.9 + o, 23, 13.9 + o, C.lime).thin(23, 13.9 + o, 27.6, 12.2 + o, C.lime);
+  p.spot(16.4, 11 + o, C.teal).spot(20.2, 11 + o, C.teal);
+  // Brodawki z odblaskiem.
+  for (const [x, y] of [[9.4, 19], [27, 19.6], [8.6, 27.6], [28, 28.6], [13, 10.4], [24, 10.4]] as const) p.spot(x, y + o, C.dgreen).dot(x, y + o, C.lime);
+  // Wyłupiaste ślepia pod ciężką, gniewną powieką.
+  for (const s of [-1, 1]) {
+    const x = 18.5 + s * 7;
+    p.sphere(x, 7.6 + o, 3.7, 3.5, skin).sphere(x, 8 + o, 2.7, 2.5, [C.dbrown, C.orange, C.gold, C.yellow]);
+    p.rect(x - 0.5, 6.6 + o, 1.1, 3, C.black).spot(x - 1.6, 7 + o, C.white);
+    p.poly([[x + s * 3.4, 4.6 + o], [x - s * 3.2, 4.6 + o], [x - s * 3, 8 + o], [x + s * 3, 5.8 + o]], C.green).thin(x + s * 3, 5.8 + o, x - s * 3, 8 + o, C.teal);
   }
-  for (const [dx, h] of [[-2.2, 2.8], [0, 4], [2.2, 2.8]] as const) p.polyShade([[18.5 + dx - 1.2, 3 + o], [18.5 + dx + 1.2, 3 + o], [18.5 + dx * 1.3, 3 - h + o]], [C.plum, C.pink, C.salmon, C.white]);
-  p.disc(18.5, 2.8 + o, 0.9, C.yellow);
-  // Muchy krążące wokół.
-  for (let k = 0; k < 3; k++) {
-    const a = f * 1.3 + k * 2.1;
-    p.dot(18.5 + Math.cos(a) * 15, 13 + Math.sin(a) * 6, C.black).dot(18.5 + Math.cos(a) * 15 + 0.5, 12.6 + Math.sin(a) * 6, C.lgray);
-  }
+  // Korona: liście lilii i rozkwitły lotos.
+  p.sphere(18.5, 6 + o, 5, 1.5, [C.teal, C.dgreen, C.green, C.lime]);
+  for (const [dx, h] of [[-3, 2.6], [3, 2.6], [-1.6, 4], [1.6, 4], [0, 5]] as const) p.polyShade([[18.5 + dx * 0.6 - 1.2, 5.6 + o], [18.5 + dx * 0.6 + 1.2, 5.6 + o], [18.5 + dx * 1.2, 5.6 - h + o]], [C.plum, C.pink, C.salmon, C.white]);
+  p.spot(18.2, 4.8 + o, C.yellow);
   return p.outline();
 }
 
-/** Żar Pustkowia: kolos z zastygłej lawy — kamienne bryły z żarzącymi się pęknięciami, rdzeń w piersi, pięści z magmy, korona płomieni i iskry. */
+/** Żar Pustkowia: olbrzym z bazaltowych płyt, spod których bije lawa — barki-głazy, pięści z magmy w skorupie, masywne nogi, rozżarzona paszcza i korona płomieni (4 klatki: rdzeń i pęknięcia pulsują). */
 function magmaLord(f: number): Painter {
   const p = new Painter(37, 38, HI);
   const o = f % 2 ? 0 : 1, hot = f % 2 === 1;
-  const rock = [C.black, C.black, C.ddbrown, C.dbrown], glow = hot ? C.yellow : C.orange;
-  // Nogi-kolumny.
-  p.block(11, 28, 5, 9, rock).block(21, 28, 5, 9, rock);
-  p.thin(13, 30, 14, 36, glow).thin(23.6, 31, 23, 36, glow);
-  // Ramiona z pięściami z magmy.
-  p.sphere(5.4, 21 + o, 3.6, 5, rock).sphere(31.6, 21 + o, 3.6, 5, rock);
-  p.sphere(5, 28 + o, 3.4, 3.2, RAMP.fire).sphere(32, 28 + o, 3.4, 3.2, RAMP.fire);
-  p.dot(4, 27 + o, C.yellow).dot(31, 27 + o, C.yellow).dot(4.6, 27.6 + o, C.white);
-  // Tułów i barki-głazy.
-  p.sphere(18.5, 20 + o, 11, 9.4, rock);
-  p.sphere(8, 13 + o, 4.6, 3.6, rock).sphere(29, 13 + o, 4.6, 3.6, rock);
-  // Pęknięcia z lawą.
-  const cracks: [number, number, number, number][] = [[10, 15, 13, 19], [13, 19, 11, 24], [27, 16, 24, 20], [24, 20, 26, 25], [15, 25, 18.5, 27.6], [22, 25, 18.5, 27.6], [7, 12, 9, 14.6], [30, 12, 28, 14.6]];
-  for (const [x0, y0, x1, y1] of cracks) p.stroke(x0, y0 + o, x1, y1 + o, C.rust).thin(x0, y0 + o, x1, y1 + o, glow);
-  p.dot(10, 12 + o, C.brown).dot(25, 14 + o, C.brown).dot(14, 13 + o, C.dbrown);
+  const rock = [C.black, C.black, C.ddbrown, C.ddbrown, C.dbrown], glow = hot ? C.yellow : C.orange;
+  const crack = (pts: readonly (readonly [number, number])[]): void => { for (const [w, c] of [[0, C.rust], [1, glow]] as const) for (let i = 1; i < pts.length; i++) p[w ? 'thin' : 'stroke'](pts[i - 1][0], pts[i - 1][1], pts[i][0], pts[i][1], c); };
+  // Nogi z bloków: udo, żar w kolanie, goleń i stopa.
+  for (const s of [-1, 1]) {
+    const x = 18.5 + s * 5.4;
+    p.polyShade([[x - 3.4, 26], [x + 3.4, 26], [x + 3, 31.4], [x - 3, 31.4]], rock);
+    p.rect(x - 2.6, 30.8, 5.2, 1.4, glow);
+    p.polyShade([[x - 3.2, 31.8], [x + 3.2, 31.8], [x + 3.4, 35], [x - 3.4, 35]], rock);
+    p.polyShade([[x - 3.6 - (s < 0 ? 1 : 0), 37.2], [x - 3.4, 34.4], [x + 3.4, 34.4], [x + 3.6 + (s > 0 ? 1 : 0), 37.2]], rock);
+    crack([[x - 0.6, 33], [x + 0.6, 34.6], [x, 36.6]]);
+  }
+  // Ramiona i pięści: magma w popękanej skorupie.
+  for (const s of [-1, 1]) {
+    const x = 18.5 + s * 13.4;
+    p.polyShade([[x - 2.6, 16 + o], [x + 2.6, 16 + o], [x + 2.4, 23.4 + o], [x - 2.4, 23.4 + o]], rock);
+    p.rect(x - 2, 22.6 + o, 4, 1.2, glow);
+    p.sphere(x, 27 + o, 4, 3.8, [C.dred, C.rust, C.orange, C.gold]);
+    p.polyShade([[x - 4, 25.4 + o], [x - 1.4, 22.8 + o], [x + 0.6, 25 + o], [x - 1.6, 27.4 + o]], rock).polyShade([[x + 1.2, 23.4 + o], [x + 3.8, 25.4 + o], [x + 3.8, 28 + o], [x + 1.6, 26.6 + o]], rock).polyShade([[x - 2.6, 28.6 + o], [x + 0.6, 28 + o], [x + 1.8, 30.6 + o], [x - 1.6, 30.6 + o]], rock);
+  }
+  // Tułów: klin z płyt, w szczelinach lawa.
+  p.polyShade([[7.6, 13 + o], [12, 10 + o], [25, 10 + o], [29.4, 13 + o], [27.4, 21 + o], [23.6, 28.6 + o], [13.4, 28.6 + o], [9.6, 21 + o]], rock);
+  crack([[9.4, 17 + o], [13, 20 + o], [13.4, 24 + o], [18.5, 27 + o], [23.6, 24 + o], [24, 20 + o], [27.6, 17 + o]]);
+  crack([[13, 20 + o], [15.6, 19 + o]]);
+  crack([[24, 20 + o], [21.4, 19 + o]]);
+  p.thin(12, 11 + o, 16, 11 + o, C.clay);
+  // Barki-głazy.
+  for (const s of [-1, 1]) {
+    const x = 18.5 + s * 12.4;
+    p.polyShade([[x - 4.4, 13.6 + o], [x - 2.6, 9 + o], [x + 1.8, 8.4 + o], [x + 4.6, 12 + o], [x + 3.4, 16.8 + o], [x - 2.4, 17.4 + o]], rock);
+    crack([[x - 1.6, 10.6 + o], [x + 0.4, 13 + o], [x - 0.4, 15.6 + o]]);
+  }
   // Rdzeń w piersi.
-  p.disc(18.5, 19 + o, hot ? 3.4 : 3, C.rust).disc(18.5, 19 + o, hot ? 2.4 : 2, C.orange).disc(18.5, 19 + o, 1.2, hot ? C.white : C.yellow);
-  // Głowa: kamienny łeb, oczy-szczeliny i rozżarzona paszcza.
-  p.sphere(18.5, 9 + o, 5.4, 4.6, rock);
-  p.rect(15, 8 + o, 2.6, 1, glow).rect(19.6, 8 + o, 2.6, 1, glow).dot(16, 8 + o, C.white).dot(20.6, 8 + o, C.white);
-  p.rect(16.4, 11 + o, 4.2, 1.2, C.rust).thin(16.6, 11.2 + o, 20.4, 11.2 + o, glow);
-  // Korona płomieni (wysokość zmienia się z klatką).
-  const hs = [[4, 6, 5, 7, 4], [5, 7, 6, 5, 3], [3, 5, 7, 6, 5], [5, 6, 4, 7, 5]][f];
-  [12.4, 15.4, 18.5, 21.6, 24.6].forEach((x, i) => p.polyShade([[x - 1.6, 6 + o], [x + 1.6, 6 + o], [x + (i % 2 ? 0.6 : -0.6), 6 - hs[i] + o]], RAMP.fire));
-  p.dot(18.5, 3 + o, C.white);
+  p.disc(18.5, 18.6 + o, hot ? 3.8 : 3.4, C.rust).disc(18.5, 18.6 + o, hot ? 2.8 : 2.4, C.orange).disc(18.5, 18.6 + o, hot ? 1.9 : 1.5, C.yellow).disc(18.5, 18.6 + o, 0.9, C.white);
+  // Głowa wciśnięta w barki: gniewne szczeliny oczu i paszcza pełna żaru.
+  const hs = [[5, 6.6, 5.6], [6, 5.6, 6.6], [5.4, 7, 5], [6.4, 6, 6]][f];
+  [14.6, 22.4, 18.5].forEach((x, i) => { // płomienna korona: trzy języki, środkowy na wierzchu
+    const h = hs[i] + (i === 2 ? 1.4 : 0), lean = i === 2 ? 0 : i ? 1.6 : -1.6, tip = x + lean + (f % 2 ? 0.5 : -0.5);
+    p.poly([[x - 2.6, 7 + o], [x + 2.6, 7 + o], [tip, 7 - h + o]], C.rust).poly([[x - 1.9, 7 + o], [x + 1.9, 7 + o], [tip, 8 - h + o]], C.orange).poly([[x - 1, 7 + o], [x + 1, 7 + o], [tip, 10 - h + o]], C.yellow);
+  });
+  p.polyShade([[13, 8 + o], [15, 5.4 + o], [22, 5.4 + o], [24, 8 + o], [23.2, 12.6 + o], [20.8, 15 + o], [16.2, 15 + o], [13.8, 12.6 + o]], rock);
+  for (const s of [-1, 1]) p.poly([[18.5 + s * 4.2, 7.8 + o], [18.5 + s * 1.2, 9 + o], [18.5 + s * 1.4, 10.2 + o], [18.5 + s * 4, 9.6 + o]], glow).dot(18.5 + s * 2.4 - 0.2, 9 + o, C.white);
+  p.poly([[15.4, 11.6 + o], [21.6, 11.6 + o], [20.6, 13.8 + o], [16.4, 13.8 + o]], C.rust).poly([[16, 12 + o], [21, 12 + o], [20.2, 13.4 + o], [16.8, 13.4 + o]], glow);
+  for (const x of [16.6, 18.2, 19.8]) p.rect(x, 11.6 + o, 0.7, 0.9, C.black);
   // Iskry unoszące się w górę.
-  for (let k = 0; k < 4; k++) p.dot(6 + ((k * 9 + f * 3) % 26), 2 + ((k * 5 + f * 4) % 10), k % 2 ? C.yellow : C.orange);
+  for (let k = 0; k < 4; k++) p.spot(4 + ((k * 9 + f * 3) % 29), 1 + ((k * 5 + f * 4) % 7), k % 2 ? C.yellow : C.orange);
   return p.outline();
 }
 
@@ -1284,13 +1310,13 @@ function voidHeart(f: number): Painter {
   const beat = f === 1 ? 1 : f === 3 ? 0.5 : 0, s = 1 + beat * 0.08;
   const heart = [C.black, C.navy, C.plum, C.pink], crystal = [C.navy, C.dblue, C.cyan, C.white];
   // Macki cienia pod sercem.
-  for (const [x, d] of [[13, -1], [18.5, 0], [24, 1]] as const) {
-    for (let k = 0; k < 5; k++) p.sphere(x + d * k * 0.8 + Math.sin(f + k) * 0.6, 29 + k * 1.6, 1.6 - k * 0.22, 1.6 - k * 0.22, [C.black, C.black, C.navy, C.plum]);
+  for (const [x, y, d, n] of [[12.4, 20, -1.1, 8], [24.6, 20, 1.1, 8], [15.4, 24, -0.6, 8], [21.6, 24, 0.6, 8], [18.5, 27, 0, 7]] as const) {
+    for (let k = 0; k <= n; k++) p.sphere(x + d * k * 0.9 + Math.sin(f * (Math.PI / 2) + k * 0.9 + x) * 0.9 * (k / n), y + k * 1.35, 2.2 - k * 0.2, 2.1 - k * 0.18, [C.black, C.navy, C.plum, C.pink]);
   }
   // Tętnice.
-  p.stroke(14, 9, 12, 2, C.plum).stroke(23, 9, 25.6, 3, C.plum).stroke(18.5, 8, 18.5, 1.6, C.dred);
-  p.thin(12.2, 2.4, 12.6, 4, C.pink).thin(25.4, 3.4, 25, 5, C.pink);
-  for (const [x, y] of [[12, 1.6], [25.6, 2.4], [18.5, 1]] as const) p.ring(x, y, 1.2, 0.4, C.plum);
+  for (const [x0, y0, x1, y1, w, ramp] of [[14.6, 11, 12.4, 3, 1.5, [C.navy, C.plum, C.pink, C.salmon]], [23, 11, 25.8, 4, 1.4, [C.black, C.navy, C.plum, C.pink]], [18.8, 11, 18.8, 1.8, 1.9, RAMP.red]] as const) {
+    limb(p, x0, y0, x1, y1, w + 0.4, w, ramp).sphere(x1, y1, w + 0.2, w * 0.5, [ramp[2], ramp[2], ramp[3], ramp[3]]).sphere(x1, y1, w * 0.7, w * 0.28, [C.black, C.black, C.black, C.black]);
+  }
   // Serce: dwa płaty i spiczasty dół.
   const cx = 18.5, cy = 17;
   p.sphere(cx - 5.4 * s, cy - 3 * s, 6.4 * s, 6 * s, heart).sphere(cx + 5.4 * s, cy - 3 * s, 6.4 * s, 6 * s, heart);
