@@ -996,9 +996,7 @@ export class GameScreen implements Screen {
         this.anvil!.render(r);
         break;
       case 'play':
-        // Większy HUD: komunikat wyżej, nad urośniętymi gniazdami (ui/hud.ts messageY) i o 3 px nad napisem strzałki sekretu
-        // (ogonki liter leżały na „Ściana 39m”). W pierwszych sekundach nad nim stoi podpowiedź joysticka, więc bez podniesienia.
-        if (this.toastT > 0) drawText(r.g, this.toast, W / 2, messageY() - (hudScale() > 1 && this.run.time > 6 ? 3 : 0), C.yellow, { align: 'center', outline: C.black });
+        if (this.toastT > 0) this.renderPlayToast();
         break;
       case 'map':
         this.map!.render(r);
@@ -1012,6 +1010,16 @@ export class GameScreen implements Screen {
         break;
     }
     if (this.state !== 'pause' && this.state !== 'end') this.hints.render(r, (this.state === 'map' ? this.map?.hintBox() : HINT_BOX[this.state]) ?? null, this.app.input.lastDevice === 'touch');
+  }
+
+  /**
+   * Komunikat w grze, nad dolnymi blokami (ui/hud.ts messageY). Długi łamie się w górę (ostatnia linia stoi w miejscu),
+   * bo na całą szerokość wchodził na „Nowy przedmiot” po lewej. Przy większym HUD-zie o 3 px wyżej, nad napisem strzałki
+   * sekretu (ogonki liter leżały na „Ściana 39m”); w pierwszych sekundach stoi tam podpowiedź joysticka, więc bez podniesienia.
+   */
+  private renderPlayToast(): void {
+    const y = messageY() - (hudScale() > 1 && this.run.time > 6 ? 3 : 0), lines = wrapText(this.toast, PLAY_TOAST_W).slice(0, 2);
+    lines.forEach((l, i) => drawText(this.app.r.g, l, W / 2, y - (lines.length - 1 - i) * 11, C.yellow, { align: 'center', outline: C.black }));
   }
 
   /**
@@ -1577,6 +1585,8 @@ const HINT_BOX: Partial<Record<string, HintBox>> = {
   anvil: { x: 180, y: 247, w: 296, up: true }, // pasek opisu pod działaniami (ui/anvil.ts INFO_Y)
 };
 
+/** Szerokość komunikatu w grze: na środku, obok „Nowy przedmiot [I]” z lewej (sięga do x = 90). */
+const PLAY_TOAST_W = 290;
 /** Górna krawędź komunikatu na mapie Ekspedycji: pod nagłówkiem. */
 const MAP_TOAST_Y = 30;
 
