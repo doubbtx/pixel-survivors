@@ -136,7 +136,7 @@ export function describeAbilityLevel(def: AbilityDef): string {
 export const HEROES: HeroDef[] = [
   {
     id: 'kestra', name: 'Kestra', role: 'Strzelec', sprite: 'kestra', color: C.lime,
-    base: { maxHp: 165, speed: 62, might: 1.12, crit: 0.08, armor: 5, regen: 0.2 },
+    base: { maxHp: 165, speed: 62, might: 1.18, crit: 0.08, armor: 5, regen: 0.2 },
     weapon: 'arrow',
     tags: ['Pociski', 'Krytyk'],
     passive: { name: 'Sokole oko', desc: 'Co 4. strzał z łuku wypuszcza 2 dodatkowe strzały, zawsze krytyczne.', kind: 'nthVolley', value: 4 },
@@ -321,7 +321,7 @@ export const HEROES: HeroDef[] = [
   },
   {
     id: 'aurel', name: 'Aurel', role: 'Kapłan', sprite: 'aurel', color: C.yellow,
-    base: { maxHp: 115, speed: 54, regen: 0.2, might: 1.1, duration: 1.05, armor: 1 },
+    base: { maxHp: 115, speed: 54, regen: 0.2, might: 1.15, duration: 1.05, armor: 1 },
     weapon: 'light',
     tags: ['Życie', 'Obszar'],
     passive: { name: 'Guardian', desc: 'Every 6 s you get a shield of 2% HP for each Branded enemy near you (max 10% HP). Getting hit pauses the timer for 2 s.', kind: 'guardShield', value: 6 },
@@ -361,7 +361,7 @@ export const HEROES: HeroDef[] = [
     // Takezo (0.32): szermierz na wzór Miyamoto Musashiego — dwa miecze (Niten Ichi-ryū), rytm walki (hyōshi), cięcie iai.
     id: 'takezo', name: 'Takezo', role: 'Swordsman', sprite: 'takezo', color: C.blue,
     // 0.64: maxHp 135 → 150 i pancerz 3 → 4 (tester: ginął na 3. mapie aktu 1 na Magicznej; bot tier 2: najkrótsze runy z trójki z Borgunem i Kestrą).
-    base: { maxHp: 160, speed: 60, atkSpeed: 0.1, might: 1.18, armor: 5, regen: 0.2 },
+    base: { maxHp: 160, speed: 60, atkSpeed: 0.1, might: 1.28, armor: 5, regen: 0.2 },
     weapon: 'katana',
     tags: ['Szybkość', 'Krytyk'],
     passive: { name: 'Mikiri', desc: '5% chance to parry a hit or a projectile at level 1, +0.6% per level (max 35%, cards included): no damage, a counter cut around you and +6 Rhythm. Parried projectiles fly back at enemies.', kind: 'parry', value: 20 },

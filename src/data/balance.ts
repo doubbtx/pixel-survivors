@@ -235,7 +235,7 @@ export const BAL = {
    * W Ekspedycji w tym samym tempie bije mocniej, do ×(1 + `rage`) (0.67): samo słabnięcie premiowało przeczekanie. Aurel i Borgun
    * wygrywali z bossem aktu 1 po 150-210 s stania i leczenia, reszta walczyła 65-105 s.
    */
-  bossSoften: { after: 90, ramp: 60, max: 1, rage: 0.8 },
+  bossSoften: { after: 90, ramp: 60, max: 1, rage: 0.6 },
   /**
    * Cechy zachowania elit (R3, 0.41): od `from` s czasu fal. Dowódca: aura `auraR`, wzmocnienie co `stamp` s na `buffT` s
    * (+`speed`, +`dmg`). Rozszczepiacz: `kids` kopii z HP × `kidHp` zwykłego wroga. Sztandar: co `bannerEvery` s strefa `bannerR`
