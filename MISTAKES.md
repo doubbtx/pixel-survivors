@@ -120,6 +120,11 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
   po minucie, a `full.cjs` zwracał kod 0. Teraz run „przerwany” daje kod 1.
 - **Zasada:** przed `full.cjs` uruchom serwer od nowa, a w wyniku czytaj pole `result`, nie tylko kod wyjścia.
 
+### Tablica „wg aktu” po cichu objęła akt 4 (0.67)
+- **Przyczyna:** `byAct` powtarza ostatni wpis, więc liczby zmierzone dla aktu 3 trafiły do aktu 4, który ma już własny wzrost
+  z głębokości. Skarbiec i boss trwały tam po 12-14 min, a typy graczy prawie do aktu 4 nie docierają, więc serie tego nie pokazały.
+- **Zasada:** przy zmianie tablicy aktów podaj akt 4 osobno i przed wydaniem przejdź go `full.cjs mode=expedition` wszystkimi bohaterami.
+
 ### Kopia gry z dowiązanym `node_modules` nie wczytuje czcionki (0.67)
 - **Objaw:** test układu zgłasza dziesiątki wystających napisów, których w grze nie ma.
 - **Zasada:** do testu układu używaj kopii z prawdziwym `node_modules`; dowiązanie wystarcza tylko do symulacji walk.

@@ -119,3 +119,4 @@ Wnioski:
 - O finale decydują obrażenia w jeden cel. Gdy walka z bossem aktu 3 wymagała do 2 min, Ekspert wygrał 31 z 38, a powyżej 3 min 5 z 26.
 - Ziarno daje podobne szczęście wszystkim bohaterom, więc jeden zestaw ziaren nie wystarcza do porównania (MISTAKES.md).
 - Powyżej 2500 esencji Rozwój nie zwiększa już szansy na finał w sposób widoczny na 56 próbach.
+- Akt 4 sprawdzał tylko nietykalny bot (czas walk), więc jego trudność dla gracza jest niezmierzona.
