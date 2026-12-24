@@ -1,4 +1,7 @@
-## Stan (wersja 0.64.1)
+## Stan (wersja 0.65.0)
+
+- 0.65.0: w zwykłych falach Endless waga strzelców rośnie od 0,4 do 1 przez pierwsze 180 s.
+  [BALANCE.md](BALANCE.md) zawiera wyniki porównania siedmiu postaci w obu trybach, metodę i ograniczenia prób.
 
 - 0.64.1: zapis v13 zachowuje liczniki wyczynów, czas walki z bossem i odnowienia umiejętności.
   W starszym zapisie bez liczników okno wyczynów poziomu zaczyna się po wznowieniu.

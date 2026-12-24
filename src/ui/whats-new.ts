@@ -18,6 +18,13 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.65',
+    lines: [
+      "Endless: fewer ranged enemies in regular waves at the start. Their weight returns to normal over three minutes.",
+      "Resuming a run keeps ability cooldowns and feat progress. The game warns you if saving fails.",
+    ],
+  },
+  {
     version: '0.64',
     lines: [
       "New look: menus and in-run screens use cards, big numbers, status pills, segmented tabs and progress rings. Items show Better / Worse at a glance, and the end screen opens on a Summary with a run grade.",

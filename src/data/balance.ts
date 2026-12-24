@@ -478,6 +478,8 @@ export const BAL = {
   },
   /** Endless: boss co tyle sekund; każdy pokonany boss podnosi głębokość (trudność). */
   endlessBossEvery: 300,
+  /** Waga strzelców w zwykłych falach Endless. Po trzech minutach pełny skład. */
+  endlessShooterWeight: (t: number) => 0.4 + 0.6 * Math.min(1, t / 180),
   /** Premie statystyk przy awansie, gdy wszystko jest rozwinięte (stały przyrost, do wyboru jak zwykłe opcje). */
   statBoosts: [
     { stat: 'might', value: 0.04, name: 'Siła', desc: '+4% obrażeń.', icon: 'pi_might' },

@@ -351,6 +351,8 @@ Przed zmianami sprawdź odpowiednie fragmenty [PROJECT.md](PROJECT.md), gdzie op
 
 ## Testowanie
 
+- Porównanie balansu obu trybów na stałych ziarnach opisuje [BALANCE.md](BALANCE.md).
+
 - `npm test` sprawdza migracje, ochronę zapisu i wznowienie etapu w obu trybach.
 
 - Bot testowy (najpierw `npm run dev`): `node scripts/bot.cjs bot=endless runs=7 time=240 turbo=6` (wszyscy bohaterowie),

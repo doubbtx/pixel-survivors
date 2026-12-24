@@ -249,10 +249,11 @@ export function updateSpawner(run: Run, dt: number): void {
   }
 }
 
-/** Wrogowie strzelający (salwy, moździerz, snajper, płomień): rzadziej w rampie aktu 1 (flaga shooters, BAL.expedition.ramp). */
+/** Wrogowie strzelający (salwy, moździerz, snajper, płomień): rzadziej na początku Endless i w pierwszych aktach Ekspedycji. */
 const RANGED_MOVES = new Set(['mortar', 'sniper', 'flamer']);
 function rampMix(run: Run, mix: [string, number][]): [string, number][] {
-  const k = 1 + run.flag('shooters');
+  const base = run.mode === 'endless' ? BAL.endlessShooterWeight(run.time) : 1;
+  const k = base + run.flag('shooters');
   if (k >= 1) return mix;
   return mix.map(([id, w]) => [id, ENEMIES[id].shoot || RANGED_MOVES.has(ENEMIES[id].behavior) ? w * Math.max(0, k) : w]);
 }

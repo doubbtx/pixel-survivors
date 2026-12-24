@@ -3,6 +3,8 @@
  * `{}` = wstawka (liczba, nazwa — tłumaczona osobno). Nowy napis w grze: dopisz tu jego polską wersję.
  */
 export const PL: Record<string, string> = {
+  "Endless: fewer ranged enemies in regular waves at the start. Their weight returns to normal over three minutes.": "Endless: na początku zwykłych fal spotkasz mniej strzelców. Ich udział stopniowo wraca do normy przez trzy minuty.",
+  "Resuming a run keeps ability cooldowns and feat progress. The game warns you if saving fails.": "Po wznowieniu gry zachowujesz czasy odnowienia umiejętności i postęp wyczynów. Gra ostrzega o błędzie zapisu.",
   "Storage unavailable. Progress will not be saved.": "Brak dostępu do pamięci. Postęp nie zostanie zapisany.",
   "Newer save. Update the game to save progress.": "Nowszy zapis. Zaktualizuj grę, aby zapisywać postęp.",
   "Damaged save. Saving disabled.": "Uszkodzony zapis. Zapisywanie wyłączone.",
