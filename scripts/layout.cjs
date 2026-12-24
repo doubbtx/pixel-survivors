@@ -78,6 +78,9 @@ const GAME = [
   { k: 'KeyI', w: 700, chk: 'inventory', on: 'inventory' }, { k: 'ArrowRight ArrowRight', w: 300, chk: 'inventory2' }, { k: 'Escape', w: 600 },
   { k: 'KeyC', w: 700, chk: 'build', on: 'build' }, { k: 'ArrowDown', w: 300, chk: 'build2' }, { k: 'Tab', w: 500, chk: 'build_elements' }, { k: 'Escape', w: 600 }, { k: 'Escape', w: 600 },
   { js: `(()=>{${R}s.openPause&&s.openPause();})()`, wait: 600, chk: 'pause1', on: 'pause' }, { k: 'ArrowRight', w: 400, chk: 'pause2' }, { k: 'ArrowRight', w: 400, chk: 'pause3' },
+  // Pauza z długim runem: komplet Paktów, 16 kart i komplet pasywek, góra i dół listy.
+  { js: `(async()=>{${R}const C=(await import('/src/data/cards.ts')).CARDS,P=(await import('/src/data/passives.ts')).PASSIVES;const K=(await import('/src/data/pacts.ts')).PACTS;s._keep=[r.cards,r.passives,r.pacts,r.totalTime];r.cards=[...C].sort((a,b)=>b.desc.length-a.desc.length).slice(0,16).map((c,i)=>({id:c.id,stacks:1+i%3}));r.passives=P.slice(0,6).map((p,i)=>({...r.passives[0],id:p.id,level:5,evo:i%2>0}));r.pacts=Object.fromEntries(K.map((k)=>[k.id,k.max]));r.totalTime=5999;})()`, wait: 300, k: 'ArrowLeft', chk: 'pause_full' },
+  { js: `window.__screen().pauseScroll.y=9999`, wait: 200, chk: 'pause_full_end' }, { js: `(()=>{${R}[r.cards,r.passives,r.pacts,r.totalTime]=s._keep;})()` },
   { k: 'ArrowDown ArrowDown ArrowDown', w: 200 }, { k: 'Enter', w: 700, chk: 'synergies', on: 'synergies' }, { k: 'Escape', w: 600 },
   { js: `(async()=>{${R}const m=await import('/src/data/shop.ts');r.gold=5000;r.shop=m.rollShop(r,r.depth);s.openShop('map');})()`, wait: 900, chk: 'shop', on: 'shop' },
   { k: 'ArrowRight', w: 300, chk: 'shop2' }, { k: 'ArrowDown ArrowDown', w: 300, chk: 'shop3' },

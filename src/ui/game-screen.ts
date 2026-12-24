@@ -99,11 +99,8 @@ export class GameScreen implements Screen {
   private synReturn: State = 'pause';
   /** Statystyki diagnostyczne w HUD (F3 / `), nie zapisywane. */
   private diag = false;
-  /** Prawa kolumna pauzy: 0 postać (statystyki, bronie, karty), 1 umiejętności z opisami. */
+  /** Prawa kolumna pauzy: 0 postać (statystyki, bronie), 1 build (pasywki, ekwipunek, karty), 2 umiejętności z opisami. */
   private pausePage = 0;
-  /** Pauza, zakładka Build: karta przypięta kliknięciem (opis w okienku; -1 = brak) i prostokąty kart z ostatniej klatki. */
-  private pauseCard = -1;
-  private cardRects: [number, number, number, number][] = [];
   private anvil: AnvilView | null = null;
   private map: ExpeditionMapView | null = null;
   /** Stan, do którego wraca kowadło (ekran ukończenia, sklep albo mapa). */
@@ -178,7 +175,7 @@ export class GameScreen implements Screen {
       { label: () => 'Wznów', act: () => (this.state = this.overlayReturn) },
       { label: () => 'Ustawienia', act: () => app.go(new SettingsScreen(app, this)) },
       { label: () => 'Skip tutorial', act: () => this.endTutorial(true) },
-    ], PL + PLW / 2, 60, PLW - 14) : new Menu([
+    ], PL + PLW / 2, 51, PLW - 16, 20) : new Menu([
       { label: () => 'Wznów', act: () => (this.state = this.overlayReturn) },
       { label: () => 'Ekwipunek', act: () => this.openInventory('pause') },
       { label: () => 'Bronie i pasywki [C]', act: () => this.openBuild('pause') },
@@ -195,7 +192,7 @@ export class GameScreen implements Screen {
           this.onRunOver();
         },
       },
-    ], PL + PLW / 2, 52, PLW - 16, 17);
+    ], PL + PLW / 2, 51, PLW - 16, 20);
     // Każda inna pozycja pauzy (też „Wznów”) rozbraja potwierdzenie poddania.
     for (const it of this.pauseMenu.items.slice(0, -1)) {
       const act = it.act;
@@ -601,7 +598,6 @@ export class GameScreen implements Screen {
 
   private openPause(): void {
     this.state = 'pause';
-    this.pauseCard = -1;
     this.pauseMenu.sel = 0;
     this.confirmQuit.reset();
   }
@@ -918,11 +914,6 @@ export class GameScreen implements Screen {
         // Build i Umiejętności przewijane (wszystkie karty i pełne opisy).
         if (this.pausePage > 0) this.pauseScroll.update(inp, ...this.pauseArea());
         PAUSE_TABS.forEach((_, i) => { if (inp.pressed('click') && inside(inp.mouse.x, inp.mouse.y, ...this.pauseTab(i)) && this.pausePage !== i) { this.pausePage = i; this.pauseScroll.reset(); sfx.play('select'); } });
-        // Build: klik w kartę pokazuje / chowa jej opis (tylko w widocznej części listy).
-        if (this.pausePage === 1 && inp.pressed('click') && inside(inp.mouse.x, inp.mouse.y, ...this.pauseArea())) {
-          const hit = this.cardRects.findIndex((rc) => inside(inp.mouse.x, inp.mouse.y, ...rc));
-          if (hit >= 0) { this.pauseCard = this.pauseCard === hit ? -1 : hit; sfx.play('select'); }
-        }
         this.pauseMenu.update(inp);
         break;
       case 'end': {
@@ -1048,8 +1039,9 @@ export class GameScreen implements Screen {
     panel(r, PL, 8, PLW, H - 16);
     drawText(g, 'Pauza', PL + PLW / 2, 15, C.yellow, { align: 'center', scale: 2, outline: C.black });
     const where = [this.tut ? 'Tutorial' : ex ? `Akt ${ex.act}, głębia ${run.depth}` : this.mode === 'endless' ? `Endless, głębia ${run.depth}` : `Etap ${run.depth}`, fmtTime(run.totalTime)].join('   ');
-    drawText(g, where, PL + PLW / 2, 36, C.lgray, { align: 'center' });
-    if (run.pactLevel) drawText(g, `Pakt ${run.pactLevel}`, PL + PLW / 2, 47, C.red, { align: 'center' });
+    const pact = run.pactLevel ? tr(`Pakt ${run.pactLevel}`) : '', pw0 = pact ? textWidth(pact) + 8 : 0, ws = Math.min(1, (PLW - 12 - pw0) / textWidth(where)), wx = PL + (PLW - textWidth(where) * ws - pw0) / 2;
+    drawText(g, where, wx, 36, C.lgray, { scale: ws });
+    if (pact) drawText(g, pact, wx + textWidth(where) * ws + 8, 36, C.red);
     this.pauseMenu.render(r);
     {
       const warn = this.tut ? 'Tutorial: giving up ends the tutorial' : `${this.mode === 'expedition' ? 'Ekspedycja' : 'Endless'}: giving up ends the run (essence stays)`;
@@ -1122,53 +1114,39 @@ export class GameScreen implements Screen {
   }
 
   /**
-   * Pauza, zakładka Build: pasywki z poziomami, ekwipunek i wszystkie karty (przewijane). Opis karty, przedmiotu
-   * i pasywki w okienku pod myszą / dotknięciem; kliknięcie w kartę przypina jej opis.
+   * Pauza, zakładka Build: pasywki, ekwipunek i wszystkie karty (przewijane). Pasywka i karta to wiersz z pełnym opisem,
+   * czytelny bez myszy; przedmiot pokazuje opis w okienku pod myszą / dotknięciem.
    */
   private renderPauseBuild(x0: number, colW: number, head: (t: string, y: number) => void): void {
-    const r = this.app.r, g = r.g, run = this.run, area = this.pauseArea(), oy = this.pauseScroll.begin(r, ...area);
-    const tips: [Tip, number, number, number, number][] = [];
+    const r = this.app.r, g = r.g, run = this.run, area = this.pauseArea(), oy = this.pauseScroll.begin(r, ...area), w = colW * 2 + 6;
     let y = 47 - oy;
+    const row = (icon: string, t: Tip) => {
+      const lines = (t.lines ?? []).flatMap(([text, col]) => wrapText(text, (w - 30) / descS()).map((l): [string, number] => [l, col]));
+      const h = Math.max(22, 14 + lines.length * descLH() + 2), tagW = Math.min(110, textWidth(t.tag ?? '') * smallS());
+      r.withAlpha(0.35, () => r.roundRect(x0 - 3, y, w, h, 3, C.black));
+      slot(r, x0, y + 2, 18, t.col);
+      drawSprite(g, icon, x0 + 9, y + 11);
+      drawText(g, t.title, x0 + 23, y + 1, t.col, { scale: Math.min(1, (w - 36 - tagW) / textWidth(t.title)) });
+      if (t.tag) drawText(g, t.tag, x0 + w - 8, y + 2, C.lavender, { align: 'right', scale: tagW / textWidth(t.tag) });
+      lines.forEach(([l, col], i) => drawText(g, l, x0 + 23, y + 13 + i * descLH(), col, DESC));
+      y += h + 3;
+    };
     head('Pasywki', y);
-    if (!run.passives.length) drawText(g, 'No passives yet', x0, y + 12, C.lavender);
-    run.passives.forEach((p, i) => {
-      const cx = x0 + (i % 2) * (colW + 8), py = y + 13 + Math.floor(i / 2) * 22;
-      slot(r, cx, py, 18, p.evo ? C.gold : C.slate);
-      drawSprite(g, passiveIcon(p), cx + 9, py + 9);
-      drawText(g, PASSIVE_BY_ID[p.id].name, cx + 22, py - 1, C.white);
-      drawText(g, `poz. ${p.level}`, cx + 22, py + 9, C.lavender);
-      tips.push([passiveTip(p), cx, py, colW, 20]);
-    });
-    y += 13 + Math.ceil(Math.max(1, run.passives.length) / 2) * 22 + 1;
+    y += 13;
+    for (const p of run.passives) row(passiveIcon(p), passiveTip(p));
+    if (!run.passives.length) { drawText(g, 'No passives yet', x0, y - 1, C.lavender); y += 12; }
     head('Ekwipunek', y);
-    SLOTS.forEach((sl, i) => {
-      const it = run.equipment[sl.id];
-      drawItemSlot(r, it, x0 + i * 22, y + 12, 20, false);
-      if (it) tips.push([itemTip(it), x0 + i * 22, y + 12, 20, 20]);
-    });
-    // Karty: wszystkie, nazwy w dwóch kolumnach (lista przewija się razem z zakładką).
-    y += 38;
+    y += 13;
+    const items = SLOTS.map((sl, i): [Item | null, number, number, number, number] => [run.equipment[sl.id], x0 + i * 22, y, 20, 20]);
+    for (const [it, ix, iy, size] of items) drawItemSlot(r, it, ix, iy, size, false);
+    y += 25;
     head(`Karty (${run.cards.reduce((n, c) => n + c.stacks, 0)})`, y);
-    y += 12;
-    this.cardRects = [];
-    const m = this.app.input.mouse, inArea = inside(m.x, m.y, ...area);
-    let hover = -1;
-    run.cards.forEach((c, i) => {
-      const def = CARD_BY_ID[c.id], cx = x0 + (i % 2) * (colW + 8), cy = y + Math.floor(i / 2) * 11;
-      this.cardRects.push([cx - 1, cy - 1, colW, 11]);
-      if (inArea && hover < 0 && inside(m.x, m.y, cx - 1, cy - 1, colW, 11)) hover = i;
-      if (this.pauseCard === i || (this.pauseCard < 0 && hover === i)) r.withAlpha(0.25, () => r.rect(cx - 2, cy - 1, colW, 11, C.lavender));
-      drawText(g, `${def.name}${c.stacks > 1 ? ' x' + c.stacks : ''}`, cx, cy, def.cursed ? C.hotpink : rarityColor(def.rarity, 0));
-    });
-    y += Math.ceil(run.cards.length / 2) * 11;
-    if (!run.cards.length) { drawText(g, 'Brak kart', x0, y, C.lavender); y += 11; }
-    else { drawText(g, 'Click or point at a card: description', x0, y + 1, C.lavender, { scale: smallS() }); y += 11; }
-    this.pauseScroll.end(r, y + oy - area[1] + 2, ...area);
-    // Opis: karta przypięta kliknięciem albo wskazana; inaczej przedmiot lub pasywka pod kursorem.
-    const idx = this.pauseCard >= 0 && this.pauseCard < run.cards.length ? this.pauseCard : hover;
-    if (idx >= 0) { const rc = this.cardRects[idx]; drawTip(r, cardTip(run.cards[idx]), x0, rc[1], colW * 2 + 8, rc[3], colW * 2 + 8); return; }
-    const t = inArea ? tips.find(([, tx, ty, tw, th]) => inside(m.x, m.y, tx, ty, tw, th)) : undefined;
-    if (t) drawTip(r, t[0], t[1], t[2], t[3], t[4], colW + 40);
+    y += 13;
+    for (const c of run.cards) row(CARD_BY_ID[c.id].icon!, cardTip(c));
+    if (!run.cards.length) { drawText(g, 'Brak kart', x0, y - 1, C.lavender); y += 12; }
+    this.pauseScroll.end(r, y + oy - area[1], ...area);
+    const m = this.app.input.mouse, at = inside(m.x, m.y, ...area) ? items.find(([it, ...box]) => it && inside(m.x, m.y, ...box)) : undefined;
+    if (at) drawTip(r, itemTip(at[0]!), at[1], at[2], at[3], at[4], colW + 40);
   }
 
   /** Zakładka `i` prawej kolumny pauzy: [x, y, szerokość, wysokość]. */
