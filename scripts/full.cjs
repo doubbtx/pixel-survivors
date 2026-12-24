@@ -187,6 +187,8 @@ async function setup(a) {
       do s = await p.evaluate(() => window.__chunk(1500)); while (!s.done && Date.now() - t0 < Number(args.limit ?? 9) * 60e3);
       const row = s.row ? { ...s.row, info: s.info } : { hero, result: 'limit czasu testu', time: s.t, act: s.act, state: s.state, info: s.info, problems: ['limit czasu testu'] };
       row.errors = [...(row.errors ?? []), ...errs]; row.wall = Math.round((Date.now() - t0) / 1000);
+      // Bot przestał rozpoznawać ekran (np. src zmienione przy działającym serwerze): run się urwał, więc niczego nie sprawdził.
+      if (row.result === 'przerwany') row.problems.push('run przerwany, uruchom serwer od nowa');
       if (row.errors.length || row.problems.length || row.missing?.length) fail = true;
       console.log(JSON.stringify(row));
       await p.context().close();

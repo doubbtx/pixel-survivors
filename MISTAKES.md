@@ -115,6 +115,11 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
   połowie śmierci w akcie 2 i akt wyglądał na trudniejszy, niż jest.
 - **Zasada:** gdy jeden wróg dominuje w śmierciach, sprawdź najpierw, czy `decide` w `dev/players.ts` widzi jego zapowiedź.
 
+### Pełny test mówił „przeszło”, choć run się urwał (0.67)
+- **Przyczyna:** po zmianie plików `src` przy działającym Vite serwer podaje moduł w dwóch wersjach, bot nie rozpoznaje ekranu i kończy
+  po minucie, a `full.cjs` zwracał kod 0. Teraz run „przerwany” daje kod 1.
+- **Zasada:** przed `full.cjs` uruchom serwer od nowa, a w wyniku czytaj pole `result`, nie tylko kod wyjścia.
+
 ### Kopia gry z dowiązanym `node_modules` nie wczytuje czcionki (0.67)
 - **Objaw:** test układu zgłasza dziesiątki wystających napisów, których w grze nie ma.
 - **Zasada:** do testu układu używaj kopii z prawdziwym `node_modules`; dowiązanie wystarcza tylko do symulacji walk.
