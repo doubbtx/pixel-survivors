@@ -98,7 +98,7 @@ export const BAL = {
     rhythm: { max: 40, gap: 0.04, hit: 1.5, drain: 16, atk: 0.0075, iai: 0.02, flow: 5, flowAtk: 0.6, flowDmg: 0.2, flowIai: 2 },
     /** Mikiri (pasywka Takezo): szansa na odbicie base + perLevel × (poziom − 1), najwyżej max (razem z flagą passive.parry); po odbiciu iframes s nietykalności (tylko to trafienie); kontra wokół (riposteR), +rhythm rytmu, odbity pocisk: reflect × obrażenia kart. */
     parry: { base: 0.05, perLevel: 0.006, max: 0.35, riposteR: 26, rhythm: 6, reflect: 1.5, iframes: 0.1 },
-    faith: { max: 100, range: 150, heal: 0.5, graceHeal: 0.15, graceShield: 0.1, grace: 60, judgDmg: 0.01, judgExtra: 10, keep: 0.3, guardHeal: 0.004, shieldPer: 0.03, shieldCap: 0.18 },
+    faith: { max: 100, range: 150, heal: 0.5, graceHeal: 0.1, graceShield: 0.06, grace: 60, judgDmg: 0.01, judgExtra: 10, keep: 0.3, guardHeal: 0.004, shieldPer: 0.03, shieldCap: 0.18 },
   },
   /**
    * Zadania w trakcie poziomu (data/tasks.ts, systems/tasks.ts): pierwsze po `first` s, kolejne co `every` s; kamień czeka `acceptLife` s
@@ -626,7 +626,7 @@ export const BAL = {
      */
     ramp: {
       // 0.63.2 (gracz: pierwsza wyprawa przeszła do aktu 3, „potwory za mało biją, jest ich za mało”): Zwykła ostrzej od 2. mapy.
-      cap: [[0.6, 0.9, 1.6, 2.2, 3, 3.8, 1], [1, 1.6, 3, 4, 5.5, 7, 1.4]] as number[][],
+      cap: [[0.6, 0.9, 1.6, 2.2, 3, 3.8, 0.8], [1, 1.6, 3, 4, 5.5, 7, 1.4]] as number[][],
       crowd: [[-0.5, -0.3, -0.2, -0.1, 0, 0, 0], [-0.5, -0.25, -0.15, -0.1, 0, 0, 0]] as number[][],
       shooters: [[-0.6, -0.6, -0.5, -0.35, -0.2, -0.1, 0], [-0.4, -0.25, -0.15, -0.1, 0, 0, 0]] as number[][],
       heal: [0.2, 0.15] as number[],
@@ -722,6 +722,12 @@ export const BAL = {
   killShieldPerKill: 0.005,
   /** ...ale nie więcej niż tyle maks. HP na sekundę — szybkie zabijanie nie daje nieskończonej tarczy. */
   killShieldRate: 0.03,
+  /**
+   * Tarcza za zabójstwa, za napiętnowanych (Aurel), z synergii Tarcz i z nadmiaru leczenia nie rośnie przez tyle sekund po oberwaniu (0.67):
+   * u bossa aktu 1 pochłaniała ok. 80% obrażeń Borguna i Aurela stojących w tłumie, więc wygrywali bez uników. Kradzież życia
+   * przy pełnym HP działała jak drugi, odnawialny pasek życia. Teraz tarczę trzyma ten, kto unika.
+   */
+  shieldPause: 2,
 
   // --- ładowanie ultimate zabójstwami ---
   ultKillsDefault: 120,

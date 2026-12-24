@@ -136,7 +136,7 @@ export function describeAbilityLevel(def: AbilityDef): string {
 export const HEROES: HeroDef[] = [
   {
     id: 'kestra', name: 'Kestra', role: 'Strzelec', sprite: 'kestra', color: C.lime,
-    base: { maxHp: 135, speed: 62, crit: 0.08, armor: 3, regen: 0.2 },
+    base: { maxHp: 165, speed: 62, crit: 0.08, armor: 5, regen: 0.2 },
     weapon: 'arrow',
     tags: ['Pociski', 'Krytyk'],
     passive: { name: 'Sokole oko', desc: 'Co 4. strzał z łuku wypuszcza 2 dodatkowe strzały, zawsze krytyczne.', kind: 'nthVolley', value: 4 },
@@ -173,10 +173,10 @@ export const HEROES: HeroDef[] = [
   },
   {
     id: 'borgun', name: 'Borgun', role: 'Wojownik', sprite: 'borgun', color: C.red,
-    base: { maxHp: 150, speed: 52, armor: 4, regen: 0.3, might: 1.15 },
+    base: { maxHp: 145, speed: 52, armor: 3, regen: 0.2, might: 1.05 },
     weapon: 'axe',
     tags: ['Tarcze', 'Obszar'],
-    passive: { name: 'Żelazna wola', desc: 'Zabójstwa dają tarczę (0.5% HP każde, do 3% HP na sekundę, maks. 15% HP).', kind: 'killShield', value: 0.15 },
+    passive: { name: 'Żelazna wola', desc: 'Kills grant a shield (0.5% HP each, up to 3% HP per second, max 10% HP). It stops growing for 2 s after you get hit.', kind: 'killShield', value: 0.1 },
     resource: { kind: 'fury', name: 'Furia', color: C.red, desc: 'Rośnie od walki wręcz i obrywania. Pełna wyzwala Szał: kilka sekund dużo silniejszych i szybszych ciosów z leczeniem.' },
     abilities: [
       {
@@ -210,7 +210,7 @@ export const HEROES: HeroDef[] = [
   },
   {
     id: 'ignara', name: 'Ignara', role: 'Mag ognia', sprite: 'ignara', color: C.orange,
-    base: { maxHp: 140, speed: 58, cdr: 0.1, elemPower: 0.15, armor: 3, regen: 0.2 },
+    base: { maxHp: 165, speed: 58, might: 1.1, cdr: 0.1, elemPower: 0.15, armor: 5, regen: 0.2 },
     weapon: 'staff',
     tags: ['Ogień', 'Umiejętności'],
     passive: { name: 'Echo mocy', desc: 'Co 3. użycie Q lub E powtarza się po chwili za darmo.', kind: 'echoCast', value: 3 },
@@ -247,7 +247,7 @@ export const HEROES: HeroDef[] = [
   },
   {
     id: 'morwen', name: 'Morwen', role: 'Przywoływaczka', sprite: 'morwen', color: C.pink,
-    base: { maxHp: 110, speed: 56, duration: 1.1, armor: 1, regen: 0.2 },
+    base: { maxHp: 130, speed: 56, duration: 1.1, armor: 2, regen: 0.2 },
     weapon: 'souls',
     tags: ['Przywołania', 'Klątwa'],
     passive: { name: 'Zew dusz', desc: 'Every 22nd kill raises a ghost minion from the corpse for 6 s.', kind: 'killSummon', value: 22 },
@@ -284,7 +284,7 @@ export const HEROES: HeroDef[] = [
   },
   {
     id: 'vesper', name: 'Vesper', role: 'Zabójczyni', sprite: 'vesper', color: C.salmon,
-    base: { maxHp: 115, speed: 66, crit: 0.12, armor: 2, regen: 0.2 },
+    base: { maxHp: 145, speed: 66, crit: 0.12, armor: 4, regen: 0.2 },
     weapon: 'knives',
     tags: ['Krytyk', 'Szybkość'],
     passive: { name: 'Łowczyni', desc: 'Elita albo co 12. zabójstwo od razu odnawia Cios z cienia.', kind: 'killReset', value: 12 },
@@ -321,10 +321,10 @@ export const HEROES: HeroDef[] = [
   },
   {
     id: 'aurel', name: 'Aurel', role: 'Kapłan', sprite: 'aurel', color: C.yellow,
-    base: { maxHp: 135, speed: 54, regen: 0.4, duration: 1.05, armor: 2 },
+    base: { maxHp: 115, speed: 54, regen: 0.2, might: 1.1, duration: 1.05, armor: 1 },
     weapon: 'light',
     tags: ['Życie', 'Obszar'],
-    passive: { name: 'Guardian', desc: 'Every 6 s you get a shield of 2% HP for each Branded enemy near you (max 10% HP).', kind: 'guardShield', value: 6 },
+    passive: { name: 'Guardian', desc: 'Every 6 s you get a shield of 2% HP for each Branded enemy near you (max 10% HP). Getting hit pauses the timer for 2 s.', kind: 'guardShield', value: 6 },
     resource: { kind: 'faith', name: 'Wiara', color: C.yellow, desc: 'Grows from kills nearby and from healing. When full it becomes Grace: healing and a shield. Judgment (R) spends all of it.' },
     abilities: [
       {
@@ -361,7 +361,7 @@ export const HEROES: HeroDef[] = [
     // Takezo (0.32): szermierz na wzór Miyamoto Musashiego — dwa miecze (Niten Ichi-ryū), rytm walki (hyōshi), cięcie iai.
     id: 'takezo', name: 'Takezo', role: 'Swordsman', sprite: 'takezo', color: C.blue,
     // 0.64: maxHp 135 → 150 i pancerz 3 → 4 (tester: ginął na 3. mapie aktu 1 na Magicznej; bot tier 2: najkrótsze runy z trójki z Borgunem i Kestrą).
-    base: { maxHp: 150, speed: 60, atkSpeed: 0.1, might: 1.08, armor: 4, regen: 0.2 },
+    base: { maxHp: 160, speed: 60, atkSpeed: 0.1, might: 1.18, armor: 5, regen: 0.2 },
     weapon: 'katana',
     tags: ['Szybkość', 'Krytyk'],
     passive: { name: 'Mikiri', desc: '5% chance to parry a hit or a projectile at level 1, +0.6% per level (max 35%, cards included): no damage, a counter cut around you and +6 Rhythm. Parried projectiles fly back at enemies.', kind: 'parry', value: 20 },

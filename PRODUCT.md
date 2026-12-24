@@ -29,7 +29,11 @@ Chcemy, żeby przed typową pierwszą śmiercią gracz zdążył wybrać ulepsze
 - Ruch pozwala unikać obrażeń, zbierać doświadczenie, ustawiać przeciwników pod atak i docierać do nagród.
 - Dobór broni, kart i pasywek decyduje, czy gracz poradzi sobie z rosnącym tłumem, elitami i bossem.
 - Znajomość mapy pozwala ocenić, kiedy warto zaryzykować trudniejsze starcie, a kiedy lepiej skorzystać ze sklepu lub odpoczynku.
-- Trwały rozwój zwiększa liczbę dostępnych strategii i daje margines na błędy. Dobry gracz, który od początku trafnie wybiera ulepszenia, może wygrać wcześniej.
+- Trwały rozwój zwiększa liczbę dostępnych strategii i daje margines na błędy. Na jego brak odpowiada trudność aktów 2 i 3.
+
+**Tempo dojścia do pierwszej wygranej:** dobry gracz po 5-8 wyprawach, niedzielny po 10-15. Wygrana w pierwszej wyprawie jest prawie niemożliwa (najwyżej 1 na 50), ale nic jej nie blokuje.
+
+**Początek jest prawie tak samo trudny dla każdego bohatera.** Bohaterowie różnią się stylem gry, nie łatwością. Szansa na pokonanie bossa aktu 1 różni się między nimi najwyżej o 15 punktów procentowych. Żadna pasywka nie zastępuje uników: tarcze i leczenie nagradzają tego, kto nie obrywa.
 
 Nie wymuszamy porażki skryptem, nieuniknionymi obrażeniami ani obowiązkową liczbą przegranych. Startowa pula ma wystarczyć do złożenia spójnego zestawu. Odblokowania dają kolejne pomysły i większą elastyczność.
 

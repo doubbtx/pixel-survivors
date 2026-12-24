@@ -210,7 +210,7 @@ export const CARDS: CardDef[] = [
     },
   },
   { id: 'g_bounce', name: 'Rykoszet', rarity: 'gold', tags: ['Pociski'], desc: 'Pociski odbijają się od krawędzi ekranu (do 2 razy).', flags: { bounce: 2 } },
-  { id: 'g_overheal', name: 'Nadmiar życia', rarity: 'gold', tags: ['Tarcze', 'Życie'], desc: 'Nadmiarowe leczenie zamienia się w tarczę (maks. 50% HP).', flags: { overhealShield: 0.5 }, stats: { regen: 0.3 } },
+  { id: 'g_overheal', name: 'Nadmiar życia', rarity: 'gold', tags: ['Tarcze', 'Życie'], desc: 'Overhealing turns into a shield (max 50% HP). Paused for 2 s after you get hit.', flags: { overhealShield: 0.5 }, stats: { regen: 0.3 } },
   {
     id: 'g_explode', name: 'Wybuchowe zgony', rarity: 'gold', tags: ['Ogień', 'Obszar'], desc: `Killed enemies explode for ${Math.round(BAL.procs.explode * 100)}% of their max HP.`,
     hooks: { onKill: (run, e) => { if (!e.boss && !run.chainKill()) run.queueExplosion(e.x, e.y, BAL.procs.explodeR * run.stats.area, e.maxHp, BAL.procs.explode, 'Wybuchowe zgony', C.orange); } },
@@ -235,7 +235,7 @@ export const CARDS: CardDef[] = [
     },
   },
   {
-    id: 'g_bone', name: 'Pancerz z kości', rarity: 'gold', tags: ['Tarcze'], desc: 'Zabójstwa dają tarczę 0.3% HP (maks. 20% HP).', stackable: true,
+    id: 'g_bone', name: 'Pancerz z kości', rarity: 'gold', tags: ['Tarcze'], desc: 'Kills grant a 0.3% HP shield (max 20% HP). Paused for 2 s after you get hit.', stackable: true,
     hooks: { onKill: (run, _e, n) => run.killShield(0.003 * n, 0.2) },
   },
   {

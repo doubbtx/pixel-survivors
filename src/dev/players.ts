@@ -89,10 +89,13 @@ const GOALS = new Set(['portal', 'shrine', 'sword', 'stairs', 'barrow', 'grove',
 const STUCK_MAP = 900;
 const DIRS = Array.from({ length: 16 }, (_, i) => [Math.cos((i / 16) * Math.PI * 2), Math.sin((i / 16) * Math.PI * 2)]);
 
+/** Walka z bossem: czas (s), trafienia w gracza i w % maks. HP: obrażenia, ile pochłonęła tarcza, ile wyleczono; `won` = boss padł. */
+export interface BossFight { node: string; t: number; hits: number; taken: number; shield: number; healed: number; level: number; won: boolean }
+
 export interface PlayerRun {
   type: PlayerId; hero: string; result: string; act: number; maps: number; time: number; level: number; kills: number;
   /** Co zabiło, udział źródeł w otrzymanych obrażeniach, wczytania zapisu, czasy walk z bossami i mapy (rodzaj, czas, najniższe HP). */
-  death?: string; taken: [string, number][]; reloads: number; bosses: number[]; log: string[];
+  death?: string; taken: [string, number][]; reloads: number; bosses: BossFight[]; log: string[];
   gold: number; build: string[]; unlocked: string[]; missing: number; achievements: number;
 }
 
@@ -114,17 +117,18 @@ export class SimPlayer {
   private taken = new Set<string>();
   private reloads = 0;
   private reloadAt = -99;
-  private bosses: number[] = [];
-  private bossT = 0;
+  private bosses: BossFight[] = [];
+  /** Stan na początku trwającej walki z bossem. */
+  private fight: { t: number; hits: number; taken: number; healed: number; hp: number; run: any } | null = null;
   private log: string[] = [];
   private mapT = 0;
   private hpMin = 1;
   private node = '';
   private startUnlocks: string[] = [];
 
-  /** `runs` = ile wypraw pod rząd na tym samym zapisie (rozwój i odblokowania zostają); `open` = wszystko odblokowane od początku. */
+  /** `runs` = ile wypraw pod rząd na tym samym zapisie (rozwój i odblokowania zostają); `open` = wszystko odblokowane od początku; `acts` = koniec próby po tylu aktach. */
   constructor(private readonly app: App, private readonly type: PlayerId, private readonly hero: string, seed: number,
-    private readonly count: number, private readonly tier: number, private readonly scum: boolean, open: boolean) {
+    private readonly count: number, private readonly tier: number, private readonly scum: boolean, open: boolean, private readonly acts = 9) {
     this.p = PLAYERS[type];
     this.rnd = new Rng(seed * 7919 + 13);
     if (open) app.save.unlocks = [...ALL_UNLOCKS];
@@ -137,6 +141,7 @@ export class SimPlayer {
     this.gs = screen;
     const gs = this.gs, run = gs.run, state: string = gs.state;
     if (state === 'end') { this.finish(run.outcome === 'dead' ? 'dead' : 'won'); return; }
+    if (run.expedition.act > this.acts) { this.finish('stop'); return; }
     if (state === 'play') { this.play(run, dt); return; }
     this.queue.length = 0;
     this.wait -= dt;
@@ -401,7 +406,18 @@ export class SimPlayer {
     this.mapT += dt;
     this.hpMin = Math.min(this.hpMin, hp);
     const boss = run.boss ?? run.enemies.items.find((e: any) => !e.dead && BIOME_MINIBOSS.includes(e.def.id) && run.levelInfo.objective.kind === 'hunt');
-    if (boss) this.bossT += dt; else if (this.bossT) { this.bosses.push(Math.round(this.bossT)); this.bossT = 0; }
+    if (boss && !this.fight) this.fight = { t: 0, hits: run.runHits, taken: run.takenSoFar(), healed: run.healed, hp: run.player.hp, run };
+    else if (!boss && this.fight) this.endFight(run, true);
+    if (this.fight) this.fight.t += dt;
+  }
+
+  private endFight(run: any, won: boolean): void {
+    const f = this.fight!, pct = (v: number) => Math.round((v / run.stats.maxHp) * 100), taken = run.takenSoFar() - f.taken, healed = run.healed - f.healed;
+    this.fight = null;
+    // Po wczytaniu zapisu liczniki obrażeń są zerowane, więc ta walka nie daje pomiaru.
+    if (f.run !== run) return;
+    const lost = f.hp + healed - Math.max(0, run.player.hp);
+    this.bosses.push({ node: this.node, t: Math.round(f.t), hits: run.runHits - f.hits, taken: pct(taken), shield: pct(Math.max(0, taken - lost)), healed: pct(healed), level: run.level, won });
   }
 
   private endMap(): void {
@@ -412,8 +428,8 @@ export class SimPlayer {
   private finish(result: string): void {
     const run = this.gs.run, save = this.app.save;
     this.endMap();
-    if (this.bossT) this.bosses.push(Math.round(this.bossT));
-    if (result === 'stuck') this.gs.onRunOver();
+    if (this.fight) this.endFight(run, false);
+    if (result === 'stuck' || result === 'stop') this.gs.onRunOver();
     const all = [...run.takenBySource.entries()] as [string, number][], sum = all.reduce((a, [, v]) => a + v, 0) || 1;
     this.runs.push({
       type: this.type, hero: run.hero.id, result, act: run.expedition.act, maps: run.expedition.cleared, time: Math.round(run.totalTime), level: run.level, kills: run.kills,
@@ -446,7 +462,7 @@ export class SimPlayer {
     this.app.save.slots.expedition = null;
     this.startUnlocks = [...this.app.save.unlocks];
     this.queue = []; this.move = [0, 0]; this.thinkAt = this.castAt = 0; this.reloads = 0; this.reloadAt = -99;
-    this.bosses = []; this.bossT = 0; this.log = []; this.node = ''; this.mapT = 0; this.hpMin = 1;
+    this.bosses = []; this.fight = null; this.log = []; this.node = ''; this.mapT = 0; this.hpMin = 1;
     this.gs = new GameScreen(this.app, hero, 'expedition');
     this.app.go(this.gs);
   }

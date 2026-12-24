@@ -132,7 +132,7 @@ export const SYNERGIES: SynergyDef[] = [
   {
     tag: 'Tarcze', thresholds: STD, tiers: [
       { desc: '+3 pancerza', stats: { armor: 3 } },
-      { desc: 'Co 6 s tarcza 8% HP (maks. 30% HP)', hooks: { onTick: (run, dt) => { if (every(run, 'syn.shield', dt, 6)) run.addShield(run.stats.maxHp * 0.08, 0.3); } } },
+      { desc: 'Every 6 s a shield of 8% HP (max 30% HP). Getting hit pauses the timer for 2 s.', hooks: { onTick: (run, dt) => { if (!run.shieldPaused && every(run, 'syn.shield', dt, 6)) run.addShield(run.stats.maxHp * 0.08, 0.3); } } },
       { desc: '-15% otrzymywanych obrażeń', flags: { dmgTaken: 0.15 } },
     ],
   },
@@ -140,7 +140,7 @@ export const SYNERGIES: SynergyDef[] = [
     tag: 'Życie', thresholds: STD, tiers: [
       { desc: '+10% maks. HP', mul: { maxHp: 1.1 } },
       { desc: 'Co 5 s leczysz 3% HP', hooks: { onTick: (run, dt) => { if (every(run, 'syn.life', dt, 5)) run.heal(run.stats.maxHp * 0.03); } } },
-      { desc: '+15% maks. HP, nadmiar leczenia w tarczę', mul: { maxHp: 1.15 }, flags: { overhealShield: 0.3 } },
+      { desc: '+15% max HP, overhealing becomes a shield (paused for 2 s after a hit)', mul: { maxHp: 1.15 }, flags: { overhealShield: 0.3 } },
     ],
   },
   {

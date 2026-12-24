@@ -94,7 +94,7 @@ export const HERO_TREES: Record<string, MetaNode[]> = {
     N('b_titan', 'Obszar', 'Gniew', 'ab_b_titan', 5, 35, flag('b_titan.radius', 6), '+{v} promienia aury Gniewu tytana', false),
     KEY('b_double', 'Obszar', 'Wstrząsy', 'ab_b_slam_evo', 600, flag('echo.e', 1), 'Wstrząs uderza drugi raz po chwili.'),
     N('b_cap', 'Tarcza', 'Żelazo', 'it_plate', 5, 20, flag('passive.shieldCap', 0.03), 'Tarcza Żelaznej woli do +{v} HP więcej', true),
-    N('b_overheal', 'Tarcza', 'Nadmiar', 'tag:Tarcze', 5, 25, flag('overhealShield', 0.06), 'Nadmiar leczenia w tarczę (maks. {v} HP)', true),
+    N('b_overheal', 'Tarcza', 'Nadmiar', 'tag:Tarcze', 5, 25, flag('overhealShield', 0.06), 'Overhealing becomes a shield (max {v} HP), paused for 2 s after a hit', true),
     N('b_ult', 'Tarcza', 'Furia', 'ab_b_titan', 5, 30, flag('ultGain', 0.06), 'Ultimate ładuje się {v} szybciej', true),
     N('b_bulwark', 'Tarcza', 'Mur', 'pi_armor', 5, 35, stat('armor', 1), '+{v} pancerza', false),
     KEY('b_bastion', 'Tarcza', 'Bastion', 'cd_frost', 600, flag('aegis', 15), 'Co 15 s pierwsze trafienie w ciebie jest blokowane.'),

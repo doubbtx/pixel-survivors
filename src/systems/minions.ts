@@ -68,10 +68,10 @@ export function updateMinions(run: Run, dt: number): void {
   guardShield(run, dt);
 }
 
-/** Opiekun (pasywka Aurela, 0.43): co N s tarcza za każdego napiętnowanego wroga w pobliżu. */
+/** Opiekun (pasywka Aurela, 0.43): co N s tarcza za każdego napiętnowanego wroga w pobliżu; po oberwaniu zegar staje (BAL.shieldPause). */
 function guardShield(run: Run, dt: number): void {
   const hp = run.hero.passive;
-  if (hp.kind !== 'guardShield') return;
+  if (hp.kind !== 'guardShield' || run.shieldPaused) return;
   const t = (run.cardState.guardShield ?? 0) + dt;
   run.cardState.guardShield = t;
   if (t < Math.max(2, hp.value - run.flag('passive.n'))) return;

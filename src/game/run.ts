@@ -1598,7 +1598,7 @@ export class Run {
     else {
       p.hp = this.stats.maxHp;
       const cap = this.flag('overhealShield');
-      if (cap > 0) this.addShield(v - room, cap);
+      if (cap > 0 && !this.shieldPaused) this.addShield(v - room, cap);
     }
     // Wiara (Aurel) rośnie z leczenia — na końcu, bo pełna wiara sama leczy (Łaska).
     if (got > 0) resourceOnHeal(this, got * faith);
@@ -1614,11 +1614,17 @@ export class Run {
     return p.shield - before;
   }
 
+  /** Niedawno oberwał: tarcza z zabójstw, napiętnowanych i nadmiaru leczenia chwilowo nie rośnie (BAL.shieldPause). */
+  get shieldPaused(): boolean {
+    return this.totalTime - this.lastHurtAt < BAL.shieldPause;
+  }
+
   /**
    * Tarcza za zabójstwo: `frac` × maks. HP, ze wspólnym limitem przyrostu na sekundę (BAL.killShieldRate).
    * Bez limitu szybkie zabijanie odnawiało tarczę szybciej, niż wrogowie ją zbijali.
    */
   killShield(frac: number, capFrac: number): void {
+    if (this.shieldPaused) return;
     // Wspólny sufit z leczeniem (0.63.2, gracz: Borgun z tarczą za zabójstwa stał w miejscu): tarcza też zużywa sustainLeft.
     const gain = Math.min(this.killShieldBudget, this.sustainLeft, this.stats.maxHp * frac);
     if (gain > 0) { const got = this.addShield(gain, capFrac); this.killShieldBudget -= got; this.sustainLeft -= got; }
