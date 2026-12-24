@@ -158,8 +158,6 @@ export function touchMenuPos(i: number): [number, number] {
   const d = (i + 1) * (TOUCH_PAUSE.s + 4);
   return touchColumn() ? [TOUCH_PAUSE.x, TOUCH_PAUSE.y + d] : [TOUCH_PAUSE.x - d, TOUCH_PAUSE.y];
 }
-/** Plakietka „nowy przedmiot w plecaku” w HUD (współrzędne ekranu, ustawia ui/hud.ts przy rysowaniu): dotknięcie otwiera plecak. */
-export const TOUCH_BAG_PILL = { on: false, x: 0, y: 0, w: 0, h: 0 };
 /** Zasięg wychylenia wirtualnego joysticka (piksele logiczne). */
 export const STICK_R = 26;
 
@@ -279,8 +277,6 @@ export class Input {
       const [bx, by] = touchMenuPos(i);
       if (x >= bx - mx && x < bx + P.s + mx && y >= by - my && y < by + P.s + my) { this.pressedSet.add(TOUCH_MENU[i]); return true; }
     }
-    const B = TOUCH_BAG_PILL;
-    if (B.on && x >= B.x - 2 && x < B.x + B.w + 2 && y >= B.y - 4 && y < B.y + B.h + 4) { this.pressedSet.add('inventory'); return true; }
     if (x < W / 2 && !this.stick) { this.stick = { id, ox: x, oy: y, x, y }; return true; }
     return false;
   }

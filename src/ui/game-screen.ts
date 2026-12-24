@@ -27,7 +27,7 @@ import { SLOTS, type Item } from '../data/items';
 import { CardPickView, rarityColor } from './cards';
 import { ShopView } from './shop';
 import { SynergyView } from './synergies';
-import { BuildView } from './build';
+import { BuildView, passiveDesc } from './build';
 import { AnvilView } from './anvil';
 import { rollShop } from '../data/shop';
 import { metaBonus, runEssence, heroMeta, heroTree } from '../data/meta';
@@ -40,7 +40,7 @@ import { HelpScreen } from './help';
 import { CodexScreen } from './codex';
 import { AUGMENT_BY_ID, augmentWorks } from '../data/augments';
 import { MainMenu, HeroSelect, SettingsScreen } from './menus';
-import { MetaScreen } from './meta';
+import { MetaScreen, affordableUpgrades } from './meta';
 import { HERO_BY_ID, resourceDesc } from '../data/heroes';
 import { PowerPickView } from './powers';
 import { RelicPickView } from './relics';
@@ -202,10 +202,10 @@ export class GameScreen implements Screen {
       it.act = () => { this.confirmQuit.reset(); act?.(); };
     }
     this.endMenu = new Menu([
-      { label: () => `Rozwój: ${HERO_BY_ID[heroId].name}`, act: () => app.go(new MetaScreen(app, new MainMenu(app), heroId)) },
+      { label: () => this.progressLabel(), act: () => app.go(new MetaScreen(app, new MainMenu(app), heroId)) },
       { label: () => (mode === 'expedition' ? 'Nowa ekspedycja' : 'New Endless run'), act: () => app.go(new HeroSelect(app, mode)) },
       { label: () => 'Menu główne', act: () => app.go(new MainMenu(app)) },
-    ], W / 2, 216, 200, 15);
+    ], W / 2, 216, 240, 15);
     if (mode === 'expedition' && !snapshot) {
       // Pierwsza wyprawa bohatera na Zwykłej, bez Udręki (playtest 0.63: świeży Takezo dostawał Magiczną zapamiętaną z runu Kestry).
       const seen = heroRecord(app.save, heroId).bestExpedition > 0;
@@ -766,6 +766,8 @@ export class GameScreen implements Screen {
     this.hints.update(dt, this.state === 'map' && run.expedition?.offer ? 'map_offer' : this.state);
     // Mapa: ramka podpowiedzi leży na dalszych węzłach, więc gaśnie, gdy gracz zaczyna wybierać (playtest 0.62).
     if (this.state === 'map' && inp.anyPressed()) this.hints.dismiss();
+    // Kowadło i sklep: samo przeglądanie strzałkami zostawia podpowiedź, wejście głębiej (kuźnia, wybór karty) ją zdejmuje.
+    if ((this.state === 'anvil' || this.state === 'shop') && (inp.pressed('confirm') || inp.pressed('click'))) this.hints.dismiss();
     // Muzyka: intensywność z liczby wrogów, lochu i wydarzenia; boss na pełno; poza walką ciszej.
     const fight = this.state === 'play' && run.outcome === 'none';
     const crowd = Math.min(1, run.enemies.count / BAL.musicCrowd) * 0.8 + (run.dungeon || run.levelEvent ? 0.2 : 0);
@@ -994,8 +996,7 @@ export class GameScreen implements Screen {
         this.anvil!.render(r);
         break;
       case 'play':
-        // Większy HUD: komunikat wyżej, nad urośniętymi gniazdami (ui/hud.ts messageY).
-        if (this.toastT > 0) drawText(r.g, this.toast, W / 2, messageY(), C.yellow, { align: 'center', outline: C.black });
+        if (this.toastT > 0) this.renderPlayToast();
         break;
       case 'map':
         this.map!.render(r);
@@ -1009,6 +1010,18 @@ export class GameScreen implements Screen {
         break;
     }
     if (this.state !== 'pause' && this.state !== 'end') this.hints.render(r, (this.state === 'map' ? this.map?.hintBox() : HINT_BOX[this.state]) ?? null, this.app.input.lastDevice === 'touch');
+  }
+
+  /**
+   * Komunikat w grze, nad dolnymi blokami (ui/hud.ts messageY). Długi łamie się w górę (ostatnia linia stoi w miejscu),
+   * bo na całą szerokość wchodził na „Nowy przedmiot” po lewej. Przy większym HUD-zie o 3 px wyżej, nad napisem strzałki
+   * sekretu (ogonki liter leżały na „Ściana 39m”); w pierwszych sekundach stoi tam podpowiedź joysticka, więc bez podniesienia.
+   * Nad podpowiedzią (`Hints.playTop`), gdy ta stoi na dole.
+   */
+  private renderPlayToast(): void {
+    const hint = this.hints.playTop(this.app.input.lastDevice === 'touch') ?? H, lines = wrapText(this.toast, PLAY_TOAST_W).slice(0, 2);
+    const y = Math.min(messageY() - (hudScale() > 1 && this.run.time > 6 ? 3 : 0), hint - 14);
+    lines.forEach((l, i) => drawText(this.app.r.g, l, W / 2, y - (lines.length - 1 - i) * 11, C.yellow, { align: 'center', outline: C.black }));
   }
 
   /**
@@ -1228,7 +1241,7 @@ export class GameScreen implements Screen {
       : `Ekspedycja: ukończone węzły ${ex!.cleared}${won ? `, esencja x${BAL.expedition.winEssenceMul}` : ''}`;
     // Esencja za run (oba tryby) i wyczyny runu (jeśli są).
     const feats = [...new Set(run.featsRun)].map((id) => FEAT_BY_ID[id].name).join(', ');
-    const essence = `+${fmt(this.essence)} esencji dla: ${run.hero.name} (Rozwój w menu głównym)`;
+    const essence = `+${fmt(this.essence)} essence for: ${run.hero.name}`;
     const info: [string, number][] = [[modeLine, C.lgray], [essence, C.cyan]];
     // Przyczyna śmierci (0.62, playtest: „nie wiem, co mnie zabiło”): główne źródło z ostatnich HIT_LOG s i śmiertelny cios.
     const k = run.outcome === 'dead' ? run.killedBy : null;
@@ -1258,6 +1271,12 @@ export class GameScreen implements Screen {
     else this.renderBuild();
     this.endMenu.render(r);
     if (this.endPage === 5 && this.endTip) drawTip(r, ...this.endTip);
+  }
+
+  /** Przycisk Rozwoju na ekranie końca: od razu mówi, na ile ulepszeń starcza esencji (dokładnie do 9). */
+  private progressLabel(): string {
+    const name = HERO_BY_ID[this.heroId].name, n = affordableUpgrades(heroMeta(this.app.save.meta, this.heroId), heroTree(this.heroId), 10);
+    return n ? `Progression: ${name} (you can afford ${n > 9 ? '10+ upgrades' : n === 1 ? '1 upgrade' : `${n} upgrades`})` : `Progression: ${name}`;
   }
 
   /**
@@ -1554,10 +1573,12 @@ function cardTip(c: { id: string; stacks: number }): Tip {
   return { title: def.name, col: def.cursed ? C.hotpink : rarityColor(def.rarity, 0), tag: def.tags.join(' / '), lines };
 }
 
-/** Opis pasywki (po ewolucji: nazwa i opis ewolucji). */
+/** Opis pasywki: premia za poziom, po ewolucji także jej dodatek. */
 function passiveTip(p: { id: string; level: number; evo?: boolean }): Tip {
-  const def = PASSIVE_BY_ID[p.id];
-  return { title: p.evo ? def.evo.name : def.name, col: p.evo ? C.gold : C.white, tag: `poz. ${p.level}`, lines: [[p.evo ? def.evo.desc : def.desc, C.white]] };
+  const def = PASSIVE_BY_ID[p.id], lines: [string, number][] = [[passiveDesc(def), C.white]];
+  // Ewolucja dokłada się do premii z poziomów.
+  if (p.evo) lines.push([def.evo.desc, C.yellow]);
+  return { title: p.evo ? def.evo.name : def.name, col: p.evo ? C.gold : C.white, tag: `poz. ${p.level}`, lines };
 }
 
 /**
@@ -1565,16 +1586,17 @@ function passiveTip(p: { id: string; level: number; evo?: boolean }): Tip {
  * legendy ani przycisków (podpis z klawiszami pod spodem może przykryć, podpowiedź mówi to samo).
  */
 const HINT_BOX: Partial<Record<string, HintBox>> = {
-  // Prawa część dołu: lewy dolny róg zajmują przyciski podglądu C/I/Y (playtest 3).
-  // Awans: pasek tytułu nad wierszami (na dole przyciski sięgają pełnej szerokości).
-  levelup: { x: 118, y: 0, w: 316 },
-  cards: { x: 232, y: 232, w: W - 240 },
-  power: { x: 232, y: 222, w: W - 240 },
+  // Listy dużych wierszy: pasek tytułu nad wierszami (na dole przyciski sięgają pełnej szerokości), do licznika „Nagrody 14/14” w rogu.
+  levelup: { x: 118, y: -1, w: 298 },
+  cards: { x: 160, y: -1, w: 256 },
+  power: { x: 118, y: -1, w: 298 },
   loot: { x: 3, y: 204, w: 135 },
   shop: { x: 6, y: 232, w: 266, up: true },
-  anvil: { x: 10, y: 181, w: 208, up: true },
+  anvil: { x: 180, y: 247, w: 296, up: true }, // pasek opisu pod działaniami (ui/anvil.ts INFO_Y)
 };
 
+/** Szerokość komunikatu w grze: na środku, obok „Nowy przedmiot [I]” z lewej (sięga do x = 90). */
+const PLAY_TOAST_W = 290;
 /** Górna krawędź komunikatu na mapie Ekspedycji: pod nagłówkiem. */
 const MAP_TOAST_Y = 30;
 

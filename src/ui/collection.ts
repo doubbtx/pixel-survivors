@@ -7,6 +7,7 @@ import { BAL } from '../data/balance';
 import { CARDS, cardLock, type CardDef } from '../data/cards';
 import { HERO_BY_ID } from '../data/heroes';
 import type { App, Screen } from './app';
+import { passiveDesc } from './build';
 import { drawCard, rarityColor } from './cards';
 import { button, backButton, backHit, panel, slot, inside, Scroll, screenTabs, tabRect, pill, inlineStat, sectionTitle } from './widgets';
 import { UI } from './theme';
@@ -270,7 +271,7 @@ export class CollectionScreen implements Screen {
     y += 26;
     const lock = lockText(this.app.save, [`p:${p.id}`]);
     if (lock) text(lock, C.hotpink);
-    text(`${p.desc} na każdy poziom.`, C.white);
+    text(passiveDesc(p), C.white);
     const evo = passiveEvolves(p.id);
     if (evo.length) {
       head('Ewoluuje bronie', C.yellow);

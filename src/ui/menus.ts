@@ -13,12 +13,12 @@ import { endSlotRun } from '../game/campaign';
 import type { Mode, RunSnapshot, SlotMode } from '../game/run';
 import { fmtTime, fmt } from '../util/format';
 import type { App, Screen } from './app';
-import { Menu, panel, inside, slot, button, hovered, Scroll, type MenuItem, titleBar, Confirm, pill, statTile, tabs, tabRect, sectionTitle, screenTabs } from './widgets';
+import { Menu, panel, inside, slot, button, backButton, backHit, hovered, Scroll, type MenuItem, titleBar, Confirm, pill, statTile, tabs, tabRect, sectionTitle, screenTabs } from './widgets';
 import { UI } from './theme';
 import { drawSkills } from './skills';
 import { setLang, type Lang } from '../core/i18n';
 import { music, MENU_MOOD } from '../core/music';
-import { setHudScale } from '../core/input';
+import { isTouch, setHudScale } from '../core/input';
 import { GameScreen } from './game-screen';
 import { CodexScreen } from './codex';
 import { CollectionScreen } from './collection';
@@ -240,7 +240,7 @@ export class MainMenu implements Screen {
     if (notice.length) {
       panel(r, dx + 6, bottom, dw - 12, notice.length * 11 + 8, C.orange);
       notice.forEach((l, i) => drawText(g, l, dx + 12, bottom + 4 + i * 11, C.orange));
-    } else drawText(g, 'Strzałki / mysz: wybór   Enter: wejdź   F: pełny ekran', dx + dw / 2, bottom + 2, C.lavender, { align: 'center', scale: smallS() });
+    } else if (!isTouch()) drawText(g, 'Strzałki / mysz: wybór   Enter: wejdź   F: pełny ekran', dx + dw / 2, bottom + 2, C.lavender, { align: 'center', scale: smallS() });
   }
 
   /** Pigułka stanu pod nazwą pozycji: polecane, zablokowane, zapisany run, esencja do rozdania. */
@@ -716,7 +716,7 @@ const ZOOM_LABEL = ['daleko', 'normalne', 'blisko'];
 /** Kategorie ustawień (zakładki u góry ekranu). */
 /** Zakładka „Inne” (tryb debug, podgląd balansu) tylko w wersji deweloperskiej. */
 const SET_TABS = ['Ogólne', 'Dźwięk', 'Obraz', 'Czytelność', ...(__DEV_TOOLS__ ? ['Inne'] : [])];
-const SET_TAB_W = 80, SET_TAB_Y = 32, SET_TAB_H = 16, SET_LIST_Y = 58, SET_ROW = 15;
+const SET_TAB_W = 80, SET_TAB_Y = 32, SET_TAB_H = 16, SET_LIST_Y = 58, SET_ROW = 15, SET_VIEW_H = 156;
 /** Tor zakładek segmentowych (x, szerokość); prostokąt zakładki do kliknięć: `tabRect`. */
 const SET_TRACK_W = SET_TABS.length * SET_TAB_W, SET_TRACK_X = W / 2 - SET_TRACK_W / 2;
 
@@ -806,6 +806,7 @@ export class SettingsScreen implements Screen {
     // pod nią mieszczą się nad podpisem z klawiszami.
     this.menu = new Menu(list.map(([it]) => it), W / 2, SET_LIST_Y, 340, Math.min(SET_ROW, Math.floor((11 * SET_ROW) / list.length)));
     this.menu.previewOnTouch = true;
+    this.menu.viewH = SET_VIEW_H;
     this.hints = list.map(([, h]) => h);
   }
 
@@ -817,7 +818,7 @@ export class SettingsScreen implements Screen {
 
   update(): void {
     const inp = this.app.input;
-    if (inp.pressed('back')) { this.app.go(this.back); return; }
+    if (inp.pressed('back') || (isTouch() && backHit(inp))) { this.app.go(this.back); return; }
     if (inp.pressed('inventory') || inp.pressed('e')) { this.setTab(this.tab + 1); return; }
     if (inp.pressed('q')) { this.setTab(this.tab - 1); return; }
     if (inp.pressed('click')) {
@@ -831,11 +832,13 @@ export class SettingsScreen implements Screen {
     r.clear(C.black);
     titleBar(r, 'Ustawienia', 6);
     screenTabs(r, SET_TRACK_X, SET_TAB_Y, SET_TRACK_W, SET_TAB_H, SET_TABS, this.tab);
-    panel(r, W / 2 - 180, SET_LIST_Y - 6, 360, this.menu.items.length * this.menu.lineH + 10);
+    // Dotyk: lista się przewija, więc „Wróć” z jej końca jest też w rogu.
+    if (isTouch()) backButton(r);
+    panel(r, W / 2 - 180, SET_LIST_Y - 6, 360, this.menu.height + 10);
     this.menu.render(r);
-    drawText(g, 'Tab / Q / E: kategoria    Lewo/prawo: zmień', W / 2, H - 14, C.lavender, { align: 'center' });
+    drawText(g, isTouch() ? 'Tap: description, tap again: change. Drag to scroll.' : 'Tab / Q / E: kategoria    Lewo/prawo: zmień', W / 2, H - 14, C.lavender, { align: 'center' });
     // Opis pod oknem listy (długie zakładki mają wyższe okno, opis zjeżdża niżej).
-    const descY = Math.max(222, SET_LIST_Y + 4 + this.menu.items.length * this.menu.lineH + 4);
+    const descY = Math.max(222, SET_LIST_Y + 4 + this.menu.height + 4);
     wrapText(this.hints[this.menu.sel](), 420).forEach((l, i) => drawText(g, l, W / 2, descY + i * 11, C.lavender, { align: 'center' }));
   }
 }

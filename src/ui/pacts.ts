@@ -2,6 +2,7 @@ import { W, H } from '../core/renderer';
 import { C } from '../core/palette';
 import { drawText, textWidth, smallS } from '../core/font';
 import { sfx } from '../core/audio';
+import { isTouch } from '../core/input';
 import { BAL } from '../data/balance';
 import { PACTS, pactLevel, pactDesc, PACT_BADGES } from '../data/pacts';
 import type { App, Screen } from './app';
@@ -48,9 +49,9 @@ export class PactScreen implements Screen {
       const y = TOP + i * ROW_H;
       if (!inside(m.x, m.y, X, y, RW, ROW_H - 2)) return;
       this.sel = i;
-      // Kropki poziomów po prawej: klik w kropkę ustawia poziom (w już ustawioną — o jeden niżej).
+      // Kratki poziomów po prawej (pole na całą wysokość wiersza): klik ustawia poziom, w już ustawioną o jeden niżej.
       for (let l = 1; l <= q.max; l++) {
-        if (inside(m.x, m.y, X + RW - 14 - (q.max - l) * 14, y + 4, 12, 12)) this.set(q.id, (this.chosen[q.id] ?? 0) === l ? l - 1 : l);
+        if (inside(m.x, m.y, X + RW - 16 - (q.max - l) * 14, y, 14, ROW_H - 2)) this.set(q.id, (this.chosen[q.id] ?? 0) === l ? l - 1 : l);
       }
     });
     if (inside(m.x, m.y, W / 2 - 40, H - 24, 80, 16)) this.app.go(this.back);
@@ -82,7 +83,7 @@ export class PactScreen implements Screen {
     });
     const badges = PACT_BADGES.map((b) => `${b.name} ${b.from}`).join(', ');
     drawText(g, `Odznaki bohatera za bossa pokonanego z Paktem: ${badges}.`, W / 2, TOP + PACTS.length * ROW_H + 4, C.lavender, { align: 'center' });
-    drawText(g, 'Strzałki: wybór i poziom    R: wyzeruj    Esc: wróć', W / 2, H - 38, C.lavender, { align: 'center', scale: smallS() });
+    drawText(g, isTouch() ? 'Tap a square to set the level' : 'Strzałki: wybór i poziom    R: wyzeruj    Esc: wróć', W / 2, H - 38, C.lavender, { align: 'center', scale: smallS() });
     button(r, W / 2 - 40, H - 24, 80, 16, 'Wstecz [Esc]');
     button(r, W / 2 + 46, H - 24, 80, 16, 'Reset [R]');
   }

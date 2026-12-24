@@ -356,3 +356,10 @@ export function buffMark(): Painter {
   for (const y of [1, 3.6]) p.poly([[1, y + 2.4], [3.5, y], [6, y + 2.4], [4.8, y + 2.4], [3.5, y + 1.2], [2.2, y + 2.4]], y < 2 ? C.yellow : C.gold);
   return p.outline();
 }
+
+/** Wykrzyknik nad wrogiem, który zaraz strzeli albo użyje zdolności (game/render.ts drawTell). */
+export function tellMark(): Painter {
+  const p = new Painter(6, 11, HI);
+  p.poly([[1.4, 1], [4.6, 1], [3.9, 6.6], [2.1, 6.6]], C.yellow).rect(2, 7.6, 2, 2, C.yellow);
+  return p.outline(C.black);
+}
