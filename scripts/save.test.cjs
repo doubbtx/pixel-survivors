@@ -161,6 +161,32 @@ test('wielokrotne wznowienie nie leczy o premię maks. HP', () => {
   assert.equal(run.player.hp, 60);
 });
 
+test('wznowienie zachowuje trwające wydarzenie poziomu i wściekłość bossa', () => {
+  let run = new Run('kestra', 'expedition');
+  run.levelEvent = { id: 'gold', t: 12 };
+  run.levelEventT = 40;
+  run.indexEffects(); run.recomputeStats();
+  const back = again(run);
+  assert.deepEqual(back.levelEvent, { id: 'gold', t: 12 });
+  assert.equal(back.levelEventT, 40);
+  assert.equal(back.stats.greed, run.stats.greed);
+  // Starszy zapis bez tych pól: bez wydarzenia, bez awarii.
+  const old = JSON.parse(JSON.stringify(run.toSnapshot(run.depth, true)));
+  delete old.stage.event; delete old.stage.eventT;
+  assert.equal(Run.fromSnapshot(old).levelEvent, null);
+  // Walka z bossem trwająca 150 s: po wznowieniu boss dalej jest osłabiony i bije mocniej.
+  const boss = { age: 150, dead: false, hp: 50, maxHp: 100, def: { id: 'boss' } };
+  run = new Run('kestra', 'expedition');
+  run.expedition = newExpedition();
+  run.boss = boss;
+  const soft = run.bossSoftMul(boss), rage = run.bossRageMul();
+  assert.ok(soft > 1.9 && rage > 1.5);
+  const next = again(run);
+  next.boss = { ...boss, age: 0 };
+  assert.equal(next.bossSoftMul(next.boss), soft);
+  assert.equal(next.bossRageMul(), rage);
+});
+
 test('miniboss: zabity nie wraca po wznowieniu, żywy wraca (na Polowaniu z ułamkiem HP)', () => {
   const run = new Run('kestra', 'expedition');
   run.expedition = newExpedition(0, 0, true);

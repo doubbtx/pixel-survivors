@@ -186,6 +186,8 @@ export interface RunSnapshot {
     buffs?: { name: string; stats: Partial<Stats>; t: number | null }[];
     /** Miniboss i jednorazowe losowania poziomu: bez nich wznowienie dawałoby nagrody drugi raz. */
     mini?: { t: number; done: boolean; killed: boolean; hpFrac: number; paused: number }; eliteKills?: number; swordRolled?: boolean;
+    /** Trwające wydarzenie poziomu i czas do następnego losowania. */
+    event?: { id: LevelEventId; t: number } | null; eventT?: number;
   };
   /** Maks. HP w chwili zapisu: wznowienie nie leczy o premie, które gracz już miał. */
   maxHp?: number;
@@ -851,16 +853,21 @@ export class Run {
     return this.relics.includes(id);
   }
 
+  /** Czas walki z bossem razem z częścią sprzed wznowienia zapisu. */
+  private bossFightT(b: Enemy): number {
+    return b.age + this.bossElapsed;
+  }
+
   /** Mnożnik obrażeń słabnącego bossa (po BAL.bossSoften.after s walki rośnie do 1 + max). */
   bossSoftMul(e: Enemy): number {
-    const S = BAL.bossSoften, h = this.relic('hourglass'), a = e.age - (h ? S.after / 2 : S.after);
+    const S = BAL.bossSoften, h = this.relic('hourglass'), a = this.bossFightT(e) - (h ? S.after / 2 : S.after);
     return a > 0 ? 1 + (h ? S.max * 2 : S.max) * Math.min(1, a / S.ramp) : 1;
   }
 
   /** Mnożnik obrażeń gracza od wściekłego bossa Ekspedycji (rośnie razem ze słabnięciem do 1 + BAL.bossSoften.rage). */
   private bossRageMul(): number {
     const S = BAL.bossSoften, b = this.boss;
-    return this.expedition && !this.dungeon && b && !b.dead ? 1 + S.rage * Math.min(1, Math.max(0, b.age - S.after) / S.ramp) : 1;
+    return this.expedition && !this.dungeon && b && !b.dead ? 1 + S.rage * Math.min(1, Math.max(0, this.bossFightT(b) - S.after) / S.ramp) : 1;
   }
 
   /** Suma obrażeń przyjętych w runie (całe trafienia przed tarczą) — telemetria sytuacji. */
@@ -2480,6 +2487,7 @@ export class Run {
         buffs: this.buffs.map((b) => ({ ...b, t: Number.isFinite(b.t) ? b.t : null })),
         mini: { t: this.minibossT, done: this.minibossDone && !mini, killed: this.huntKilled, hpFrac: mini ? Math.min(this.huntHpFrac, mini.hp / mini.maxHp) : this.huntHpFrac, paused: this.huntPaused },
         eliteKills: this.eliteKills, swordRolled: this.swordRolled,
+        event: this.levelEvent && { ...this.levelEvent }, eventT: this.levelEventT,
       } : undefined,
       expedition: this.expedition ? structuredClone(this.expedition) : undefined,
       dpsEma: this.dpsEma,
@@ -2587,6 +2595,12 @@ export class Run {
       }
       run.eliteKills = s.stage.eliteKills ?? 0;
       run.swordRolled = s.stage.swordRolled ?? false;
+      run.levelEventT = s.stage.eventT ?? run.levelEventT;
+      if (s.stage.event) {
+        run.levelEvent = { ...s.stage.event };
+        run.indexEffects();
+        run.recomputeStats();
+      }
       if (s.stage.buffs) {
         run.buffs = s.stage.buffs.map((b) => ({ ...b, t: b.t ?? Infinity }));
         run.recomputeStats();
