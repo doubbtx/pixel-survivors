@@ -5,7 +5,7 @@ import { BADGE_BY_ID } from '../data/pacts';
 import { Painter, canvasRes, HI } from './painter';
 import { ICON_FNS, crescentPts, die } from './icons';
 import { ACTORS, boss } from './actors';
-import { shrine, swordStone, portal, taskStone, totem, cover, barrel, spikes, fountain, rune, mural, mushroom, stairs, barrow, grove, banner, traitMark, buffMark } from './objects';
+import { shrine, swordStone, portal, taskStone, totem, cover, barrel, spikes, fountain, rune, mural, mushroom, stairs, barrow, grove, banner, traitMark, buffMark, tellMark } from './objects';
 import { spark, poof, boom, arrowSprite, prop, uiSkull, ARROW_DIRS } from './world';
 import { landmark } from './landmarks';
 
@@ -244,10 +244,11 @@ const BUILDERS: Record<string, () => Painter> = {
   dice0: () => dieSprite(0, false), dice1: () => dieSprite(1, false), dice2: () => dieSprite(2, false), dice3: () => dieSprite(3, false),
   gdice0: () => dieSprite(0, true), gdice1: () => dieSprite(1, true), gdice2: () => dieSprite(2, true), gdice3: () => dieSprite(3, true),
   eb_red: () => orb(9, RAMP.red, C.dred),
-  eb_pink: () => orb(9, RAMP.purple, C.plum),
+  // Różowe i niebieskie jaśniejsze i tej samej wielkości co reszta: mniejszy, ciemny niebieski był najszybszy i najsłabiej widoczny.
+  eb_pink: () => orb(9, [C.plum, C.pink, C.pink, C.salmon], C.plum),
   eb_orange: () => orb(9, RAMP.fire, C.dred),
   eb_big: () => orb(13, RAMP.red, C.hotpink, 8),
-  eb_blue: () => orb(7, RAMP.blue, C.navy),
+  eb_blue: () => orb(9, [C.dblue, C.blue, C.blue, C.cyan], C.navy),
   eb_cyan: () => orb(9, [C.dblue, C.blue, C.cyan, C.white], C.dblue),
   gem0: () => gem(RAMP.blue), gem1: () => gem(RAMP.green), gem2: () => gem(RAMP.red), gem3: () => gem(RAMP.purple),
   chest, meat, magnet, coin, turret,
@@ -346,10 +347,11 @@ function build(name: string): HTMLCanvasElement {
   if (base === 'grove') return grove().canvas();
   if (base === 'tspikes') return spikes(f === 1).canvas();
   if (base === 'totem') return totem().canvas();
-  // Cechy elit: 'banner@<0-2>', 'trait_<cecha>', 'buffmark'.
+  // Cechy elit: 'banner@<0-2>', 'trait_<cecha>', 'buffmark'; 'tellmark' = wykrzyknik przed atakiem.
   if (base === 'banner') return banner(f).canvas();
   if (base.startsWith('trait_')) return traitMark(base.slice(6)).canvas();
   if (base === 'buffmark') return buffMark().canvas();
+  if (base === 'tellmark') return tellMark().canvas();
   if (ICON_FNS[name]) {
     const p = new Painter(16, 16, HI);
     ICON_FNS[name](p);
