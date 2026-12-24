@@ -58,7 +58,7 @@ const chanceCol = (v: number): number => (v >= 0.5 ? C.lime : v >= 0.2 ? C.yello
 /** Składnik ceny: ikona (albo sam napis), wartość i kolor (łososiowy = brakuje). */
 interface Price { icon?: string; text: string; col: number }
 
-/** Wiersz działania. `chance` = szansa powodzenia; `info` = opis pod listą; `opens` = tylko otwiera następny krok; bez `act` = niedostępne. */
+/** Wiersz działania. `chance` = szansa powodzenia (tylko kucie, reszta zawsze się udaje); `info` = opis pod listą; `opens` = tylko otwiera następny krok; bez `act` = niedostępne. */
 interface Op { icon: string; name: string; col: number; info: string; chance?: number; price?: Price[]; opens?: boolean; act?: () => void }
 
 /** Przedmiot po udanym kuciu z przyrostem `step` każdej wartości (podgląd na kopii). */
@@ -164,7 +164,7 @@ export class AnvilView {
     const run = this.run, up = it.upg ?? 0, step = nextStep(it);
     if (it.cracked) {
       const c = repairCost(run, it);
-      return { icon: 'ex_anvil', name: 'Repair the crack', col: C.salmon, chance: 1, price: [this.mat('ore', c.ore), this.gold(c.gold)], info: `A cracked item has its values lowered by ${pct(1 - BAL.forge.crackMul)}.`, act: () => this.apply(repairItem(run, it)) };
+      return { icon: 'ex_anvil', name: 'Repair the crack', col: C.salmon, price: [this.mat('ore', c.ore), this.gold(c.gold)], info: `A cracked item has its values lowered by ${pct(1 - BAL.forge.crackMul)}.`, act: () => this.apply(repairItem(run, it)) };
     }
     if (!step) return { icon: 'ex_anvil', name: 'Kuźnia: maksymalny poziom +15', col: C.orange, info: 'This item cannot be forged any higher.' };
     return {
@@ -180,19 +180,19 @@ export class AnvilView {
     const reforge: Op = { icon: 'sh_dice', name: 'Reforge bonuses', col: C.cyan, info: it.unique ? 'Unikatu nie da się przekuć' : 'Brak bonusów do przekucia' };
     const move: Op = { icon: 'sh_scroll', name: 'Move the super-bonus', col: C.yellow, info: 'This item has no super-bonus.' };
     if (next) Object.assign(quality, {
-      name: `Quality: ${tr(RARITIES[it.rarity].name[gender])} > ${tr(next.name[gender])}`, chance: 1, price: this.cost(anvilCost(run, 'rarity', it)),
+      name: `Quality: ${tr(RARITIES[it.rarity].name[gender])} > ${tr(next.name[gender])}`, price: this.cost(anvilCost(run, 'rarity', it)),
       info: `Values +${pct(next.power / RARITIES[it.rarity].power - 1)} and a new random bonus.`, act: () => this.apply(anvilRarity(run, it)),
     });
     if (!it.unique && it.affixes.length) Object.assign(reforge, {
-      chance: 1, price: [{ text: 'from', col: C.lavender }, ...this.cost(anvilCost(run, 'reroll', it))],
+      price: [{ text: 'from', col: C.lavender }, ...this.cost(anvilCost(run, 'reroll', it))],
       info: 'Swaps one bonus, or all of them, for other random ones.', opens: true, act: () => { this.bonusSel = 0; this.go('reroll'); },
     });
     if (it.super) Object.assign(move, {
-      chance: 1, price: [{ text: 'price depends on the target', col: C.lavender }],
+      price: [{ text: 'price depends on the target', col: C.lavender }],
       info: `${tr(superLine(it))}. ${tr('Goes to another item, this one is lost.')}`, opens: true, act: () => { this.donor = it; this.go('target'); },
     });
     return [this.forgeOp(it), quality, reforge, move, {
-      icon: 'sh_shard', name: 'Salvage', col: C.salmon, chance: 1, info: 'The item is lost. You get gold and shards.', act: () => this.salvage(it),
+      icon: 'sh_shard', name: 'Salvage', col: C.salmon, info: 'The item is lost. You get gold and shards.', act: () => this.salvage(it),
       price: [{ icon: 'coin', text: `+${fmt(salvageGold(it, run.stats.greed))}`, col: C.lime }, { icon: 'sh_shard', text: `+${salvageShards(it)}`, col: C.lime }],
     }];
   }
@@ -501,12 +501,12 @@ export class AnvilView {
   private renderRows(r: Renderer, rows: Op[], sel: number, focused: boolean): void {
     const g = r.g;
     rows.forEach((o, i) => {
-      const [x, y, w, h] = this.rowRect(i, rows.length), on = focused && i === sel, off = !o.act, low = h < 30 || (!off && o.chance === undefined), tx = x + (o.icon ? 38 : 12);
+      const [x, y, w, h] = this.rowRect(i, rows.length), on = focused && i === sel, off = !o.act, low = h < 30 || (!off && !o.icon), tx = x + (o.icon ? 38 : 12);
       hovered(x, y, w, h);
       this.frame(r, x, y, w, h, on, off ? C.slate : o.col);
       if (o.icon) r.withAlpha(off ? 0.4 : 1, () => drawSprite(g, o.icon, x + 21, y + h / 2, { scale: h < 30 ? 1 : 1.5 }));
       const pw = low && o.price ? this.drawPrice(r, o.price, 0, 0, false) : 0;
-      const room = w - (tx - x) - 10 - (low ? pw + 8 : 40), ns = Math.min(low ? 1 : 1.2, room / textWidth(o.name));
+      const room = w - (tx - x) - 10 - (low ? pw + 8 : o.chance === undefined ? 0 : 40), ns = Math.min(low ? 1 : 1.2, room / textWidth(o.name));
       drawText(g, o.name, tx, low ? y + h / 2 - 6 * ns : y + 2, off ? C.lavender : C.white, { scale: ns });
       if (low && o.price) this.drawPrice(r, o.price, x + w - 8 - pw, y + h / 2 - 6);
       else if (o.price) this.drawPrice(r, o.price, tx, y + 18);
