@@ -11,7 +11,7 @@ import type { AbilitySlot } from '../data/heroes';
 import { BAL } from '../data/balance';
 import { fmt, fmtTime, hpText } from '../util/format';
 import type { LoopStats } from '../core/loop';
-import { actionKey, abilitySlotPos, ABILITY_SLOT, TOUCH_PAUSE, TOUCH_MENU, TOUCH_BAG_PILL, touchMenuPos, touchColumn, STICK_R, hudScale, type Input } from '../core/input';
+import { actionKey, abilitySlotPos, ABILITY_SLOT, TOUCH_PAUSE, TOUCH_MENU, touchMenuPos, touchColumn, STICK_R, hudScale, type Input } from '../core/input';
 import type { Run } from '../game/run';
 import { resFrac } from '../systems/resource';
 import { taskStatus } from '../systems/tasks';
@@ -30,8 +30,10 @@ import { pointer } from './widgets';
  * dolnym rogu, rząd broni w lewym. Życie jest też stale pod bohaterem (game/render.ts), bo tam patrzy gracz.
  */
 
-/** Górny pasek: wysokość, koniec bloku życia, szerokość bloku celu; bok gniazda broni. */
-const STRIP = { h: 24, life: 172, goal: 156, cell: 20 };
+/** Górny pasek: wysokość, koniec bloku życia (i najwęższy), szerokość bloku celu; bok gniazda broni. */
+const STRIP = { h: 24, life: 172, lifeMin: 126, goal: 156, cell: 20 };
+/** Cel ma co najmniej taką skalę: gdy brakuje miejsca (duży HUD na telefonie 16:9), zwęża się pasek życia, nie napis celu. */
+const GOAL_MIN = 0.9;
 
 const ABILITIES: AbilitySlot[] = ['q', 'e', 'dash', 'ult'];
 
@@ -273,16 +275,17 @@ function drawSecretArrows(r: Renderer, run: Run, hk: number): void {
   }
 }
 
-/** Lewa część paska: poziom, życie i pod nim cienki zasób (układ w skali 1 od lewego górnego rogu paska). */
-function drawLife(r: Renderer, run: Run, a: HudAnim): void {
+/** Lewa część paska: poziom, życie i pod nim cienki zasób (układ w skali 1 od lewego górnego rogu paska, `w` = koniec bloku). */
+function drawLife(r: Renderer, run: Run, a: HudAnim, w: number): void {
   const g = r.g, p = run.player, st = run.stats, y = UI.xpH + 3, flash = a.levelFlash > 0;
   drawText(g, `LV ${run.level}`, 25, y + 0.5, flash ? C.white : UI.xp, { align: 'center', scale: 1.35 });
-  const bx = 50, bw = STRIP.life - bx - 4, low = p.hp / st.maxHp < 0.3;
+  const bx = 50, bw = w - bx - 4, low = p.hp / st.maxHp < 0.3;
   meter(r, bx, y - 0.5, bw, 14, a.hp, UI.life, a.hpTrail, UI.lifeTrail);
   if (a.hitFlash > 0 && !run.reduceFlash) r.withAlpha(a.hitFlash / 0.18 * 0.7, () => r.roundRect(bx, y - 0.5, bw, 14, 1, C.white));
   r.roundFrame(bx, y - 0.5, bw, 14, 1, run.healGlow > 0 ? C.lime : low ? C.yellow : C.lavender, 0.75);
   if (p.shield > 0) r.rect(bx + 1, y + 0.5, (bw - 2) * Math.min(1, p.shield / st.maxHp), 2, C.cyan);
-  drawText(g, hpText(p.hp, st.maxHp, ' / '), bx + bw / 2, y - 0.8, C.white, { align: 'center', scale: 1.2, outline: C.black });
+  const hp = hpText(p.hp, st.maxHp, ' / ');
+  drawText(g, hp, bx + bw / 2, y - 0.8, C.white, { align: 'center', scale: Math.min(1.2, (bw - 6) / textWidth(hp)), outline: C.black });
   if (a.hitT > 0) {
     const t = `-${fmt(Math.round(a.hitAmt))}`, up = (0.9 - a.hitT) * 4;
     r.withAlpha(Math.min(1, a.hitT * 3), () => drawText(g, t, bx + bw / 2, UI.xpH + STRIP.h + 4 - up, C.red, { align: 'center', scale: 1.2, outline: C.black }));
@@ -366,8 +369,11 @@ function drawCharging(r: Renderer, run: Run, x: number, y: number): void {
   });
 }
 
-/** Rząd broni w lewym dolnym rogu (pasywki pokazuje ekran budowy) i nad nim przypomnienie o nowym przedmiocie. */
-function drawWeapons(r: Renderer, run: Run, touch: boolean, k: number): void {
+/**
+ * Rząd broni w lewym dolnym rogu (pasywki pokazuje ekran budowy) i nad nim przypomnienie o nowym przedmiocie. Na dotyku samo
+ * przypomnienie: leży pod kciukiem joysticka, więc plecak otwiera tylko przycisk u góry (z zieloną ramką).
+ */
+function drawWeapons(r: Renderer, run: Run, touch: boolean): void {
   const g = r.g, S = STRIP.cell, y = H - UI.edge - S;
   run.weapons.forEach((w, i) => {
     const x = UI.edge + i * (S + 2);
@@ -377,18 +383,15 @@ function drawWeapons(r: Renderer, run: Run, touch: boolean, k: number): void {
     if (el && run.elemShapes) drawElemMark(r, el, x + 4, y + 4);
     cornerTag(r, w.def.fused ? '+' : w.def.evolved ? '*' : String(w.level), x + S, y + S, w.def.fused ? C.cyan : w.def.evolved ? C.yellow : UI.textHi);
   });
-  TOUCH_BAG_PILL.on = false;
   if (!run.bag.some((it) => it.fresh)) return;
   const t = touch ? 'New item' : 'New item [I]', tw = textWidth(t) + 10, py = y - 17;
   r.withAlpha(0.85, () => r.rect(UI.edge, py, tw, 14, C.black));
   r.rect(UI.edge, py, 2, 14, C.lime);
   drawText(g, t, UI.edge + 6, py + 1, C.lime);
-  // Rysowane w bloku przesuniętym o −OX (szeroki ekran) i skalowanym wokół lewego dolnego rogu: obszar dotyku we współrzędnych ekranu.
-  if (touch) Object.assign(TOUCH_BAG_PILL, { on: true, x: UI.edge - OX, y: H - UI.edge + (py - (H - UI.edge)) * k, w: tw * k, h: 14 * k });
 }
 
-/** Znaki gniazd umiejętności na dotyku (kolejność jak ABILITIES: od lewej). */
-const TOUCH_LABEL: Record<AbilitySlot, string> = { q: 'Q', e: 'E', dash: 'Dodge', ult: 'R' };
+/** Znaki gniazd umiejętności na dotyku (kolejność jak ABILITIES: od lewej); te same w opisach (ui/skills.ts). */
+export const TOUCH_LABEL: Record<AbilitySlot, string> = { q: 'Q', e: 'E', dash: 'Dodge', ult: 'R' };
 
 /**
  * Umiejętności w prawym dolnym rogu, tak samo na dotyku i z klawiaturą (miejsca z core/input.ts, skala 1 pod przekształceniem
@@ -514,12 +517,11 @@ export function renderHud(run: Run, r: Renderer, loop: LoopStats, diag: boolean,
   r.withAlpha(0.9, () => r.rect(-OX, UI.xpH, SW, STRIP.h * k, C.black));
   r.rect(-OX, UI.xpH + STRIP.h * k, SW, 0.75, C.slate);
   TOP_RECTS.push([-OX, 0, W + OX, UI.xpH + STRIP.h * k]);
-  corner(r, -OX, 0, UI.xpH, k, () => drawLife(r, run, a));
   corner(r, -OX, UI.edge, top, k, () => {
     const [bottom, right] = drawTimed(r, run, UI.edge, top);
     if (bottom > top) rect(-OX, UI.edge, UI.edge, top, right, bottom);
   });
-  corner(r, -OX, UI.edge, H - UI.edge, k, () => drawWeapons(r, run, touch, k));
+  corner(r, -OX, UI.edge, H - UI.edge, k, () => drawWeapons(r, run, touch));
 
   // Przyciski dotykowe (pauza, build, plecak) na lewo od liczników: w wierszu (środek ich omija) albo w kolumnie (większy HUD;
   // wtedy zachodzą na blok po prawej jak minimapa — baner też je omija). Dolna krawędź kolumny / wiersza (współrzędne ekranu).
@@ -532,7 +534,9 @@ export function renderHud(run: Run, r: Renderer, loop: LoopStats, diag: boolean,
     drawText(g, gold, W - 6, UI.xpH + 3, a.goldFlash > 0.2 ? C.white : UI.reward, { align: 'right', scale: 1.35 });
     drawSprite(g, 'coin', W - 13 - textWidth(gold) * 1.35, UI.xpH + 11);
   });
-  const lifeX = -OX + STRIP.life * k + 4, goldX = W + OX - (20 + textWidth(gold) * 1.35) * k, endX = (touch ? Math.min(goldX, btnX) : goldX) - 6;
+  const goldX = W + OX - (20 + textWidth(gold) * 1.35) * k, endX = (touch ? Math.min(goldX, btnX) : goldX) - 6;
+  const lifeW = Math.max(STRIP.lifeMin, Math.min(STRIP.life, (endX - STRIP.goal * GOAL_MIN - 4 + OX) / k)), lifeX = -OX + lifeW * k + 4;
+  corner(r, -OX, 0, UI.xpH, k, () => drawLife(r, run, a, lifeW));
   const kg = Math.min(k, (endX - lifeX) / STRIP.goal), half = (STRIP.goal / 2) * kg, cx = Math.max(lifeX + half, Math.min(endX - half, W / 2));
   corner(r, 0, cx, UI.xpH, kg, () => drawGoal(r, run, cx));
   let taskBottom = top;

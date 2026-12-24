@@ -462,6 +462,9 @@ export interface MenuItem {
   value?: () => string;
 }
 
+/** Wysokość wiersza długiej listy na dotyku (ok. 37 px na telefonie) i ruch palca (px), od którego to przewijanie, nie wybór. */
+const TOUCH_ROW = 26, DRAG = 5;
+
 /**
  * Pionowe menu obsługiwane klawiaturą, padem i myszą/dotykiem.
  * Przy suwakach kliknięcie lewej/prawej części pozycji zmniejsza/zwiększa wartość.
@@ -471,20 +474,53 @@ export class Menu {
   /** Dotyk: pierwsze dotknięcie niezaznaczonej pozycji tylko ją zaznacza (podgląd opisu), drugie wykonuje.
    *  Lewa/prawa część suwaka działa od razu. Włączane tylko tam, gdzie pod listą jest opis (Ustawienia). */
   previewOnTouch = false;
+  /** Długa lista: na dotyku wiersze po `TOUCH_ROW` w przewijanym oknie tej wysokości (0 = zwykła lista). */
+  viewH = 0;
+  private scroll = new Scroll();
+  /** Droga palca od dotknięcia przewijanej listy (-1 = palec w górze). */
+  private drag = -1;
   private lastMouse = 0;
 
   /** `gaps`: dodatkowy odstęp (px) przed pozycją o danym indeksie (grupy w menu głównym). */
   constructor(public items: MenuItem[], public cx: number, public y: number, public w = 180, public lineH = 17, public gaps: Record<number, number> = {}) {}
 
+  private get tall(): boolean {
+    return this.viewH > 0 && isTouch();
+  }
+
+  private get rowH(): number {
+    return this.tall ? TOUCH_ROW : this.lineH;
+  }
+
+  /** Wysokość listy na ekranie (przewijana: najwyżej `viewH`). */
+  get height(): number {
+    const h = this.items.length * this.rowH;
+    return this.tall ? Math.min(this.viewH, h) : h;
+  }
+
   /** Górna krawędź pozycji `i` (z odstępami grup). */
   top(i: number): number {
-    let y = this.y + i * this.lineH;
+    let y = this.y + i * this.rowH - (this.tall ? this.scroll.y : 0);
     for (const k in this.gaps) if (Number(k) <= i) y += this.gaps[k];
     return y;
   }
 
   private rect(i: number): [number, number, number, number] {
-    return [this.cx - this.w / 2, this.top(i), this.w, this.lineH - 2];
+    return [this.cx - this.w / 2, this.top(i), this.w, this.rowH - 2];
+  }
+
+  /** Klik; na przewijanej liście dopiero puszczenie palca, który jej nie przesunął (przeciąganie nie zmienia opcji). */
+  private clicked(input: Input): boolean {
+    if (!this.tall) { this.drag = -1; return input.pressed('click'); }
+    const m = input.mouse, view = [this.cx - this.w / 2, this.y, this.w, this.height] as const;
+    if (input.pressed('click') && inside(m.x, m.y, ...view)) this.drag = 0;
+    if (this.drag < 0) return false;
+    this.scroll.update(input, ...view);
+    this.drag += Math.abs(input.scroll);
+    if (m.down) return false;
+    const tap = this.drag < DRAG && inside(m.x, m.y, ...view);
+    this.drag = -1;
+    return tap;
   }
 
   update(input: Input): void {
@@ -496,12 +532,12 @@ export class Menu {
     if (input.pressed('right') && it.right) { it.right(); sfx.play('select'); }
     if (input.pressed('confirm')) { (it.act ?? it.right)?.(); sfx.play('select'); return; }
 
-    const m = input.mouse;
+    const m = input.mouse, click = this.clicked(input);
     for (let i = 0; i < n; i++) {
       const [x, y, w, h] = this.rect(i);
       if (!inside(m.x, m.y, x, y, w, h)) continue;
       if (m.lastMove !== this.lastMouse && this.sel !== i) { this.sel = i; sfx.play('hover'); }
-      if (input.pressed('click')) {
+      if (click) {
         const item = this.items[i];
         const slider = (item.left && m.x < x + w / 3) || (item.right && m.x > x + (w * 2) / 3);
         if (this.previewOnTouch && input.lastDevice === 'touch' && this.sel !== i && !slider) {
@@ -520,8 +556,17 @@ export class Menu {
   }
 
   render(r: Renderer): void {
+    if (!this.tall) { this.rows(r); return; }
+    const view = [this.cx - this.w / 2, this.y, this.w, this.height] as const;
+    this.scroll.begin(r, ...view);
+    this.rows(r);
+    this.scroll.end(r, this.items.length * TOUCH_ROW, ...view);
+  }
+
+  private rows(r: Renderer): void {
     this.items.forEach((it, i) => {
       const [x, y, w, h] = this.rect(i);
+      if (this.tall && (y + h <= this.y || y >= this.y + this.height)) return;
       const on = i === this.sel;
       hovered(x, y, w, h);
       if (on) {
@@ -534,7 +579,7 @@ export class Menu {
       const ty = y + Math.floor((h - LINE_H) / 2) + 1;
       if (it.value) {
         drawText(r.g, it.label(), x + 10, ty, on ? C.white : C.lgray, { shadow: C.black });
-        drawText(r.g, it.left ? `< ${it.value()} >` : it.value(), x + w - 8, ty, on ? C.yellow : C.cyan, { align: 'right', shadow: C.black });
+        drawText(r.g, it.left ? `< ${tr(it.value())} >` : it.value(), x + w - 8, ty, on ? C.yellow : C.cyan, { align: 'right', shadow: C.black });
         return;
       }
       const label = it.left ? `< ${it.label()} >` : it.label();

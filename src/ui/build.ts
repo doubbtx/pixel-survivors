@@ -1,5 +1,5 @@
 import { W, H, type Renderer } from '../core/renderer';
-import type { Input } from '../core/input';
+import { isTouch, type Input } from '../core/input';
 import { C } from '../core/palette';
 import { drawText, wrapText, textWidth, DESC, descS, descLH, smallS } from '../core/font';
 import { tr } from '../core/i18n';
@@ -115,8 +115,11 @@ export class BuildView {
       drawSprite(g, w ? w.def.icon : passiveIcon(p), x + CELL / 2, y + CELL / 2);
       drawText(g, w ? (w.def.evolved ? '*' : String(w.level)) : String(p.level), x + CELL - 2, y + CELL - 10, C.white, { align: 'right', outline: C.black });
     }
-    drawText(g, 'Strzałki / mysz: wybór', GX, H - 56, C.lavender, SMALL);
-    drawText(g, 'C / Esc: wróć', GX, H - 47, C.lavender, SMALL);
+    if (isTouch()) drawText(g, 'Tap an icon for details', GX, H - 47, C.lavender, SMALL);
+    else {
+      drawText(g, 'Strzałki / mysz: wybór', GX, H - 56, C.lavender, SMALL);
+      drawText(g, 'C / Esc: wróć', GX, H - 47, C.lavender, SMALL);
+    }
     backButton(r);
     button(r, 14, H - 26, 90, 16, this.elems ? 'Szczegóły' : 'Żywioły [Tab]');
     panel(r, DX, 34, W - DX - 6, H - 40);

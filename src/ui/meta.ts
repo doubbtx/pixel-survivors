@@ -3,6 +3,7 @@ import { W, H } from '../core/renderer';
 import { C } from '../core/palette';
 import { drawText, textWidth, smallS } from '../core/font';
 import { sfx } from '../core/audio';
+import { isTouch } from '../core/input';
 import { drawSprite } from '../gfx/sprites';
 import { BAL } from '../data/balance';
 import { HEROES } from '../data/heroes';
@@ -172,7 +173,7 @@ export class MetaScreen implements Screen {
     const r = this.app.r, g = r.g, h = this.hm, tree = this.tree, meta = this.app.save.meta;
     r.clear(C.black);
     titleBar(r, 'Rozwój', 4);
-    drawText(g, 'Q / E: bohater', W - 10, 8, C.lavender, { align: 'right', scale: smallS() });
+    if (!isTouch()) drawText(g, 'Q / E: bohater', W - 10, 8, C.lavender, { align: 'right', scale: smallS() });
     // Zakładki bohaterów (segmentowe, imię w kolorze bohatera na aktywnej).
     screenTabs(r, TAB_X, TAB_Y, TAB_TW, TAB_H, HEROES.map((hero) => hero.name), this.hero);
     // Liczby bohatera w jednym wierszu: esencja po lewej, Paragon, prestiż i premia po prawej.
