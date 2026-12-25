@@ -24,7 +24,7 @@ const NOTES: { version: string; lines: string[] }[] = [
       "Easy mode keeps its promise: enemies deal 40% less damage and have 25% less HP in every act. Until now the bonus shrank by act 3.",
       "You no longer lose sight of your hero: warning areas lie under the characters, and only their outlines stay on top.",
       "Fairer fights: Bog Toad acid flies a shorter distance, so leaving the landing spot is enough. Elite Kamikaze now really explodes. Kestra starts with a bit more HP, Borgun with a bit less.",
-      "Progress counts for more: each Paragon level gives 2.5% damage and max HP instead of 1%. In return, act 3 enemies hit harder.",
+      "Progress counts for more: each Paragon level gives 2.5% damage and max HP instead of 1%. In return, enemies in acts 3 and 4 hit harder.",
     ],
   },
   {
