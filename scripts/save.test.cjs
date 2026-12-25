@@ -3,14 +3,14 @@ const assert = require('node:assert/strict');
 
 const key = 'pixel-survivors-save';
 const backup = key + '-backup';
-let server, save, Run, BAL, featsOnBoss, newExpedition, spawnEnemy, store;
+let server, save, Run, BAL, featsOnBoss, newExpedition, spawnEnemy, updateSpawner, store;
 before(async () => {
   const { createServer } = await import('vite');
   server = await createServer({ server: { middlewareMode: true, ws: false, hmr: false, watch: null }, optimizeDeps: { noDiscovery: true } });
   save = await server.ssrLoadModule('/src/core/save.ts');
   ({ Run } = await server.ssrLoadModule('/src/game/run.ts'));
   ({ newExpedition } = await server.ssrLoadModule('/src/data/expedition.ts'));
-  ({ spawnEnemy } = await server.ssrLoadModule('/src/systems/spawner.ts'));
+  ({ spawnEnemy, updateSpawner } = await server.ssrLoadModule('/src/systems/spawner.ts'));
   ({ BAL } = await server.ssrLoadModule('/src/data/balance.ts'));
   ({ featsOnBoss } = await server.ssrLoadModule('/src/systems/feats.ts'));
 });
@@ -206,6 +206,33 @@ test('boss aktu 3: HP zależy od obrażeń w duże cele, także po wznowieniu', 
   assert.ok(hp(run) > weak);
   run.bigDmg = run.bigTime = 0;
   assert.ok(hp(run) > weak);
+});
+
+test('boss: wznowienie walki nie zmienia jego maks. HP', () => {
+  const run = new Run('kestra', 'expedition');
+  run.expedition = newExpedition(0, 0, true);
+  const map = run.expedition.map;
+  run.expedition.path = map.map((row, i) => (i === map.length - 1 ? row.findIndex((n) => n?.kind === 'boss') : 0));
+  run.startLevel(1);
+  assert.ok(run.levelInfo.boss);
+  const e = spawnEnemy(run, 'boss', 150, 0), max = e.maxHp;
+  e.hp = max / 2;
+  // Dwa zapisy pod rząd (drugi przed pojawieniem się bossa), a potem powrót z dużo mocniejszym zestawem.
+  const fight = (easy) => {
+    const next = again(again(run));
+    next.easy = easy;
+    next.onBuildChanged();
+    next.powerMul = 200;
+    next.bigDmg = 1e9; next.bigTime = 10;
+    next.objectiveProgress = () => 1;
+    updateSpawner(next, 1 / 60);
+    return next.boss;
+  };
+  const b = fight(false);
+  assert.ok(Math.abs(b.maxHp / max - 1) < 1e-6, `maks. HP × ${b.maxHp / max}`);
+  assert.ok(Math.abs(b.hp / max - 0.5) < 0.01, `HP × ${b.hp / max}`);
+  // Tryb łatwy włączony między zapisem a powrotem nadal osłabia bossa.
+  assert.ok(Math.abs(fight(true).maxHp / max - (1 - BAL.easy.hp)) < 1e-6);
 });
 
 test('miniboss: zabity nie wraca po wznowieniu, żywy wraca (na Polowaniu z ułamkiem HP)', () => {

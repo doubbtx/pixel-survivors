@@ -178,8 +178,8 @@ export interface RunSnapshot {
   anvilLevel?: number;
   /** Umiejętności po ewolucji. */
   abilityEvo?: AbilitySlot[];
-  /** Postęp przerwanego poziomu (zapis w trakcie): czas, zabójstwa, elity, zdarzenia, HP bossa (ułamek). */
-  stage?: { time: number; hpLow?: number; kills: number; eliteT: number; nextEvent: number; bossHpFrac: number; nextBossAt?: number; revivesUsed?: number;
+  /** Postęp przerwanego poziomu (zapis w trakcie): czas, zabójstwa, elity, zdarzenia, HP bossa (ułamek i maksimum bez premii `enemyHp`). */
+  stage?: { time: number; hpLow?: number; kills: number; eliteT: number; nextEvent: number; bossHpFrac: number; bossMaxHp?: number; nextBossAt?: number; revivesUsed?: number;
     feat?: Run['feat']; killTimes?: number[]; bossElapsed?: number;
     timers?: Record<AbilitySlot, { cd: number; activeT: number }>; iframes?: number;
     /** Premie poziomu (błogosławieństwo, obóz, kapliczki, Moc run); `t` null = do końca poziomu (JSON nie zapisuje Infinity). */
@@ -510,6 +510,8 @@ export class Run {
   goldSlimeT = 0;
   /** HP bossa po wznowieniu przerwanego poziomu (ułamek; 1 = pełne). */
   bossHpFrac = 1;
+  /** Maks. HP bossa z zapisu, bez premii `enemyHp` (tryb łatwy można włączyć przed wznowieniem); 0 = policz od nowa. */
+  bossMaxHp = 0;
   // Czas poprzednich części walki do wyczynu, bez przesuwania animacji i ataków bossa.
   bossElapsed = 0;
   /** Najniższy ułamek HP na tej mapie (dziennik runów). */
@@ -694,6 +696,7 @@ export class Run {
     this.dungeon = null;
     // HP bossa z zapisu dotyczy tylko bieżącego poziomu (fromSnapshot ustawia je po startLevel).
     this.bossHpFrac = 1;
+    this.bossMaxHp = 0;
     this.bossElapsed = 0;
     this.resetMushinWindow();
     this.shrineT = BAL.events.shrineEvery * 0.5;
@@ -2497,7 +2500,8 @@ export class Run {
       abilityEvo: (Object.keys(ab) as AbilitySlot[]).filter((k) => ab[k].def.evolved),
       stage: inProgress ? {
         time: this.time, hpLow: this.hpLow, kills: this.levelKills, eliteT: this.eliteT, nextEvent: this.nextEvent,
-        bossHpFrac: this.boss && !this.dungeon ? this.boss.hp / this.boss.maxHp : this.bossHpFrac, nextBossAt: this.nextBossAt,
+        bossHpFrac: this.boss && !this.dungeon ? this.boss.hp / this.boss.maxHp : this.bossHpFrac,
+        bossMaxHp: this.boss && !this.dungeon ? this.boss.maxHp / (1 + this.flag('enemyHp')) : this.bossMaxHp, nextBossAt: this.nextBossAt,
         revivesUsed: this.revivesUsed,
         feat: { ...this.feat }, killTimes: [...this.killTimes],
         bossElapsed: this.bossElapsed + (this.boss && !this.dungeon ? this.boss.age : 0),
@@ -2604,6 +2608,7 @@ export class Run {
       run.eliteT = s.stage.eliteT;
       run.nextEvent = s.stage.nextEvent;
       run.bossHpFrac = s.stage.bossHpFrac;
+      run.bossMaxHp = s.stage.bossMaxHp ?? 0;
       run.nextBossAt = s.stage.nextBossAt ?? BAL.endlessBossEvery;
       run.revivesUsed = s.stage.revivesUsed ?? 0;
       run.bossElapsed = s.stage.bossElapsed ?? 0;

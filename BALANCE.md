@@ -137,7 +137,8 @@ Wiersze Niedzielnego mierzono przy `actDmg` aktu 3 = 1.0 (zwykły) i 1.4 (łatwy
 Pewny jest wzrost przejść aktu 2 (różnica na 112 parach, 95%: 1 do 22 bez Rozwoju, 1 do 19 z Rozwojem). Różnice w akcie 3 mieszczą się w przypadku.
 
 - **Start:** boss aktu 1 w pierwszej wyprawie, 336 wypraw na wersję (ziarna 300-311, cztery typy graczy): rozstęp między bohaterami spadł
-  z 31 do 17 punktów (Kestra 23% → 38%, Borgun 42%, Takezo 38%, Morwen 54%). Cel to 15 punktów: blisko, nietrafiony.
+  z 31 do 17 punktów (Kestra 23% → 38%, Borgun 42%, Takezo 38%, Morwen 54%). Przy równych bohaterach sam przypadek daje na tej próbie ok. 19 punktów
+  (95%: do 29), więc 17 to już tyle, ile da się zmierzyć. Cel 15 punktów wymagałby kilku razy większej próby.
 - **Kwas Ropuchy** (`leapLife`) trafia o ok. 45% rzadziej i Ropucha wypadła z czołówki zabójców Niedzielnego. Topielec bez zmian: Ekspert obrywa
   od niego kilka razy rzadziej niż Początkujący, czyli nagradza uniki.
 - **Tryb łatwy** to dla Niedzielnego właściwa droga przez akt 2. Gra proponuje go po dwóch wczesnych porażkach.
@@ -147,3 +148,24 @@ Pewny jest wzrost przejść aktu 2 (różnica na 112 parach, 95%: 1 do 22 bez Ro
 - **Kestra nie kończy aktu 3:** wygrane / wejścia w obu próbach Eksperta: Kestra 1/18, Borgun 10/26, Ignara 3/16, Morwen 7/19, Vesper 16/27, Aurel 5/12, Takezo 5/20.
   Jako jedyna nie ma tarczy, leczenia ani sług.
 - **Akt 4** na śmiertelnych graczach (pierwszy pomiar, przy `actDmg` 1.4): z 10 wejść Eksperta 7 ukończonych, boss 13-70 s.
+
+# Ekspedycja 0.73: tarcza Kestry
+
+Pełna Celność daje Kestrze tarczę 6% maks. HP, łącznie do 18% (`BAL.resource.focus`). Ekspert, ziarna 100-107 i 200-207, bez Rozwoju i z 2500 esencji,
+32 pary wypraw Kestry. Liczby pozostałych bohaterów w tabelach niżej są z 0.69:
+0.70-0.72 nie zmieniły zasad ani balansu, tylko poprawka kamery z 0.72 zmienia przebieg pojedynczych wypraw.
+
+| Kestra 0.69 → 0.73 | Przechodzi akt 1 | Przechodzi akt 2 | Kończy akt 3 |
+|---|---:|---:|---:|
+| 32 wyprawy | 26 → 29 | 18 → 21 | 1 → 6 |
+
+Pewny jest wzrost w akcie 3 (95%: 2 do 9). Start się nie zmienił: boss aktu 1 w 17 z 48 pierwszych wypraw, wcześniej w 18.
+
+Porównanie z 0.66 **tymi samymi modelami graczy** (0.66 uruchomiona z `src/dev/players.ts` z 0.69):
+
+| | 0.66 | 0.73 |
+|---|---:|---:|
+| Rozstęp bohaterów na bossie aktu 1 (336 wypraw) | 33 pkt (Ignara 23%, Aurel 56%) | 19 pkt (Kestra 35%, Morwen 54%) |
+| Ekspert kończy akt 3 w pierwszej wyprawie (112 wypraw) | 40 (36%) | 17 (15%) |
+
+Wcześniejsze „62 → 19 punktów” pochodziło z 24 wypraw na bohatera i modeli, które nie widziały części ataków. Nie używaj go do porównań.

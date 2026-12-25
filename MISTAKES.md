@@ -21,6 +21,12 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 - **Przyczyna:** `recomputeStats` dodaje HP, gdy rośnie maksimum, a wczytanie nakłada premie od nowa.
 - **Zasada:** HP z zapisu ustawiaj na końcu `fromSnapshot`, po wszystkich premiach.
 
+### Wznowienie zmieniało maks. HP bossa (0.73)
+- **Objaw:** po każdym „Zapisz i wyjdź” w walce boss miał inne maks. HP (w teście wyprawy 8,6 → 12,7 → 54,9 mln) i walka nie miała końca.
+- **Przyczyna:** zapis trzymał tylko ułamek HP, a maksimum liczyło się od nowa z chwilowej siły zestawu (`powerMul`, `bigDps`).
+- **Zasada:** ułamek w zapisie wystarcza tylko wtedy, gdy całość po wczytaniu wyjdzie taka sama. Inaczej zapisz też całość.
+  Wynik „przerwany” z `full.cjs` sprawdź do końca, zanim uznasz go za skutek nietykalnego bota.
+
 ### `Infinity` nie przetrwa JSON
 - Zapisuje się jako `null`. Premie „do końca poziomu” (`Buff.t = Infinity`) zamieniaj jawnie w obie strony. Test musi przechodzić
   przez `JSON.stringify`, bo samo `fromSnapshot(toSnapshot())` tego nie wykryje.

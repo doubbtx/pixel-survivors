@@ -170,9 +170,11 @@ export function updateSpawner(run: Run, dt: number): void {
     freeSlot(run);
     const [x, y] = ringPos(run, rng.range(0, Math.PI * 2), 150);
     const b = spawnEnemy(run, 'boss', x, y);
-    // Wznowiony poziom: boss wraca z HP z zapisu.
-    if (b && run.bossHpFrac < 1) b.hp = b.maxHp * Math.max(0.05, run.bossHpFrac);
+    // Wznowiony poziom: boss wraca z HP z zapisu (maksimum liczone od nowa rosło z chwilową siłą zestawu).
+    if (b && run.bossMaxHp > 0) b.maxHp = run.bossMaxHp * (1 + run.flag('enemyHp'));
+    if (b) b.hp = b.maxHp * Math.max(0.05, run.bossHpFrac);
     run.bossHpFrac = 1;
+    run.bossMaxHp = 0;
     // Zwykli wrogowie uciekają przed bossem: arena należy do niego i jego wzorów pocisków (elity zostają).
     for (const e of run.enemies.items) {
       if (e.dead || e.boss || e.elite) continue;
