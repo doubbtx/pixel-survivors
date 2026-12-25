@@ -12,7 +12,7 @@ import {
 import type { Run } from '../game/run';
 import { fmt, hpText } from '../util/format';
 import { panel, inside, hovered, button, ember, namedLines, drawTip, Scroll } from './widgets';
-import { hintShowing, type HintBox } from './hints';
+import { hintHeight, type HintBox } from './hints';
 import { nodeBrief, type BriefLine, type NodeBrief } from './node-brief';
 import { CHUNK, groundChunk, groundBase, groundFrame } from '../gfx/ground';
 import { tr } from '../core/i18n';
@@ -24,8 +24,6 @@ import { tr } from '../core/i18n';
 const NODE = 21, FAR = 16;
 /** Kolumna mapy (x, szerokość) i lista (x, y, szerokość, dół). */
 const MAP_X = 4, MAP_W = 150, LIST_X = 160, LIST_Y = 28, LIST_W = W - LIST_X - 4, LIST_BOTTOM = H - 30, ROW_GAP = 4;
-/** Miejsce na podpowiedź pod listą (rozwinięty wiersz jest wtedy niższy). */
-const HINT_ROOM = 40;
 /** Wysokość wiersza zwiniętego. */
 const SLIM_H = 44;
 const GO_BTN = [LIST_X, H - 26, LIST_W, 22] as const;
@@ -120,7 +118,7 @@ export class ExpeditionMapView {
   private rowRect(i: number): [number, number] {
     const n = this.peek ? 1 : this.lanes.length, top = tierOpen(this.run.expedition!) ? LIST_Y + 18 : LIST_Y;
     // Dużo wierszy: zwinięte niższe, żeby rozwinięty pokazał choć cel i ryzyko.
-    const slim = n > 3 ? 32 : SLIM_H, sel = this.peek ? 0 : this.sel, wide = Math.min(118, LIST_BOTTOM - (hintShowing() ? HINT_ROOM : 0) - top - (n - 1) * (slim + ROW_GAP));
+    const slim = n > 3 ? 31 : SLIM_H, sel = this.peek ? 0 : this.sel, wide = Math.min(118, LIST_BOTTOM - hintHeight(LIST_W) - top - (n - 1) * (slim + ROW_GAP));
     return [top + i * (slim + ROW_GAP) + (i > sel ? wide - slim : 0), i === sel ? wide : slim];
   }
 

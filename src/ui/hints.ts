@@ -5,7 +5,7 @@ import { sfx } from '../core/audio';
 import type { SaveData } from '../core/save';
 import { panel } from './widgets';
 import { tile, UI } from './theme';
-import { hudScale } from '../core/input';
+import { hudScale, isTouch } from '../core/input';
 import { belowHud, hudGap } from './hud';
 
 /**
@@ -26,7 +26,8 @@ export const HINTS = {
   synergy: 'Synergy active! Tags and tiers: Pause (Esc) > Synergies.',
   augment: 'Augment (turkusowa karta) zmienia działanie broni, nie tylko liczby.',
   reaction: 'Reakcja żywiołów! Dwa różne żywioły na jednym wrogu dają dodatkowy efekt. Szczegóły w Pomocy.',
-  map: 'Pick the next map (click or arrows), then Travel (Enter). Point at later nodes to preview routes. Keys 1-4: difficulty of the act, more modifiers = bigger rewards.',
+  map: 'Pick the next map (click or arrows), then Travel (Enter).',
+  tiers: 'Keys 1-4: difficulty of the act. More modifiers = bigger rewards.',
   shop: 'Sklep: kup przedmioty i usługi. I otwiera ekwipunek (rozłóż zbędne przedmioty na złoto), K kowadło.',
   anvil: 'Kowadło: Kuźnia ulepsza przedmioty do +15 za złoto i materiały, ale może się nie udać. Przekuwanie kosztuje odłamki.',
   unique: 'Unikat! Ma stały efekt, który łamie zasady gry, zwykle za jakąś cenę. Nie da się go przekuć. Trafia do kolekcji.',
@@ -54,7 +55,7 @@ export interface HintBox { x: number; y: number; w: number; up?: boolean }
 const CALM = ['levelup', 'cards', 'map'];
 const HINT_SCREEN: Partial<Record<HintId, string[]>> = {
   levelup: ['levelup'], augment: ['levelup'], fusion: ['levelup'], loot: ['loot'], unique: ['loot'], cards: ['cards'],
-  power: ['power'], map: ['map'], shop: ['shop'], anvil: ['anvil'],
+  power: ['power'], map: ['map'], tiers: ['map'], shop: ['shop'], anvil: ['anvil'],
   gear: ['loot', 'map'], reaction: CALM, synergy: CALM, secret: CALM,
 };
 const onScreen = (id: HintId, screen: string) => (HINT_SCREEN[id] ?? ['play']).includes(screen);
@@ -68,7 +69,8 @@ const TOUCH_TEXT: Partial<Record<HintId, string>> = {
   loot: 'New item: equip it or put it in the backpack. Pause (top right) > Equipment opens your gear at any time.',
   levelup: 'Tap a row to pick an upgrade. On the right: what it leads to. Buttons below: reroll, skip, banish.',
   shop: 'Shop: tap an offer to see it, tap again to buy. Equipment: sell spare items for gold.',
-  map: 'Tap a map on the list, then Travel. Tap later nodes to preview routes. Buttons above the list set the difficulty of the act: more modifiers = bigger rewards.',
+  map: 'Tap a map on the list, then Travel.',
+  tiers: 'Buttons above: difficulty of the act. More modifiers = bigger rewards.',
   gear: 'Better loot is equipped automatically (Settings > General). The Best gear button in the backpack checks everything; items you take off yourself stay off.',
   synergy: 'Synergy active! Tags and tiers: Pause (top right) > Synergies.',
   resource: 'The bar under HP is your hero resource. Every hero gains and spends it differently, see Help in the pause menu (top right).',
@@ -77,11 +79,15 @@ const TOUCH_TEXT: Partial<Record<HintId, string>> = {
 const SHOW = 6;
 /** W walce krócej: ramka leży na polu bitwy. */
 const SHOW_PLAY = 5;
-/** Podpowiedź jest teraz na ekranie: nakładki chowają wtedy linię klawiszy i przyciski podglądu, w których miejscu stoi ramka. */
-let showing = false;
-export const hintShowing = (): boolean => showing;
+/** Podpowiedź na ekranie: nakładki chowają wtedy linię klawiszy i przyciski podglądu, w których miejscu stoi ramka. */
+let showing: HintId | null = null;
+export const hintShowing = (): boolean => !!showing;
 /** Wielkość tekstu podpowiedzi (mniejsza niż zwykły tekst: podpowiedź nie może zasłaniać gry). */
 const HINT_SCALE = 0.85;
+const hintLines = (id: HintId, w: number, touch: boolean): string[] => wrapText((touch && TOUCH_TEXT[id]) || HINTS[id], (w - 12) / HINT_SCALE);
+const boxHeight = (lines: string[]): number => 9 + lines.length * 9;
+/** Wysokość ramki podpowiedzi o szerokości `w` (0, gdy żadnej nie ma), żeby ekran zostawił jej tylko tyle miejsca, ile trzeba. */
+export const hintHeight = (w: number): number => (showing ? boxHeight(hintLines(showing, w, isTouch())) : 0);
 
 export class Hints {
   private queue: HintId[] = [];
@@ -102,21 +108,21 @@ export class Hints {
 
   /** `screen`: bieżący stan ekranu gry; pokazywane są tylko podpowiedzi do niego (inne czekają w kolejce). */
   update(dt: number, screen: string): void {
-    showing = false;
+    showing = null;
     if (this.cur && !onScreen(this.cur, screen)) {
       // Podpowiedź nie pasuje do ekranu: wraca na początek kolejki.
       this.queue.unshift(this.cur);
       this.cur = null;
     }
     if (this.cur) { this.t -= dt; if (this.t <= 0) this.cur = null; }
-    showing = !!this.cur && this.save.settings.hints;
+    const { hints } = this.save.settings;
     const i = this.queue.findIndex((id) => onScreen(id, screen));
     if (!this.cur && i >= 0) {
       this.cur = this.queue.splice(i, 1)[0];
       this.t = this.shown = screen === 'play' ? SHOW_PLAY : SHOW;
-      showing = this.save.settings.hints;
       sfx.play('hover');
     }
+    showing = hints ? this.cur : null;
   }
 
   /** Gracz już działa (np. wybiera węzeł mapy): podpowiedź wygasa, gdy była na ekranie co najmniej sekundę. */
@@ -156,8 +162,7 @@ export class Hints {
     const b = box ?? (touch ? { x: tx, y: 52, w: Math.min(192, hudGap(52)[1] - UI.gap - tx) }
       : k > 1 ? { x: 232, y: H - UI.edge - (UI.ability + 4) * k - 2, w: W - 240, up: true }
       : { x: (W - 240) / 2, y: H - UI.edge - UI.ability - 8, w: 240, up: true });
-    const lines = wrapText((touch && TOUCH_TEXT[this.cur]) || HINTS[this.cur], (b.w - 12) / HINT_SCALE);
-    const h = 9 + lines.length * 9, y = b.up ? b.y - h : !box && touch ? belowHud(b.x, b.x + b.w, b.y, h) : b.y;
+    const lines = hintLines(this.cur, b.w, touch), h = boxHeight(lines), y = b.up ? b.y - h : !box && touch ? belowHud(b.x, b.x + b.w, b.y, h) : b.y;
     return { x: b.x, y, w: b.w, h, lines };
   }
 }
