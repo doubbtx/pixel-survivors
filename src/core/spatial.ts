@@ -48,17 +48,29 @@ export class SpatialHash<T extends { x: number; y: number }> {
     this.head[k] = idx;
   }
 
-  /** Wypełnia `out` kandydatami z komórek pokrywających kwadrat (x±r, y±r). Zwraca `out`. */
-  query(x: number, y: number, r: number, out: T[]): T[] {
-    out.length = 0;
-    const c = this.cell;
-    const span = Math.min(this.mask, Math.ceil((2 * r) / c) + 1);
+  /**
+   * Wpisuje do `out` kandydatów z komórek pokrywających kwadrat (x±r, y±r) i zwraca ich liczbę. Długość `out` rośnie, ale nigdy
+   * nie maleje (skracanie tablicy zwalnia jej pamięć i co zapytanie rosła od nowa): czytaj tylko pierwsze n pozycji.
+   */
+  query(x: number, y: number, r: number, out: T[]): number {
+    const c = this.cell, mask = this.mask, bits = this.bits, head = this.head, next = this.next, objs = this.objs;
+    const span = Math.min(mask, Math.ceil((2 * r) / c) + 1);
     const x0 = Math.floor((x - r) / c), y0 = Math.floor((y - r) / c);
-    for (let cy = y0; cy <= y0 + span && cy <= Math.floor((y + r) / c); cy++) {
-      for (let cx = x0; cx <= x0 + span && cx <= Math.floor((x + r) / c); cx++) {
-        for (let i = this.head[this.key(cx, cy)]; i !== -1; i = this.next[i]) out.push(this.objs[i]);
+    const x1 = Math.min(x0 + span, Math.floor((x + r) / c)), y1 = Math.min(y0 + span, Math.floor((y + r) / c));
+    let n = 0;
+    for (let cy = y0; cy <= y1; cy++) {
+      const row = (cy & mask) << bits;
+      for (let cx = x0; cx <= x1; cx++) {
+        for (let i = head[row | (cx & mask)]; i !== -1; i = next[i]) out[n++] = objs[i];
       }
     }
+    return n;
+  }
+
+  /** Jak `query`, ale jako nowa lista (do filtrowania i sortowania, poza gorącymi pętlami). */
+  list(x: number, y: number, r: number): T[] {
+    const out: T[] = [];
+    this.query(x, y, r, out);
     return out;
   }
 }

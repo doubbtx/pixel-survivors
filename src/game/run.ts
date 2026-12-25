@@ -328,6 +328,8 @@ export class Run {
   readonly qb: Enemy[] = [];
   /** Stos buforów dla enemiesInCircle — zapytania mogą się zagnieżdżać (wybuch w callbacku). */
   private qStack: Enemy[][] = [];
+  /** Szanse na żywioły przy trafieniu (flagi `elemChance.*` w kolejności ELEMENT_LIST), liczone w `indexEffects`. */
+  private elemChance: number[] = [];
   private qDepth = 0;
   /** Zaplanowane akcje (opóźnione efekty kart). */
   private timers: { t: number; fn: () => void }[] = [];
@@ -746,6 +748,9 @@ export class Run {
     this.showBanner(this.expedition ? this.levelInfo.name : `Poziom ${depth}: ${this.levelInfo.name}`);
     if (this.levelInfo.biome === VOID_BIOME && !this.expedition) this.showBanner('Sekretny biom: Pustka! Bez leczenia, podwójny łup');
     if (this.levelInfo.dungeon) enterDungeon(this, this.levelInfo.dungeonKind ?? 'portal');
+    // Kamera od razu na graczu: bez tego pierwsza klatka mapy rysowała się tam, gdzie skończyła się poprzednia.
+    this.camX = this.player.x - VIEW_W / 2;
+    this.camY = this.player.y - VIEW_H / 2;
   }
 
   /**
@@ -1071,6 +1076,7 @@ export class Run {
     }
     // Tryb łatwy (Ustawienia): ułamek całości, na końcu. Odejmowany od sumy premii znikał w akcie 3 (-25% obrażeń zamiast -40%).
     if (this.easy) for (const [k, cut] of [['enemyDmg', BAL.easy.dmg], ['enemyHp', BAL.easy.hp]] as const) this.flags[k] = (1 + (this.flags[k] ?? 0)) * (1 - cut) - 1;
+    this.elemChance = ELEMENT_LIST.map((k) => this.flag(`elemChance.${k}`));
     // Pierwsze przeliczenie (start / wczytanie zapisu) nie ogłasza progów.
     if (newTiers.length && this.synReady) { this.showBanner(`Synergia: ${newTiers.join(', ')}!`); sfx.play('levelup'); }
     this.synReady = true;
@@ -1773,7 +1779,7 @@ export class Run {
       const el = this.augElem.get(src) ?? SRC_ELEMENT[src];
       if (el) this.applyElement(e, el, eb * (1 + (this.srcElem.get(src) ?? 0)));
       // Karty i super-bonusy: szansa na żywioł przy trafieniu, krytyki porażają.
-      for (const k of ELEMENT_LIST) if (!e.dead && this.flag(`elemChance.${k}`) > 0 && rng.chance(this.flag(`elemChance.${k}`))) this.applyElement(e, k, eb);
+      for (let i = 0; i < ELEMENT_LIST.length; i++) if (!e.dead && this.elemChance[i] > 0 && rng.chance(this.elemChance[i])) this.applyElement(e, ELEMENT_LIST[i], eb);
       const any = this.flag('elemChance.any');
       if (any > 0 && !e.dead && rng.chance(any)) this.applyElement(e, rng.pick(ELEMENT_LIST), eb);
       if (crit && this.flag('critShock') > 0 && !e.dead) this.applyElement(e, 'lightning', eb);
@@ -2273,9 +2279,9 @@ export class Run {
    * i wywołuje `fn` dla każdego trafionego.
    */
   enemiesInCircle(x: number, y: number, r: number, fn: (e: Enemy) => void): void {
-    const cand = this.hash.query(x, y, r + 16, (this.qStack[this.qDepth] ??= []));
+    const cand = (this.qStack[this.qDepth] ??= []), n = this.hash.query(x, y, r + 16, cand);
     this.qDepth++;
-    for (let i = 0; i < cand.length; i++) {
+    for (let i = 0; i < n; i++) {
       const e = cand[i];
       if (e.dead) continue;
       const rr = r + e.radius;
@@ -2286,10 +2292,10 @@ export class Run {
   }
 
   nearestEnemy(x: number, y: number, maxR: number, exclude?: number[]): Enemy | null {
-    const cand = this.hash.query(x, y, maxR, this.qb);
+    const cand = this.qb, n = this.hash.query(x, y, maxR, cand);
     let best: Enemy | null = null;
     let bd = maxR * maxR;
-    for (let i = 0; i < cand.length; i++) {
+    for (let i = 0; i < n; i++) {
       const e = cand[i];
       if (e.dead || (exclude && exclude.includes(e.uid))) continue;
       const d = (e.x - x) ** 2 + (e.y - y) ** 2;

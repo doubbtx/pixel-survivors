@@ -12,6 +12,11 @@ const LUMA = PAL.map((hex) => {
   const v = parseInt(hex.slice(1), 16);
   return Math.min(0.999, (0.3 * (v >> 16) + 0.59 * ((v >> 8) & 255) + 0.11 * (v & 255)) / 255 * 1.25);
 });
+/** Kolory palety jako piksele ImageData (kolejność bajtów RGBA w pamięci little-endian). */
+const ABGR = PAL.map((hex) => {
+  const v = parseInt(hex.slice(1), 16);
+  return (0xff000000 | ((v & 255) << 16) | (v & 0xff00) | (v >> 16)) >>> 0;
+});
 const KEEP = new Set<number>([C.black, C.white, C.skin, C.tan, C.peach]);
 
 /** Ciemniejszy i jaśniejszy odcień tego samego koloru w palecie (światło krawędzi i kolorowy obrys w stylu 32-bit). */
@@ -205,9 +210,10 @@ export class Painter {
 
   /** Wypełniony wielokąt (test środka piksela obrazu). */
   poly(pts: [number, number][], c: number): this {
-    const r = this.res, ys = pts.map((p) => p[1]);
+    const r = this.res, xs = pts.map((p) => p[0]), ys = pts.map((p) => p[1]);
+    const left = Math.max(0, Math.floor(Math.min(...xs) * r)), right = Math.min(this.fw - 1, Math.ceil(Math.max(...xs) * r));
     for (let fy = Math.floor(Math.min(...ys) * r); fy <= Math.ceil(Math.max(...ys) * r); fy++) {
-      for (let fx = 0; fx < this.fw; fx++) {
+      for (let fx = left; fx <= right; fx++) {
         let inside = false;
         const px = (fx + 0.5) / r, py = (fy + 0.5) / r;
         for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
@@ -249,8 +255,8 @@ export class Painter {
     const r = this.res, xs = pts.map((p) => p[0] * r), ys = pts.map((p) => p[1] * r);
     const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     const mask = new Painter(this.w, this.h, r).poly(pts, 0);
-    for (let fy = 0; fy < this.fh; fy++) {
-      for (let fx = 0; fx < this.fw; fx++) {
+    for (let fy = Math.max(0, Math.floor(y0)); fy <= Math.min(this.fh - 1, Math.ceil(y1)); fy++) {
+      for (let fx = Math.max(0, Math.floor(x0)); fx <= Math.min(this.fw - 1, Math.ceil(x1)); fx++) {
         if (mask.at(fx, fy) < 0) continue;
         const edge = mask.at(fx + 1, fy) < 0 || mask.at(fx, fy + 1) < 0;
         const t = 1 - (((fx - x0) / Math.max(1, x1 - x0)) * 0.45 + ((fy - y0) / Math.max(1, y1 - y0)) * 0.55);
@@ -313,17 +319,20 @@ export class Painter {
     return this;
   }
 
+  /** Zamiana wybranych kolorów na inne (odmiany wrogów): klucz = kolor, wartość = nowy kolor; reszta zostaje. */
+  swap(map: Record<number, number>): this {
+    for (let i = 0; i < this.d.length; i++) this.d[i] = map[this.d[i]] ?? this.d[i];
+    return this;
+  }
+
   /** Obraz w pikselach obrazu (w·res × h·res); `canvasRes` zwraca jego `res` (rozmiar logiczny = obraz / res). */
   canvas(): HTMLCanvasElement {
     const c = document.createElement('canvas');
     c.width = this.fw;
     c.height = this.fh;
-    const g = c.getContext('2d')!;
-    for (let i = 0; i < this.d.length; i++) {
-      if (this.d[i] < 0) continue;
-      g.fillStyle = PAL[this.d[i]];
-      g.fillRect(i % this.fw, Math.floor(i / this.fw), 1, 1);
-    }
+    const g = c.getContext('2d')!, img = g.createImageData(this.fw, this.fh), px = new Uint32Array(img.data.buffer);
+    for (let i = 0; i < this.d.length; i++) if (this.d[i] >= 0) px[i] = ABGR[this.d[i]];
+    g.putImageData(img, 0, 0);
     RES.set(c, this.res);
     return c;
   }

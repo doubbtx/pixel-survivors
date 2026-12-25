@@ -1,4 +1,4 @@
-import { PAL } from '../core/palette';
+import { C, PAL } from '../core/palette';
 import type { Biome } from '../data/levels';
 
 /**
@@ -11,7 +11,8 @@ import type { Biome } from '../data/levels';
  * bez kolizji.
  */
 export const CHUNK = 192;
-const CACHE_MAX = 40;
+/** Limit gotowych kawałków w pamięci (przy gęstości 2 jeden to 0,6 MB). */
+export const CACHE_MAX = 40;
 
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
@@ -98,6 +99,9 @@ interface Job {
   fRow: number;
   img: ImageData;
   row: number;
+  /** Płótno kawałka, na którym powstają źdźbła i kamyki, i ich następny rząd. */
+  out: CanvasRenderingContext2D | null;
+  tuftRow: number;
 }
 const jobs = new Map<string, Job>();
 let budgetEnd = 0;
@@ -130,7 +134,7 @@ export function groundChunk(b: Biome, seed: number, cx: number, cy: number, res:
   let job = jobs.get(key);
   if (!job) {
     const size = CHUNK * res;
-    job = { b, seed, wx: cx * CHUNK, wy: cy * CHUNK, res, F: Array.from({ length: 5 }, () => new Float32Array(FN * FN)), fRow: 0, img: new ImageData(size, size), row: 0 };
+    job = { b, seed, wx: cx * CHUNK, wy: cy * CHUNK, res, F: Array.from({ length: 5 }, () => new Float32Array(FN * FN)), fRow: 0, img: new ImageData(size, size), row: 0, out: null, tuftRow: 0 };
     jobs.set(key, job);
   }
   const done = work(job);
@@ -215,28 +219,38 @@ function work(job: Job): HTMLCanvasElement | null {
     if ((fy & 7) === 7 && performance.now() >= budgetEnd) return null;
   }
   // Rzadkie źdźbła i kamyki (spokojnie, w skupiskach): tylko na trawie (pola z siatki, bez ponownego liczenia szumu).
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = size;
-  const g = cv.getContext('2d')!;
-  g.putImageData(job.img, 0, 0);
-  g.scale(res, res);
-  const step = 6;
-  for (let j = 0; j < CHUNK; j += step) for (let i = 0; i < CHUNK; i += step) {
-    const x = wx + i, y = wy + j, r = hash(Math.floor(x / step), Math.floor(y / step), seed + 31);
-    const dense = noise(x / 40, y / 40, seed + 37);
-    if (r > 0.25 + (1 - dense) * 0.9) continue;
-    const k = Math.round(j / FS) * FN + Math.round(i / FS);
-    if (D[k] > DIRT || Pv[k] > PAVE || Math.abs(Pa[k] - 0.5) < PATH * 1.4) continue;
-    const ox = i + hash(i, j, seed + 41) * step, oy = j + hash(j, i, seed + 43) * step;
-    if (r < 0.03) {
-      g.fillStyle = PAL[b.stone[1]]; g.fillRect(ox, oy, 2, 1.34);
-      g.fillStyle = PAL[b.stone[2]]; g.fillRect(ox, oy, 1.34, 0.67);
-    } else {
-      g.fillStyle = PAL[b.tuft[0]];
-      g.fillRect(ox, oy - 2, 1 / res, 2); g.fillRect(ox + 1, oy - 3, 1 / res, 3); g.fillRect(ox + 2, oy - 1.67, 1 / res, 1.67);
-      g.fillStyle = PAL[b.tuft[1]];
-      g.fillRect(ox + 1, oy - 3, 1 / res, 1 / res);
-    }
+  if (!job.out) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = size;
+    job.out = cv.getContext('2d')!;
+    job.out.putImageData(job.img, 0, 0);
+    job.out.scale(res, res);
+    if (performance.now() >= budgetEnd) return null;
   }
-  return cv;
+  const g = job.out;
+  // Czubek kępki: jaskrawy róż Pustki przygaszony, na czarnym tle wyglądał jak drobny czerwony pocisk.
+  const step = 6, tip = b.tuft[1] === C.hotpink ? C.pink : b.tuft[1];
+  while (job.tuftRow < CHUNK) {
+    const j = job.tuftRow;
+    job.tuftRow += step;
+    for (let i = 0; i < CHUNK; i += step) {
+      const x = wx + i, y = wy + j, r = hash(Math.floor(x / step), Math.floor(y / step), seed + 31);
+      const dense = noise(x / 40, y / 40, seed + 37);
+      if (r > 0.25 + (1 - dense) * 0.9) continue;
+      const k = Math.round(j / FS) * FN + Math.round(i / FS);
+      if (D[k] > DIRT || Pv[k] > PAVE || Math.abs(Pa[k] - 0.5) < PATH * 1.4) continue;
+      const ox = i + hash(i, j, seed + 41) * step, oy = j + hash(j, i, seed + 43) * step;
+      if (r < 0.03) {
+        g.fillStyle = PAL[b.stone[1]]; g.fillRect(ox, oy, 2, 1.34);
+        g.fillStyle = PAL[b.stone[2]]; g.fillRect(ox, oy, 1.34, 0.67);
+      } else {
+        g.fillStyle = PAL[b.tuft[0]];
+        g.fillRect(ox, oy - 2, 1 / res, 2); g.fillRect(ox + 1, oy - 3, 1 / res, 3); g.fillRect(ox + 2, oy - 1.67, 1 / res, 1.67);
+        g.fillStyle = PAL[tip];
+        g.fillRect(ox + 1, oy - 3, 1 / res, 1 / res);
+      }
+    }
+    if (performance.now() >= budgetEnd && job.tuftRow < CHUNK) return null;
+  }
+  return g.canvas;
 }

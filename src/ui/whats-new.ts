@@ -18,6 +18,23 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.72',
+    lines: [
+      "Less stutter when you enter a map: its ground and enemies are prepared while you choose the route. The longer you look at the map, the smoother the start.",
+      "Big crowds in acts 3 and 4 need less computing power, which should help most on slower phones and laptops.",
+      "Fixed: for a moment, a new map showed the spot where the previous one ended.",
+    ],
+  },
+  {
+    version: '0.71',
+    lines: [
+      "New art: three bosses and 18 other enemies are drawn from scratch, from the Swamp Queen to the Scorpion.",
+      "Slimes, bats, eyes and golems now look different in every biome.",
+      "Every biome has new plants, rocks and ruins, including two large landmarks you won't find anywhere else.",
+      "Explosions, chests and many weapon, passive and skill icons are redrawn. Meadow bushes and the Void no longer have small red dots that looked like enemy bullets.",
+    ],
+  },
+  {
     version: '0.70',
     lines: [
       "After a defeat you see what the enemy that killed you does and how to avoid it. The offer to turn on Easy mode no longer covers the run score.",
