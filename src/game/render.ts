@@ -1029,7 +1029,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   // Miga na biało tylko krąg, który zaraz trafi (wcześniej migały wszystkie naraz i nie było widać kolejności).
   for (const s of run.strikes) {
     const { col, R } = strikeLook(s), soon = s.t < STRIKE_SOON;
-    tellRing(r, X(s.x), Y(s.y), R, soon && !run.reduceFlash && run.step % 8 < 4 ? C.white : col, soon ? 1 : 0.75, soon);
+    tellRing(r, X(s.x), Y(s.y), R, soon && !run.reduceFlash && run.step % 8 < 4 ? C.white : col, soon ? 1 : 0.9, soon);
   }
   // Zapowiedź sytuacji: znaczniki w miejscach pojawienia się (w polu widzenia), krąg wokół gracza przy pierścieniach.
   if (run.situation) {
@@ -1216,7 +1216,7 @@ class TellAreas {
 /** Krąg uderzenia z ziemi: kolor, promień i postęp odliczania (0..1). */
 function strikeLook(s: Run['strikes'][number]): { col: number; R: number; k: number } {
   return {
-    col: s.seed ? C.lime : s.foe ? C.orange : C.cyan,
+    col: s.foe ? C.orange : C.cyan,
     R: (s.r ?? BAL.levelEvents.stormR) * ZOOM,
     k: Math.max(0, 1 - s.t / (s.seed ? BAL.biomeEnemies.mortarDelay : BAL.levelEvents.stormWarn)),
   };
