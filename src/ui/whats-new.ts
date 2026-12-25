@@ -18,6 +18,17 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.70',
+    lines: [
+      "After a defeat you see what the enemy that killed you does and how to avoid it. The offer to turn on Easy mode no longer covers the run score.",
+      "The tutorial ends right after its boss and takes you straight to picking a hero for your first Expedition.",
+      "The first map shows the whole reward. Difficulty levels appear once you unlock the second one.",
+      "Pause, menus and Collection: taller rows that are easier to hit. Build in the pause shows every passive and card in full.",
+      "Loot window: big buttons next to the item, and Salvage stands apart so you don't break an item by accident.",
+      "Fixed: the lost health number no longer covers the Combo and Banner timers, and the Travel button on the map is no longer in Polish.",
+    ],
+  },
+  {
     version: '0.69',
     lines: [
       "More weapons work in the finals: Star Hail, Gale Bow, Phoenix Staff, Shadow Fan and the arrow and staff hybrids now aim at bosses and elites first, with a 25% damage bonus against them (was 15%).",

@@ -1,5 +1,18 @@
-## Stan (wersja 0.69.0)
+## Stan (wersja 0.70.0)
 
+- 0.70.0: pierwsze 10 minut nowego gracza (audyt) oraz pauza, menu i Kolekcja w stylu „Duże wiersze”.
+  - Ekran śmierci: obrazek zabójcy i jego opis z bestiariusza (`BESTIARY`, bez odsłaniania wpisu; bossowie i zabójcy bez wpisu: nic).
+    Informacje płyną po kilka w wierszu (`infoRows`), niski panel podsumowania ma dwie kolumny.
+  - Samouczek: boss nie daje nagród ani nowej głębi (`Run.onBossKilled` przy `scripted`), podsumowanie po 1.4 s (`Tutorial.summary`)
+    zamyka tylko przycisk (`tutBtn`) albo Enter, potem `HeroSelect` Ekspedycji (Wstecz = menu, pierwsze 0.4 s bez kliknięć). Z zapisaną wyprawą: menu.
+  - Mapa: podpowiedź `map` w jednej linii, `tiers` osobno po odblokowaniu drugiej trudności; rząd trudności ukryty, dopóki jest jedna.
+  - Pauza: wiersze menu 20 px; Build = wiersze z pełnym opisem pasywek i kart (bez przypinania kliknięciem), Pakt obok aktu i czasu.
+  - Menu główne 18 px, ekran zapisu 22 px. Kolekcja: siatka kart 14 kolumn mieści się w oknie, wyższe wiersze Sekretów i Osiągnięć,
+    stan Wyczynu pod nazwą.
+  - Test układu obejmuje wszystkie zakładki Kolekcji (`COLL`) i pauzę z długim runem.
+  - Test układu: kroki `ok` (warunek na stanie), `has` / `no` (napis musi / nie może być) i `RAW NUMBER` (liczba bez zaokrąglenia).
+  - Łup: przyciski po prawej od karty (`LOOT_MENU`, wiersze 28 px, `Menu.boxed`), odstęp przed i za „Rozłóż”.
+  - Test układu: `LANGUAGE` = napis ze słowem, które słowniki znają tylko z drugiego języka.
 - 0.69.0: więcej dróg do aktu 3 (pomiary i nietrafione cele: BALANCE.md).
   - Osiem strzelających ewolucji i hybryd ma rolę `single`: najpierw boss i elity, premia 25%. Kestra 180 HP, Borgun 137 HP.
   - Kwas Ropuchy leci `leapLife` s, elitarny Kamikaze wybucha (`OWN_MOVES`), Paragon daje 2,5% za poziom (`paragonPct`).
