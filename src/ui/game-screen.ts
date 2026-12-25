@@ -50,7 +50,8 @@ import { grantUnlocks, grantDiscovery, discoveryCost, discoveryLeft, maxTier, un
 import { heroSkins } from '../data/pacts';
 import { FEAT_BY_ID } from '../data/feats';
 import { featsOnWin } from '../systems/feats';
-import { BESTIARY_BY_ID, loreBonus, loreMuls } from '../data/bestiary';
+import { BESTIARY, BESTIARY_BY_ID, loreBonus, loreMuls } from '../data/bestiary';
+import { ENEMIES } from '../data/enemies';
 import { BOSS_POWER_BY_ID } from '../data/enemies';
 import { WEAPON_BY_ID, WEAPONS, ROLE_BY_SRC, maxLevel } from '../data/weapons';
 import { SECRET_BY_ID } from '../data/secrets';
@@ -1232,10 +1233,21 @@ export class GameScreen implements Screen {
       const pct = Math.round((100 * k.share) / Math.max(1, k.recent));
       info.unshift([[tr(`Killed by: ${tr(k.src)} (${pct}% of the damage in the last ${HIT_LOG} s, ${k.hits} hits), last hit: ${tr(k.last)} -${fmt(Math.ceil(k.dmg))} HP`), C.salmon]]);
     }
-    for (const t of this.unlockedLines()) info.push([[t, C.lime]]);
-    info.forEach((row, i) => drawInfoRow(r, row, 69 + i * 10));
+    // Rada pod przyczyną śmierci: wygląd i opis wroga z bestiariusza (tylko wrogowie z wpisem; wpis bossów nie mówi, jak ich unikać).
+    const foe = k && BESTIARY.find((b) => b.id !== 'boss' && ENEMIES[b.id].name === k.src);
+    if (foe) info.splice(1, 0, [[foe.lore, C.white]]);
+    // Rada i propozycja trybu łatwego naraz: odblokowania w jednej linii, żeby panel nie zrobił się za niski.
+    for (const t of this.unlockedLines(foe && this.endMenu.items.length > 3 ? 1 : END_UNLOCK_LINES)) info.push([[t, C.lime]]);
+    let y = 69;
+    info.forEach((row, i) => {
+      // Wiersz z radą jest wyższy, bo stoi w nim obrazek wroga.
+      const tip = foe && i === 1;
+      if (tip) { y += 4; drawSprite(g, `${foe.sprite}@0`, W / 2 - textWidth(foe.lore) / 2 - 13, y + 5); }
+      drawInfoRow(r, row, y);
+      y += tip ? 14 : 10;
+    });
     // Panel zakładek zaczyna się tuż pod liniami informacji (bez pustego pasa, gdy ich nie ma).
-    this.endY = 88 + info.length * 10;
+    this.endY = y + 19;
     // Panel kończy się nad menu (propozycja trybu łatwego przesuwa menu w górę).
     this.endH = Math.min(END_BOTTOM, this.endMenu.y - 4) - this.endY;
     // Zakładki: obrażenia, wykres DPS, karta buildu (Tab / strzałki / klik).
@@ -1258,15 +1270,15 @@ export class GameScreen implements Screen {
   }
 
   /**
-   * Odblokowania runu na ekranie końca: najwyżej END_UNLOCK_LINES linie po całych nazwach, reszta jako „+N more”
+   * Odblokowania runu na ekranie końca: najwyżej `max` linii po całych nazwach, reszta jako „+N more”
    * (pełna lista w zakładce Highlights). Wcześniej jedna linia wychodziła poza ekran z obu stron (playtest 0.62).
    */
-  private unlockedLines(): string[] {
+  private unlockedLines(max: number): string[] {
     if (!this.unlockedRun.length) return [];
     const names = this.unlockedRun.map((u) => tr(u.name)), maxW = W - 24;
     const lines = [`${tr('Unlocked')}:`];
     for (let i = 0; i < names.length; i++) {
-      const last = lines.length === END_UNLOCK_LINES, rest = names.length - i - 1;
+      const last = lines.length === max, rest = names.length - i - 1;
       const cand = `${lines[lines.length - 1]} ${names[i]}${i < names.length - 1 ? ',' : ''}`;
       // W ostatniej linii zostaje miejsce na „+N more” (chyba że to ostatnia nazwa).
       const fits = textWidth(cand) + (last && rest ? textWidth(` ${tr(`+${rest} more`)}`) : 0) <= maxW;
