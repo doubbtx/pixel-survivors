@@ -1008,12 +1008,12 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   // Kręgi uderzeń z ziemi (pioruny burzy, Ostrzał bossa, moździerz Thornlinga): ciemny obszar, rosnące wypełnienie, obwódka.
   // Miga na biało tylko krąg, który zaraz trafi (wcześniej migały wszystkie naraz i nie było widać kolejności).
   for (const s of run.strikes) {
-    const sx = X(s.x), sy = Y(s.y), col = s.seed ? C.lime : s.foe ? C.orange : C.cyan, R = (s.r ?? BAL.levelEvents.stormR) * ZOOM;
+    const sx = X(s.x), sy = Y(s.y), col = s.seed ? C.red : s.foe ? C.orange : C.cyan, R = (s.r ?? BAL.levelEvents.stormR) * ZOOM;
     const k = Math.max(0, 1 - s.t / (s.seed ? BAL.biomeEnemies.mortarDelay : BAL.levelEvents.stormWarn));
     const soon = s.t < STRIKE_SOON;
     r.withAlpha(RD.tellShade, () => r.circle(sx, sy, R, C.black, true));
     r.withAlpha(soon ? 0.45 : 0.25, () => r.circle(sx, sy, R * k, col, true));
-    tellRing(r, sx, sy, R, soon && !run.reduceFlash && run.step % 8 < 4 ? C.white : col, soon ? 1 : 0.75);
+    tellRing(r, sx, sy, R, soon && !run.reduceFlash && run.step % 8 < 4 ? C.white : col, soon ? 1 : 0.9);
   }
   // Zapowiedź sytuacji: znaczniki w miejscach pojawienia się (w polu widzenia), krąg wokół gracza przy pierścieniach.
   if (run.situation) {

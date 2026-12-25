@@ -72,7 +72,7 @@ export function drawWeather(r: Renderer, biome: number, t: number, camX: number,
       for (let i = 0; i < 45; i++) {
         const [x, y] = pos(i, 0, 0, 0.25);
         const tw = Math.max(0, Math.sin(t * 1.3 + i * 2.7));
-        r.withAlpha(0.45 + 0.55 * tw, () => r.rect(x, y, 1.5, 1.5, i % 5 ? C.lgray : C.hotpink));
+        r.withAlpha(0.45 + 0.55 * tw, () => r.rect(x, y, 1.5, 1.5, i % 5 ? C.lgray : C.pink));
         if (tw > 0.95) r.withAlpha(0.5, () => { r.rect(x - 1.5, y, 4, 0.5, C.white); r.rect(x, y - 1.5, 0.5, 4, C.white); });
       }
       break;

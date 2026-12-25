@@ -1,4 +1,4 @@
-import { PAL } from '../core/palette';
+import { C, PAL } from '../core/palette';
 import type { Biome } from '../data/levels';
 
 /**
@@ -220,7 +220,8 @@ function work(job: Job): HTMLCanvasElement | null {
   const g = cv.getContext('2d')!;
   g.putImageData(job.img, 0, 0);
   g.scale(res, res);
-  const step = 6;
+  // Czubek kępki: jaskrawy róż Pustki przygaszony, na czarnym tle wyglądał jak drobny czerwony pocisk.
+  const step = 6, tip = b.tuft[1] === C.hotpink ? C.pink : b.tuft[1];
   for (let j = 0; j < CHUNK; j += step) for (let i = 0; i < CHUNK; i += step) {
     const x = wx + i, y = wy + j, r = hash(Math.floor(x / step), Math.floor(y / step), seed + 31);
     const dense = noise(x / 40, y / 40, seed + 37);
@@ -234,7 +235,7 @@ function work(job: Job): HTMLCanvasElement | null {
     } else {
       g.fillStyle = PAL[b.tuft[0]];
       g.fillRect(ox, oy - 2, 1 / res, 2); g.fillRect(ox + 1, oy - 3, 1 / res, 3); g.fillRect(ox + 2, oy - 1.67, 1 / res, 1.67);
-      g.fillStyle = PAL[b.tuft[1]];
+      g.fillStyle = PAL[tip];
       g.fillRect(ox + 1, oy - 3, 1 / res, 1 / res);
     }
   }

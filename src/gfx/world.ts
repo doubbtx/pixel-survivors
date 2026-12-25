@@ -162,7 +162,7 @@ export function prop(biome: number, k: number): Painter {
       () => {
         for (const [x, y, r] of [[6, 14.4, 4], [16, 14.2, 4.2], [11, 15, 4.4], [8, 10.6, 3.8], [14, 10.4, 3.9], [11, 8, 3.4]] as const) p.sphere(x, y, r, r * 0.86, RAMP.green);
         for (const [x, y] of [[5, 13], [9, 9.4], [13, 8.6], [15.6, 12.6], [10.4, 13.4], [7.2, 16.2]] as const) p.thin(x, y, x + 1, y - 0.6, C.lime).thin(x + 1, y - 0.6, x + 1.8, y, C.dgreen);
-        for (const [x, y] of [[8, 12], [13, 11.6], [17, 15], [11.6, 16], [10.6, 7]] as const) p.disc(x, y, 0.8, C.red).dot(x - 0.4, y - 0.4, C.salmon);
+        for (const [x, y] of [[8, 12], [13, 11.6], [17, 15], [11.6, 16], [10.6, 7]] as const) p.disc(x, y, 0.8, C.plum).dot(x - 0.4, y - 0.4, C.pink);
       },
       () => {
         for (const [x, h, c, m] of [[5.6, 6, C.yellow, C.orange], [11, 10, C.white, C.gold], [16.2, 7, C.salmon, C.yellow], [13.6, 4.4, C.white, C.gold]] as const) {
@@ -279,8 +279,8 @@ export function prop(biome: number, k: number): Painter {
         for (const [x0, k] of [[8, -1], [11, 0.3], [14, 1]] as const) {
           let x = x0, y = 18.4, a = -Math.PI / 2 + k * 0.25;
           const n = k === 0.3 ? 11 : 8;
-          for (let i = 0; i < n; i++) { p.disc(x, y, 1.3 - i * 0.09, i < 3 ? C.navy : C.plum); if (i % 2) p.thin(x, y, x + Math.cos(a + 1.5) * 2, y + Math.sin(a + 1.5) * 2, C.hotpink); x += Math.cos(a) * 1.3; y += Math.sin(a) * 1.3; a += k * 0.2; }
-          p.disc(x, y, 0.7, C.hotpink);
+          for (let i = 0; i < n; i++) { p.disc(x, y, 1.3 - i * 0.09, i < 3 ? C.navy : C.plum); if (i % 2) p.thin(x, y, x + Math.cos(a + 1.5) * 2, y + Math.sin(a + 1.5) * 2, C.pink); x += Math.cos(a) * 1.3; y += Math.sin(a) * 1.3; a += k * 0.2; }
+          p.disc(x, y, 0.7, C.pink);
         }
       },
       () => { p.poly([[2, 16.6], [7, 12.4], [11, 14.4], [15, 8.6], [20, 6], [16.4, 10.8], [12.4, 17], [7.8, 14.8]], C.navy).poly([[4, 15.8], [7.2, 13.2], [11.2, 15.2], [15.4, 9.4], [18, 7.6], [15.6, 11], [11.8, 16], [7.4, 14]], C.plum).thin(7.2, 13.6, 11.4, 15.4, C.pink).thin(11.4, 15.4, 15.6, 9.8, C.pink); },
