@@ -501,9 +501,12 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   const seen = (e: Enemy) => !e.dead && (e.dashT > 0 || (e.boss && e.actT > 0 && e.actT < BOSS_TELL)
     || vis(e.x, e.y, e.elite?.includes('commander') ? BAL.eliteTraits.auraR * ZOOM : 0));
   // Obszary trafienia zapowiadanych ataków leżą na ziemi, pod wszystkimi postaciami (0.69: rysowane nad nimi zakrywały bohatera).
-  tellQ.length = 0;
+  // Najpierw tania widoczność: w tłumie większość wrogów jest poza ekranem i dalej nic ich nie dotyczy.
+  tellQ.length = seenQ.length = 0;
   for (const e of run.enemies.items) {
-    if ((e.boss || TELL_KINDS.has(e.def.behavior) || (e.dashT > 0 && !e.hidden) || firesSoon(run, e)) && seen(e)) tellQ.push(e);
+    if (!seen(e)) continue;
+    seenQ.push(e);
+    if (e.boss || TELL_KINDS.has(e.def.behavior) || (e.dashT > 0 && !e.hidden) || firesSoon(run, e)) tellQ.push(e);
   }
   const areas = new TellAreas();
   for (const e of tellQ) {
@@ -677,8 +680,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   const crowdK = Math.max(run.fxDim, Math.min(1, Math.max(0, run.enemies.count / RD.markerCrowd * 2 - 1)));
   const stateA = run.playerFx === 'visible' ? 1 : 1 - (1 - STATE_CROWD_A) * crowdK;
   // Wrogowie (zapowiedzi ich ataków: wypełnienia narysowane wyżej, na ziemi, obrysy i linie niżej, nad efektami gracza).
-  for (const e of run.enemies.items) {
-    if (!seen(e)) continue;
+  for (const e of seenQ) {
     const ex = X(e.x), ey = Y(e.y);
     if (e.elite) r.circle(ex, ey + e.radius * ZOOM, e.radius * ZOOM * 1.2, run.blink(30, 15) ? C.yellow : C.orange);
     // Dowódca (R3): złoty pierścień aury.
@@ -1156,8 +1158,8 @@ function firesSoon(run: Run, e: Enemy): boolean {
 
 /** Zachowania wrogów z zapowiedzią ataku w drawTell (bossowie mają własną w drawBossTell). */
 const TELL_KINDS = new Set(['charger', 'orbiter', 'warden', 'leaper', 'burrow', 'flamer', 'sniper']);
-/** Wrogowie z możliwą zapowiedzią w tej klatce (zbierani w pętli wrogów, rysowani w warstwie zapowiedzi). */
-const tellQ: Enemy[] = [];
+/** Wrogowie do narysowania w tej klatce i ci z nich, którzy mogą mieć zapowiedź ataku. */
+const seenQ: Enemy[] = [], tellQ: Enemy[] = [];
 
 /** Krycie wypełnień zapowiedzi: duży obszar, odliczanie, zaraz trafi. */
 const FILL_FAINT = 0.12, FILL_WAIT = 0.25, FILL_SOON = 0.45;
