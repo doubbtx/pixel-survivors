@@ -498,6 +498,31 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
     }
   }
 
+  // Wróg do narysowania. Poza ekranem przechodzi dalej tylko z trwającą zapowiedzią ataku (linia celownika, szarży, zapowiedź
+  // bossa): zapowiedź sięga na ekran, a sprite po prostu przytnie płótno. Dowódca: liczy się zasięg jego aury, nie środek.
+  const seen = (e: Enemy) => !e.dead && (e.dashT > 0 || (e.boss && e.actT > 0 && e.actT < BOSS_TELL)
+    || vis(e.x, e.y, e.elite?.includes('commander') ? BAL.eliteTraits.auraR * ZOOM : 0));
+  // Obszary trafienia zapowiadanych ataków leżą na ziemi, pod wszystkimi postaciami (0.69: rysowane nad nimi zakrywały bohatera).
+  tellQ.length = 0;
+  for (const e of run.enemies.items) {
+    if ((e.boss || TELL_KINDS.has(e.def.behavior) || (e.dashT > 0 && !e.hidden) || firesSoon(run, e)) && seen(e)) tellQ.push(e);
+  }
+  const areas = new TellAreas();
+  for (const e of tellQ) {
+    drawTell(r, run, e, X(e.x), Y(e.y), areas);
+    if (e.boss && e.invuln <= 0) drawBossTell(r, run, e, X(e.x), Y(e.y), X(p.x), Y(p.y), areas);
+  }
+  for (const s of run.strikes) {
+    const { col, R, k } = strikeLook(s);
+    areas.circle(X(s.x), Y(s.y), R, C.black, RD.tellShade);
+    areas.circle(X(s.x), Y(s.y), R * k, col, s.t < STRIKE_SOON ? FILL_SOON : FILL_WAIT);
+  }
+  if (run.situation) {
+    const w = run.situation, k = 1 - w.t / situationWarn(run);
+    for (const s of w.spots) if (s.mark) areas.circle(X(p.x + s.dx), Y(p.y + s.dy), (s.key ? 9 : 7) * ZOOM * k, s.key ? C.yellow : C.red, FILL_WAIT);
+  }
+  areas.paint(r);
+
   // Teren: kolce, osłony (pęknięte poniżej połowy HP) i beczki (migają przed wybuchem).
   for (const t of run.terrain) {
     if (t.kind === 'swamp' || t.kind === 'ice' || !vis(t.x, t.y)) continue;
@@ -653,19 +678,13 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   // Tłum (0..1): liczba wrogów od połowy BAL.readability.markerCrowd albo przygaszanie ataków (dużo pocisków obok, boss).
   const crowdK = Math.max(run.fxDim, Math.min(1, Math.max(0, run.enemies.count / RD.markerCrowd * 2 - 1)));
   const stateA = run.playerFx === 'visible' ? 1 : 1 - (1 - STATE_CROWD_A) * crowdK;
-  // Wrogowie (zapowiedzi ataków zbierane do osobnej warstwy nad efektami gracza, rysowanej niżej).
-  tellQ.length = 0;
+  // Wrogowie (zapowiedzi ich ataków: wypełnienia narysowane wyżej, na ziemi, obrysy i linie niżej, nad efektami gracza).
   for (const e of run.enemies.items) {
-    // Wróg poza ekranem z trwającą zapowiedzią ataku (linia celownika, szarży, zapowiedź bossa) też przechodzi dalej:
-    // zapowiedź sięga na ekran, a sprite po prostu przytnie płótno (naraz zapowiada niewielu wrogów).
-    const tell = e.dashT > 0 || (e.boss && e.actT > 0 && e.actT < BOSS_TELL);
-    // Dowódca: liczy się zasięg jego aury, nie tylko środek.
-    if (e.dead || (!vis(e.x, e.y, e.elite?.includes('commander') ? BAL.eliteTraits.auraR * ZOOM : 0) && !tell)) continue;
+    if (!seen(e)) continue;
     const ex = X(e.x), ey = Y(e.y);
     if (e.elite) r.circle(ex, ey + e.radius * ZOOM, e.radius * ZOOM * 1.2, run.blink(30, 15) ? C.yellow : C.orange);
     // Dowódca (R3): złoty pierścień aury.
     if (e.elite?.includes('commander')) r.withAlpha(0.45, () => r.circle(ex, ey, BAL.eliteTraits.auraR * ZOOM, C.gold));
-    if (e.boss || TELL_KINDS.has(e.def.behavior) || (e.dashT > 0 && !e.hidden) || firesSoon(run, e)) tellQ.push(e);
     if (e.boss && e.invuln > 0 && !run.reduceFlash && run.step % 6 < 3) continue;
     if (e.hidden) {
       // Cień (R3): półprzezroczysta sylwetka i znacznik miejsca, w którym się pojawi.
@@ -1006,15 +1025,11 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
     drawTell(r, run, e, ex, ey);
     if (e.boss && e.invuln <= 0) drawBossTell(r, run, e, ex, ey, X(p.x), Y(p.y));
   }
-  // Kręgi uderzeń z ziemi (pioruny burzy, Ostrzał bossa, moździerz Thornlinga): ciemny obszar, rosnące wypełnienie, obwódka.
+  // Kręgi uderzeń z ziemi (pioruny burzy, Ostrzał bossa, moździerz Thornlinga): sam obrys, wypełnienie leży na ziemi.
   // Miga na biało tylko krąg, który zaraz trafi (wcześniej migały wszystkie naraz i nie było widać kolejności).
   for (const s of run.strikes) {
-    const sx = X(s.x), sy = Y(s.y), col = s.seed ? C.lime : s.foe ? C.orange : C.cyan, R = (s.r ?? BAL.levelEvents.stormR) * ZOOM;
-    const k = Math.max(0, 1 - s.t / (s.seed ? BAL.biomeEnemies.mortarDelay : BAL.levelEvents.stormWarn));
-    const soon = s.t < STRIKE_SOON;
-    r.withAlpha(RD.tellShade, () => r.circle(sx, sy, R, C.black, true));
-    r.withAlpha(soon ? 0.45 : 0.25, () => r.circle(sx, sy, R * k, col, true));
-    tellRing(r, sx, sy, R, soon && !run.reduceFlash && run.step % 8 < 4 ? C.white : col, soon ? 1 : 0.75);
+    const { col, R } = strikeLook(s), soon = s.t < STRIKE_SOON;
+    tellRing(r, X(s.x), Y(s.y), R, soon && !run.reduceFlash && run.step % 8 < 4 ? C.white : col, soon ? 1 : 0.75, soon);
   }
   // Zapowiedź sytuacji: znaczniki w miejscach pojawienia się (w polu widzenia), krąg wokół gracza przy pierścieniach.
   if (run.situation) {
@@ -1023,7 +1038,6 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
       if (!s.mark) continue;
       const sx = X(run.player.x + s.dx), sy = Y(run.player.y + s.dy), R = (s.key ? 9 : 7) * ZOOM;
       tellRing(r, sx, sy, R, pulse ? C.white : s.key ? C.yellow : C.red, 1);
-      r.withAlpha(0.2, () => r.circle(sx, sy, R * k, s.key ? C.yellow : C.red, true));
     }
     if (situationRing(w.id)) tellRing(r, px, py, (70 - 30 * k) * ZOOM, pulse ? C.white : C.red, 0.35 + 0.3 * k);
   }
@@ -1146,6 +1160,68 @@ const TELL_KINDS = new Set(['charger', 'orbiter', 'warden', 'leaper', 'burrow', 
 /** Wrogowie z możliwą zapowiedzią w tej klatce (zbierani w pętli wrogów, rysowani w warstwie zapowiedzi). */
 const tellQ: Enemy[] = [];
 
+/** Krycie wypełnień zapowiedzi: duży obszar, odliczanie, zaraz trafi. */
+const FILL_FAINT = 0.12, FILL_WAIT = 0.25, FILL_SOON = 0.45;
+
+/**
+ * Wypełnienia zapowiedzi z jednej klatki: jedna ścieżka na kolor i krycie, malowana raz. Pięć kręgów w tym samym miejscu
+ * wygląda jak jeden, a nie składa się w pełną plamę. Wszystkie kształty w tym samym kierunku (reguła nonzero: suma, bez dziur).
+ */
+class TellAreas {
+  private fills: { col: number; a: number; path: Path2D }[] = [];
+
+  private path(col: number, a: number): Path2D {
+    let f = this.fills.find((o) => o.col === col && o.a === a);
+    if (!f) this.fills.push(f = { col, a, path: new Path2D() });
+    return f.path;
+  }
+
+  circle(x: number, y: number, R: number, col: number, a: number): void {
+    this.oval(x, y, R, R, col, a);
+  }
+
+  oval(x: number, y: number, rx: number, ry: number, col: number, a: number): void {
+    const p = this.path(col, a);
+    p.moveTo(x + Math.max(0, rx), y);
+    p.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), 0, 0, Math.PI * 2);
+  }
+
+  fan(x: number, y: number, R: number, a0: number, a1: number, col: number, a: number): void {
+    const p = this.path(col, a);
+    p.moveTo(x, y);
+    p.arc(x, y, R, a0, a1);
+    p.closePath();
+  }
+
+  /** Pas o szerokości `w` od punktu do punktu. */
+  lane(x0: number, y0: number, x1: number, y1: number, w: number, col: number, a: number): void {
+    const p = this.path(col, a), d = Math.hypot(x1 - x0, y1 - y0) || 1, nx = (-(y1 - y0) / d) * (w / 2), ny = ((x1 - x0) / d) * (w / 2);
+    p.moveTo(x0 - nx, y0 - ny);
+    p.lineTo(x1 - nx, y1 - ny);
+    p.lineTo(x1 + nx, y1 + ny);
+    p.lineTo(x0 + nx, y0 + ny);
+    p.closePath();
+  }
+
+  /** Najpierw przyciemnienia (czerń), na nich kolory. */
+  paint(r: Renderer): void {
+    for (const dark of [true, false]) for (const f of this.fills) {
+      if ((f.col === C.black) !== dark) continue;
+      r.g.fillStyle = PAL[f.col];
+      r.withAlpha(f.a, () => r.g.fill(f.path));
+    }
+  }
+}
+
+/** Krąg uderzenia z ziemi: kolor, promień i postęp odliczania (0..1). */
+function strikeLook(s: Run['strikes'][number]): { col: number; R: number; k: number } {
+  return {
+    col: s.seed ? C.lime : s.foe ? C.orange : C.cyan,
+    R: (s.r ?? BAL.levelEvents.stormR) * ZOOM,
+    k: Math.max(0, 1 - s.t / (s.seed ? BAL.biomeEnemies.mortarDelay : BAL.levelEvents.stormWarn)),
+  };
+}
+
 /**
  * Linia zapowiedzi z ciemnym podkładem (szerszym o 2 px, alfa BAL.readability.tellBack): odcina ją od jasnych efektów
  * gracza, liczb i pomarańczowego podłoża, tak jak obwódka pocisków wrogów.
@@ -1155,10 +1231,14 @@ function tellLine(r: Renderer, x0: number, y0: number, x1: number, y1: number, c
   r.withAlpha(a, () => r.line(x0, y0, x1, y1, col, w));
 }
 
-/** Okrąg zapowiedzi z ciemnymi okręgami tuż wewnątrz i na zewnątrz. */
-function tellRing(r: Renderer, x: number, y: number, R: number, col: number, a: number): void {
-  r.withAlpha(a * BAL.readability.tellBack, () => { r.circle(x, y, R + 1, C.black); r.circle(x, y, Math.max(1, R - 1), C.black); });
-  r.withAlpha(a, () => r.circle(x, y, R, col));
+/**
+ * Okrąg zapowiedzi z ciemnymi okręgami tuż wewnątrz i na zewnątrz. `soon` (zaraz trafi): dwa razy grubszy, do środka,
+ * bo w gęstym tłumie wypełnienie chowa się pod wrogami i zostaje sam obrys.
+ */
+function tellRing(r: Renderer, x: number, y: number, R: number, col: number, a: number, soon = false): void {
+  const w = soon ? 2 : 1;
+  r.withAlpha(a * BAL.readability.tellBack, () => { r.circle(x, y, R + 1, C.black); r.circle(x, y, Math.max(1, R - w), C.black); });
+  r.withAlpha(a, () => { for (let i = 0; i < w; i++) r.circle(x, y, Math.max(1, R - i), col); });
 }
 
 /** Elipsa zapowiedzi (miejsce lądowania) z ciemną obwódką. */
@@ -1171,24 +1251,28 @@ function tellOval(r: Renderer, x: number, y: number, rx: number, ry: number, col
  * Zapowiedzi ataków wrogów biomów (0.30): linia szarży (Dzik), cień lądowania (Ropucha), zmarszczki i bulgotanie
  * pod ziemią (Topielec), stożek płomienia (Salamandra), linia celownika (Skorpion), linia cięcia (Odbicie);
  * pas szarży elity, zasięg wybuchu Kamikaze i wykrzyknik przed salwą.
- * Rysowane w warstwie zapowiedzi nad efektami gracza; czerwień = obszar trafienia.
+ * Dwa przebiegi: z `areas` tylko zgłasza wypełnienia (na ziemi, pod postaciami), bez niego rysuje obrysy, linie i znaki
+ * w warstwie nad efektami gracza. Nowa zapowiedź: wypełnienie zawsze przez `areas`. Czerwień = obszar trafienia.
  */
-function drawTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number): void {
+function drawTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number, areas?: TellAreas): void {
   const B = BAL.biomeEnemies;
   // Wykrzyknik nad głową (u elit nad paskiem życia i ikoną cechy).
-  if (firesSoon(run, e)) drawSprite(r.g, 'tellmark', ex, ey - e.radius * ZOOM * e.scale - (e.elite ? 17 : 7));
+  if (!areas && firesSoon(run, e)) drawSprite(r.g, 'tellmark', ex, ey - e.radius * ZOOM * e.scale - (e.elite ? 17 : 7));
   if (e.dashT > 0 && !e.boss && !TELL_KINDS.has(e.def.behavior)) {
     if (e.elite) {
       // Szarża elity wręcz: pas szerokości wroga na całą drogę, linia dorasta do końca w chwili startu.
       if (e.dashT <= ELITE_CHARGE.move) return;
       const L = ELITE_CHARGE.move * ZOOM, k = 1 - (e.dashT - ELITE_CHARGE.move) / (ELITE_CHARGE.total - ELITE_CHARGE.move), q = L * Math.min(1, k + 0.15);
-      r.withAlpha(0.22, () => r.line(ex, ey, ex + e.dvx * L, ey + e.dvy * L, C.red, e.radius * 2 * ZOOM));
+      const w = e.radius * ZOOM, sp = Math.hypot(e.dvx, e.dvy) || 1, nx = (-e.dvy / sp) * w, ny = (e.dvx / sp) * w;
+      if (areas) { areas.lane(ex, ey, ex + e.dvx * L, ey + e.dvy * L, w * 2, C.red, FILL_WAIT); return; }
+      // Krawędzie pasa nad postaciami: w tłumie wypełnienie ginie pod wrogami, a szerokość szarży musi być widoczna.
+      for (const d of [-1, 1]) tellLine(r, ex + nx * d, ey + ny * d, ex + nx * d + e.dvx * L, ey + ny * d + e.dvy * L, C.red, 1, 0.5);
       tellLine(r, ex, ey, ex + e.dvx * q, ey + e.dvy * q, C.red, 2, 0.85);
     } else if (e.def.behavior === 'kamikaze') {
       // Lont Kamikaze: krąg wybuchu wypełnia się do końca lontu.
-      const N = BAL.newEnemies, R = N.kamikazeR * ZOOM, k = 1 - e.dashT / N.kamikazeFuse;
-      r.withAlpha(0.3, () => r.circle(ex, ey, R * k, C.red, true));
-      tellRing(r, ex, ey, R, C.red, 0.9);
+      const N = BAL.newEnemies, R = N.kamikazeR * ZOOM, k = 1 - e.dashT / N.kamikazeFuse, soon = e.dashT < STRIKE_SOON;
+      if (areas) areas.circle(ex, ey, R * k, C.red, soon ? FILL_SOON : FILL_WAIT);
+      else tellRing(r, ex, ey, R, C.red, 0.9, soon);
     }
     return;
   }
@@ -1199,35 +1283,39 @@ function drawTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number): void
       if (e.dashT <= warn) return;
       const sp = Math.hypot(e.dvx, e.dvy) || 1, L = (e.def.behavior === 'charger' ? B.chargeSpeed * B.chargeTime : sp * B.orbitTime) * ZOOM;
       const ux = e.dvx / sp, uy = e.dvy / sp, k = 1 - (e.dashT - warn) / (e.def.behavior === 'charger' ? B.chargeWarn : B.orbitWarn);
-      r.withAlpha(0.25, () => r.line(ex, ey, ex + ux * L, ey + uy * L, C.red, 6));
-      tellLine(r, ex, ey, ex + ux * L * Math.min(1, k + 0.15), ey + uy * L * Math.min(1, k + 0.15), C.red, 2, 0.85);
+      if (areas) areas.lane(ex, ey, ex + ux * L, ey + uy * L, 6, C.red, FILL_WAIT);
+      else tellLine(r, ex, ey, ex + ux * L * Math.min(1, k + 0.15), ey + uy * L * Math.min(1, k + 0.15), C.red, 2, 0.85);
       return;
     }
     case 'warden': {
       // Minibossowie: linia szarży albo cień i krąg lądowania skoku Matrony (zapowiedź 0,6 s przed ruchem).
       if (e.dashT <= 0.5) {
-        if (e.def.id === 'toadqueen' && e.dashT > 0) tellOval(r, ex + (e.tx - e.x) * ZOOM, ey + (e.ty - e.y) * ZOOM + 2, 14 * ZOOM, 6 * ZOOM, C.red, 0.6);
+        if (!areas && e.def.id === 'toadqueen' && e.dashT > 0) tellOval(r, ex + (e.tx - e.x) * ZOOM, ey + (e.ty - e.y) * ZOOM + 2, 14 * ZOOM, 6 * ZOOM, C.red, 0.6);
         return;
       }
       if (e.def.id === 'toadqueen') {
         const tx = ex + (e.tx - e.x) * ZOOM, ty = ey + (e.ty - e.y) * ZOOM;
-        tellOval(r, tx, ty + 2, 14 * ZOOM, 6 * ZOOM, C.red, 0.85);
+        if (!areas) tellOval(r, tx, ty + 2, 14 * ZOOM, 6 * ZOOM, C.red, 0.85);
         return;
       }
       const L = 0.5 * ZOOM;
-      r.withAlpha(0.25, () => r.line(ex, ey, ex + e.dvx * L, ey + e.dvy * L, C.red, 8));
-      tellLine(r, ex, ey, ex + e.dvx * L, ey + e.dvy * L, C.red, 2, 0.85);
+      if (areas) areas.lane(ex, ey, ex + e.dvx * L, ey + e.dvy * L, 8, C.red, FILL_WAIT);
+      else tellLine(r, ex, ey, ex + e.dvx * L, ey + e.dvy * L, C.red, 2, 0.85);
       return;
     }
     case 'leaper': {
       if (e.dashT <= 0) return;
       const k = 1 - e.dashT / B.leapTime, tx = ex + (e.tx - e.x) * ZOOM, ty = ey + (e.ty - e.y) * ZOOM, R = (5 + 6 * k) * ZOOM;
-      r.withAlpha(0.35, () => r.ellipse(tx, ty + 2, R, R * 0.45, C.black));
-      tellOval(r, tx, ty + 2, R + 1, (R + 1) * 0.45, C.red, 0.8);
+      if (areas) areas.oval(tx, ty + 2, R, R * 0.45, C.black, BAL.readability.tellShade);
+      else tellOval(r, tx, ty + 2, R + 1, (R + 1) * 0.45, C.red, 0.8);
       return;
     }
     case 'burrow': {
       if (!e.hidden) return;
+      if (areas) {
+        if (e.phase === 2) areas.circle(ex, ey, B.burrowR * ZOOM, C.red, e.actT < STRIKE_SOON ? FILL_SOON : FILL_WAIT);
+        return;
+      }
       // Zmarszczki płynące z Topielcem; przed wynurzeniem czerwony krąg ugryzienia i bąble.
       const t = run.totalTime * 3 + e.uid;
       for (let k = 0; k < 2; k++) {
@@ -1235,24 +1323,26 @@ function drawTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number): void
         r.withAlpha(0.6 * (1 - q), () => r.ellipse(ex, ey + 2, R, R * 0.45, C.cyan));
       }
       if (e.phase === 2) {
-        const R = B.burrowR * ZOOM, k = 1 - e.actT / B.burrowWarn;
-        r.withAlpha(0.2 + 0.3 * k, () => r.circle(ex, ey, R, C.red, true));
-        tellRing(r, ex, ey, R, C.red, 0.9);
+        const R = B.burrowR * ZOOM;
+        tellRing(r, ex, ey, R, C.red, 0.9, e.actT < STRIKE_SOON);
         for (let i = 0; i < 3; i++) r.rect(ex + Math.sin(t * 2 + i * 2) * R * 0.5, ey + Math.cos(t * 3 + i) * R * 0.3, 2, 2, C.lgray);
       }
       return;
     }
     case 'flamer': {
       if (e.dashT <= 0) return;
-      const L = 60 * ZOOM, a0 = e.shootA - B.flameCone, a1 = e.shootA + B.flameCone, k = 1 - e.dashT / B.flameWarn;
-      r.withAlpha(BAL.readability.tellShade, () => r.fan(ex, ey, L, a0, a1, C.black));
-      r.withAlpha(0.18 + 0.2 * k, () => r.fan(ex, ey, L, a0, a1, C.orange));
+      const L = 60 * ZOOM, a0 = e.shootA - B.flameCone, a1 = e.shootA + B.flameCone;
+      if (areas) {
+        areas.fan(ex, ey, L, a0, a1, C.black, BAL.readability.tellShade);
+        areas.fan(ex, ey, L, a0, a1, C.orange, e.dashT < STRIKE_SOON ? FILL_SOON : FILL_WAIT);
+        return;
+      }
       tellLine(r, ex, ey, ex + Math.cos(a0) * L, ey + Math.sin(a0) * L, C.red, 1, 0.85);
       tellLine(r, ex, ey, ex + Math.cos(a1) * L, ey + Math.sin(a1) * L, C.red, 1, 0.85);
       return;
     }
     case 'sniper': {
-      if (e.dashT <= 0) return;
+      if (areas || e.dashT <= 0) return;
       const ux = Math.cos(e.shootA), uy = Math.sin(e.shootA), d = Math.hypot(run.player.x - e.x, run.player.y - e.y) * ZOOM;
       if (e.dashT > B.snipeAim * 0.4) {
         // Celuje i śledzi gracza (uskok jeszcze nic nie daje): cienka przerywana linia tylko do gracza. Pełna i długa jak przy
@@ -1281,10 +1371,10 @@ function drawTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number): void
   }
 }
 
-/** Boss: kurczący się krąg przed nazwanym atakiem, zapowiedź rodzaju ataku (0.33) i linia szarży (unik ma być czytelny). */
-function drawBossTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number, px: number, py: number): void {
+/** Boss: kurczący się krąg przed nazwanym atakiem, zapowiedź rodzaju ataku (0.33) i linia szarży (unik ma być czytelny). `areas` jak w drawTell. */
+function drawBossTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number, px: number, py: number, areas?: TellAreas): void {
   const p = run.player;
-  if (e.actT > 0 && e.actT < 0.6) {
+  if (!areas && e.actT > 0 && e.actT < 0.6) {
     const k = e.actT / 0.6, R = (e.radius * e.scale + 6 + 30 * k) * ZOOM;
     tellRing(r, ex, ey, R, C.yellow, 0.8 - 0.5 * k);
   }
@@ -1293,17 +1383,17 @@ function drawBossTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number, p
     const k = 1 - e.actT / BOSS_TELL, kind = BOSS_TELLS[bossStyle(run, e.phase)][e.phase][e.nextAlt], on = run.blink(8, 5) ? 0.9 : 0.5;
     if (kind === 'aim') {
       const a = Math.atan2(p.y - e.y, p.x - e.x), L = 220 * ZOOM;
-      r.withAlpha(0.3 + 0.25 * k, () => r.line(ex, ey, ex + Math.cos(a) * L, ey + Math.sin(a) * L, C.red, 6));
-      tellLine(r, ex, ey, ex + Math.cos(a) * L * k, ey + Math.sin(a) * L * k, C.red, 2, on);
+      if (areas) areas.lane(ex, ey, ex + Math.cos(a) * L, ey + Math.sin(a) * L, 6, C.red, k > 0.5 ? FILL_SOON : FILL_WAIT);
+      else tellLine(r, ex, ey, ex + Math.cos(a) * L * k, ey + Math.sin(a) * L * k, C.red, 2, on);
     } else if (kind === 'ring') {
-      tellRing(r, ex, ey, (e.radius * e.scale + 10 + 70 * k) * ZOOM, C.red, on);
+      if (!areas) tellRing(r, ex, ey, (e.radius * e.scale + 10 + 70 * k) * ZOOM, C.red, on);
     } else if (kind === 'player') {
       const R = (90 - 60 * k) * ZOOM;
-      tellRing(r, px, py, R, C.red, on);
-      r.withAlpha(0.12, () => r.circle(px, py, R, C.red, true));
+      if (areas) areas.circle(px, py, R, C.red, FILL_FAINT);
+      else tellRing(r, px, py, R, C.red, on);
     }
   }
-  if (e.dashT > 0.5) {
+  if (!areas && e.dashT > 0.5) {
     const d = Math.hypot(e.dvx, e.dvy) || 1, L = 0.5 * d * ZOOM;
     tellLine(r, ex, ey, ex + (e.dvx / d) * L, ey + (e.dvy / d) * L, C.red, 3, run.blink(6, 3) ? 0.8 : 0.45);
   }
