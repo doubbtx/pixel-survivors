@@ -429,9 +429,14 @@ export class HeroSelect implements Screen {
   /** Górna krawędź siatki umiejętności na stronie ogólnej (klik otwiera stronę umiejętności). */
   private skillsAt = -99;
 
-  constructor(private readonly app: App, private readonly mode: Mode) {
+  /** `fromTutorial`: wejście prosto z samouczka, Wstecz prowadzi do menu głównego zamiast na ekran zapisu. */
+  constructor(private readonly app: App, private readonly mode: Mode, private readonly fromTutorial = false) {
     // Kursor na ostatnio wybranym bohaterze.
     this.sel = Math.max(0, HEROES.findIndex((h) => h.id === app.save.lastHero));
+  }
+
+  private back(): void {
+    this.app.go(this.fromTutorial ? new MainMenu(this.app) : new SlotScreen(this.app, this.mode));
   }
 
   private start(): void {
@@ -450,7 +455,7 @@ export class HeroSelect implements Screen {
     if (inp.pressed('down')) { this.sel = (this.sel + 1) % n; sfx.play('select'); }
     if (inp.pressed('left') || inp.pressed('right')) { this.page = (this.page + (inp.pressed('left') ? TABS.length - 1 : 1)) % TABS.length; sfx.play('select'); }
     if (inp.pressed('confirm')) this.start();
-    if (inp.pressed('back')) this.app.go(new SlotScreen(this.app, this.mode));
+    if (inp.pressed('back')) this.back();
     if (inp.pressed('inventory') && unlocked(this.app.save, 'pacts')) { this.app.go(new PactScreen(this.app, this)); return; }
     if (inp.pressed('skip')) this.cycleSkin();
     if (inp.pressed('reroll')) this.toggleUlt();
@@ -461,7 +466,7 @@ export class HeroSelect implements Screen {
       if (inside(x, y, ...this.moreAt)) { this.page = 2; sfx.play('select'); return; }
       if (this.page === 0 && inside(x, y, DET_X + 8, this.skillsAt, DET_W - 16, 40)) { this.page = 1; sfx.play('select'); return; }
       if (inside(x, y, W - 12 - START_W, BTN_Y, START_W, BTN_H)) { this.start(); return; }
-      if (inside(x, y, LIST_X, BTN_Y, BACK_W, BTN_H)) { this.app.go(new SlotScreen(this.app, this.mode)); return; }
+      if (inside(x, y, LIST_X, BTN_Y, BACK_W, BTN_H)) { this.back(); return; }
       if (HEROES[this.sel].altUlt && inside(x, y, ULT_X, BTN_Y, ULT_W, BTN_H)) { this.toggleUlt(); return; }
       if (this.skinAt && inside(x, y, ...this.skinAt)) { this.cycleSkin(); return; }
       HEROES.forEach((_, i) => {

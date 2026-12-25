@@ -463,20 +463,21 @@ export class GameScreen implements Screen {
     drawText(g, title, x + 8, y + 5, C.yellow, { shadow: C.black });
     drawText(g, tut.finished ? '' : `${Math.min(tut.step + 1, tut.total)}/${tut.total}`, x + w - 8, y + 6, C.lavender, { align: 'right', scale: smallS() });
     lines.forEach((l, i) => drawText(g, l, x + 8, y + 18 + i * 11, C.white));
-    if (tut.finished) drawText(g, touch ? 'Tap to continue' : 'Enter: continue', x + w / 2, y + h - 11, C.lime, { align: 'center', scale: smallS() });
+    const next = this.app.save.slots.expedition ? (touch ? 'Tap to continue' : 'Enter: continue') : touch ? 'Tap to choose a hero' : 'Enter: choose a hero';
+    if (tut.finished) drawText(g, next, x + w / 2, y + h - 11, C.lime, { align: 'center', scale: smallS() });
     else drawText(g, touch ? 'Pause (top right): skip tutorial' : 'Esc: pause (skip tutorial)', x + w - 8, y + h + 2, C.lavender, { align: 'right', scale: smallS() });
   }
 
   /**
-   * Koniec albo pominięcie samouczka: zapis i menu główne (Ekspedycja polecana). Ukończony: bez komunikatu w menu, bo ostatni
-   * panel samouczka mówi to samo (0.62.1, playtest: koniec samouczka wymagał dwóch Enterów). Pominięty: komunikat z informacją,
-   * gdzie wyłączyć podpowiedzi.
+   * Koniec albo pominięcie samouczka. Ukończony: od razu wybór bohatera pierwszej Ekspedycji; gdy gracz ma już zapisaną wyprawę
+   * (samouczek powtarzany z menu), menu główne, żeby jej nie nadpisał. Pominięty: menu z informacją, gdzie wyłączyć podpowiedzi.
    */
   private endTutorial(skipped = false): void {
-    this.app.save.tutorialDone = true;
-    if (skipped) this.app.save.notice ||= 'Tutorial skipped. Start an Expedition. Hints for new mechanics can be turned off in Settings > General.';
-    this.app.persist();
-    this.app.go(new MainMenu(this.app));
+    const { app } = this;
+    app.save.tutorialDone = true;
+    if (skipped) app.save.notice ||= 'Tutorial skipped. Start an Expedition. Hints for new mechanics can be turned off in Settings > General.';
+    app.persist();
+    app.go(skipped || app.save.slots.expedition ? new MainMenu(app) : new HeroSelect(app, 'expedition', true));
   }
 
   /** Kolejny baner odblokowania, gdy poprzedni komunikat zniknął. */
@@ -741,7 +742,7 @@ export class GameScreen implements Screen {
     const set = this.app.save.settings;
     this.syncCollection();
     // Dotyk: joystick i przyciski tylko w trakcie rozgrywki (w nakładkach dotyk = klik).
-    // Koniec samouczka: dotyk wszędzie = klik („Tap to continue” także w lewej połowie ekranu).
+    // Koniec samouczka: dotyk wszędzie = klik („Tap to choose a hero” także w lewej połowie ekranu).
     inp.touchControls = this.state === 'play' && !this.tut?.finished;
     if (!inp.touchControls) inp.stick = null;
     run.shakeEnabled = set.shake;
