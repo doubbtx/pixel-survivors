@@ -14,17 +14,15 @@ export interface BuyResult {
 
 const fail = (note: string): BuyResult => ({ ok: false, note });
 
-/** Kupno przedmiotu: od razu zakładany, jeśli jego slot jest pusty, inaczej trafia do plecaka. */
+/** Kupno przedmiotu: zawsze do plecaka, zakłada gracz. */
 export function buyItem(run: Run, i: number): BuyResult {
   const shop = run.shop!, it = shop.items[i];
   if (!it) return fail('Already bought');
   const price = itemPrice(it, shop);
   if (run.gold < price) return fail('Za mało złota');
-  const slot = run.slotFor(it);
-  if (run.equipment[slot] && run.bag.length >= BAL.bagSize) return fail('Plecak pełny');
+  if (run.bag.length >= BAL.bagSize) return fail('Plecak pełny');
   run.gold -= price;
   shop.items[i] = null;
-  if (!run.equipment[slot]) { run.equip(it, slot); return { ok: true, note: `Założono: ${it.name}` }; }
   run.stash(it);
   return { ok: true, note: `${it.name} w plecaku` };
 }

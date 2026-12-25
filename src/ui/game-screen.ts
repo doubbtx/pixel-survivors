@@ -23,8 +23,8 @@ import type { AbilitySlot } from '../data/heroes';
 import { abilityMaxCd } from '../systems/abilities';
 import { offerCount } from '../systems/levelup';
 import { LevelUpView } from './levelup';
-import { LootView, InventoryView, drawItemSlot, itemTip } from './items';
-import { SLOTS, type Item } from '../data/items';
+import { LootView, InventoryView, betterWaiting, drawItemSlot, itemTip } from './items';
+import { SLOTS, itemVerdict, type Item } from '../data/items';
 import { CardPickView, rarityColor } from './cards';
 import { ShopView } from './shop';
 import { SynergyView } from './synergies';
@@ -93,7 +93,6 @@ export class GameScreen implements Screen {
   private rewardEnd = { at: -99, total: 0, done: 0 };
   private lastPick: State | null = null;
   /** Plecak przed oknem łupu (nowe przedmioty dla automatycznego ekwipunku). */
-  private lootBefore = new Set<Item>();
   private loot: LootView | null = null;
   private inventory: InventoryView | null = null;
   private shop: ShopView | null = null;
@@ -509,6 +508,7 @@ export class GameScreen implements Screen {
   private openMap(): void {
     this.hints.show('map');
     if (this.run.expedition!.path.length > 1) this.hints.show('road');
+    if (betterWaiting(this.run)) this.hints.show('gear');
     // Trudność: dopiero gdy jest co wybrać (drugi poziom odblokowany), bo na pierwszej wyprawie trzy z czterech są zamknięte.
     if (tierOpen(this.run.expedition!) && (this.run.expedition!.maxTier ?? 3) > 0) this.hints.show('tiers');
     this.map ??= new ExpeditionMapView(this.run, (t) => { this.app.save.exTier = t; this.app.persist(); }, (n) => { this.app.save.exTorment = n; this.app.persist(); }, (text) => { if (text) this.showToast(text); this.saveSlot(false); },
@@ -668,7 +668,7 @@ export class GameScreen implements Screen {
     if (!left) {
       if (this.rewardTotal) this.rewardEnd = { at: this.clock, total: this.rewardTotal, done: this.rewardDone };
       this.rewardTotal = 0; this.rewardDone = 0; this.lastPick = null;
-      // Koniec serii nagród na mapie (skarb, bonus mapy, auto-ekwipunek): zapis — łup w kolejce nie wchodzi do zapisu slotu.
+      // Koniec serii nagród na mapie (skarb, łup): zapis — łup w kolejce nie wchodzi do zapisu slotu.
       if (this.overlayReturn === 'map' && this.state === 'map') this.saveSlot(false);
       return false;
     }
@@ -697,7 +697,6 @@ export class GameScreen implements Screen {
       if (this.levelUp.options.some((o) => o.kind === 'augment')) this.hints.show('augment');
       if (this.levelUp.options.some((o) => o.kind === 'fusion')) this.hints.show('fusion');
     } else {
-      this.lootBefore = new Set(run.bag);
       this.loot = new LootView(run, run.pendingLoot.shift()!);
       this.state = 'loot';
       this.hints.show('loot');
@@ -708,37 +707,26 @@ export class GameScreen implements Screen {
     return true;
   }
 
-  /** Run.autoEquip dla nowego łupu; zwraca komunikat o zamianie („Equipped: X (instead of Y) +1”) albo ''. */
-  private autoEquipNote(fresh: Item[]): string {
-    const sw = this.run.autoEquip(fresh);
-    if (!sw.length) return '';
-    this.hints.show('gear');
-    return `${tr('Equipped')}: ${tr(sw[0].item.name)}${sw[0].old ? ` (${tr('instead of')} ${tr(sw[0].old.name)})` : ''}${sw.length > 1 ? ` +${sw.length - 1}` : ''}`;
-  }
-
   /**
-   * Mniej okien łupu przy auto-ekwipunku (Ustawienia): zwykłe i magiczne przedmioty bez unikatu i super-bonusu od razu do
-   * plecaka (pełny plecak: rozłożone jak „Wszystko do plecaka”), potem jeden autoEquip i jeden komunikat. Rzadkie i lepsze,
-   * unikaty i super dalej w osobnym oknie. Wołane na początku openPending, zanim seria policzy nagrody, więc licznik
-   * „Rewards X/Y” ich nie liczy. Samouczek: bez tego (krok „Loot” uczy okna łupu).
+   * Mniej okien łupu: zwykłe i magiczne przedmioty bez unikatu i super-bonusu, które nie są lepsze od założonych, od razu do
+   * plecaka (pełny plecak: rozłożone jak „Wszystko do plecaka”) z jednym komunikatem. Lepsze, rzadkie, unikaty i super w osobnym
+   * oknie, bo nic nie zakłada się samo. Wołane na początku openPending, zanim seria policzy nagrody, więc licznik „Rewards X/Y”
+   * ich nie liczy. Samouczek: bez tego (krok „Loot” uczy okna łupu).
    */
   private batchLoot(): void {
     const run = this.run;
-    if (!this.app.save.settings.autoEquip || this.tut) return;
-    const quick = (it: Item) => it.rarity < 2 && !it.unique && !it.super;
+    if (this.tut) return;
+    const quick = (it: Item) => it.rarity < 2 && !it.unique && !it.super && itemVerdict(it, run.equipment[run.slotFor(it)]) <= 0;
     const items = run.pendingLoot.filter((l) => quick(l.item)).map((l) => l.item);
     if (!items.length) return;
     run.pendingLoot = run.pendingLoot.filter((l) => !quick(l.item));
-    const fresh: Item[] = [];
-    let gold = 0;
+    let stashed = 0, gold = 0;
     for (const it of items) {
-      if (run.bag.length < BAL.bagSize) { run.stash(it); fresh.push(it); } else gold += run.salvage(it);
+      if (run.bag.length < BAL.bagSize) { run.stash(it); stashed++; } else gold += run.salvage(it);
     }
     const parts: string[] = [];
-    if (fresh.length) parts.push(tr(fresh.length === 1 ? '+1 item to backpack' : `+${fresh.length} items to backpack`));
+    if (stashed) parts.push(tr(stashed === 1 ? '+1 item to backpack' : `+${stashed} items to backpack`));
     if (gold > 0) parts.push(tr(`salvaged: +${fmt(gold)} gold`));
-    const swap = fresh.length ? this.autoEquipNote(fresh) : '';
-    if (swap) parts.push(swap);
     sfx.play('chest');
     this.showToast(parts.join(', '));
   }
@@ -875,11 +863,7 @@ export class GameScreen implements Screen {
         if (this.peekFromPick()) break;
         const res = this.loot!.update(inp);
         if (res.done) {
-          // Najlepszy ekwipunek po łupie (Ustawienia, domyślnie włączone).
-          // Tylko nowy łup z tego okna (bez przedmiotów zdjętych ręcznie i unikatów, z zapasem dla założonych).
-          const fresh = this.run.bag.filter((x) => !this.lootBefore.has(x));
-          const swap = this.app.save.settings.autoEquip && fresh.length ? this.autoEquipNote(fresh) : '';
-          if (res.note || swap) this.showToast([res.note, swap].filter(Boolean).join('. '));
+          if (res.note) this.showToast(res.note);
           this.state = this.overlayReturn;
           this.openPending();
         }

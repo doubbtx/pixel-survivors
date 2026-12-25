@@ -60,6 +60,7 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 - **Objaw:** miniboss albo boss aktu 3 z miliardami HP, nie do pokonania.
 - **Przyczyna:** `Run.dpsEma` obejmuje wybuchy w tłumie: bot miał 99 mln, a w samego bossa 0,7 mln.
 - **Zasada:** do celów pojedynczych używaj `Run.bigDps()` i górnego limitu (`BAL.bossTtk.maxMul`).
+- `dpsEma` myli się w obie strony: przy strażniku Lochu (0.75.1) zaniżało obrażenia w jeden cel ok. 4 razy, więc podłoga HP z niego nic nie dawała.
 
 ### Efekty, które wywołują same siebie (0.58, 0.60, 0.63.1)
 - **Objaw:** wybuchy po zabójstwie, reakcje i trucizna robią większość obrażeń, a gracz może stać w miejscu.

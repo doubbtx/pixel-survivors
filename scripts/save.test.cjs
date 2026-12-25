@@ -383,3 +383,25 @@ test('znaki drogi: liczone z trasy, remis zostawia wybór, bonus działa i przec
   const shrine = run.mapObjects.find((o) => o.kind === 'shrine');
   assert.ok(shrine && Math.hypot(shrine.x, shrine.y) <= BAL.road.peace.near[1] + 20);
 });
+
+test('ekwipunek: zakupy zawsze idą do plecaka, pierścień zastępuje słabszy, pełny plecak niczego nie gubi', async () => {
+  const { rollItem, SLOTS } = await server.ssrLoadModule('/src/data/items.ts');
+  const { rollShop } = await server.ssrLoadModule('/src/data/shop.ts');
+  const { buyItem } = await server.ssrLoadModule('/src/systems/shop.ts');
+  const run = new Run('kestra', 'expedition');
+  run.expedition = newExpedition(); run.gold = 1e6; run.shop = rollShop(run, 3);
+  const ring = (rarity) => { let it; do it = rollItem(20, 0, rarity); while (it.base !== 'ring' || it.unique || it.super); return it; };
+  // Zakup przy pustych slotach: do plecaka, nic nie zakłada się samo (klikanie w plecaku sprawdza scripts/layout.cjs).
+  assert.ok(buyItem(run, 0).ok);
+  assert.equal(run.bag.length, 1);
+  assert.ok(SLOTS.every((s) => !run.equipment[s.id]));
+  const strong = ring(3), weak = ring(0), next = ring(2);
+  for (const [a, b, want] of [[null, null, 'ring1'], [strong, null, 'ring2'], [null, weak, 'ring1'], [strong, weak, 'ring2'], [weak, strong, 'ring1']]) {
+    run.equipment.ring1 = a; run.equipment.ring2 = b;
+    assert.equal(run.slotFor(next), want);
+  }
+  while (run.bag.length < BAL.bagSize) run.stash(ring(0));
+  const gold = run.gold;
+  assert.equal(buyItem(run, 1).ok, false);
+  assert.deepEqual([run.gold, run.unequip('ring2'), run.equipment.ring2 === strong, run.bag.length], [gold, false, true, BAL.bagSize]);
+});

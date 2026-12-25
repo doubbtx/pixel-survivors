@@ -13,7 +13,7 @@ import {
 import { buyItem, buyService, buyElixir, buyShopUpgrade, refreshShop, type BuyResult } from '../systems/shop';
 import type { Run } from '../game/run';
 import { CardPickView } from './cards';
-import { drawItemSlot, drawItemCard } from './items';
+import { betterWaiting, drawItemSlot, drawItemCard } from './items';
 import { button, backButton, backHit, dim, panel, slot, inside, pill, sectionTitle } from './widgets';
 import { hintShowing } from './hints';
 
@@ -210,12 +210,12 @@ export class ShopView {
 
     this.renderDetails(r);
 
-    const btn = ([x, w]: readonly [number, number], label: string, col: number) => {
-      button(r, x, BTN_Y, w, 16, label, { col });
+    const btn = ([x, w]: readonly [number, number], label: string, col: number, pulse = false) => {
+      button(r, x, BTN_Y, w, 16, label, { col, pulse });
     };
     const rp = refreshPrice(shop);
     btn(BTNS.refresh, `Odśwież ${rp}`, run.gold >= rp ? C.yellow : C.red);
-    btn(BTNS.inv, 'Ekwipunek', C.lgray);
+    btn(BTNS.inv, 'Ekwipunek', C.lgray, betterWaiting(this.run));
     btn(BTNS.anvil, 'Kowadło', this.run.expedition?.noForge ? C.dgray : C.orange);
     if (this.noteT > 0) drawText(g, this.note, W / 2, H - 13, this.noteBad ? C.salmon : C.lime, { align: 'center', outline: C.black });
   }

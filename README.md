@@ -32,7 +32,7 @@ npm run preview   # podgląd buildu
 | Ultimate | R | Y |
 | Pauza | Esc / P | Start |
 | Ekwipunek | I / Tab (albo Pauza → Ekwipunek) | LT |
-| Ekwipunek: załóż/zdejmij / rozłóż | Enter, klik / X | A / RB |
+| Ekwipunek: załóż/zdejmij / rozłóż / miejsce na pierścień | Enter albo przycisk / X / R | A / RB / LB |
 | Awans: wybór | 1-4, strzałki + Enter, klik | D-pad + A |
 | Awans: losuj / pomiń / wygnaj | R / X / B | LB / RB / Back |
 | Kolekcja kart: wybór / ban / wróć | strzałki, mysz / B, Enter / Esc | D-pad / Back, A / B |
@@ -112,7 +112,7 @@ src/
 - 15 losowych bonusów (obrażenia, HP, regeneracja, pancerz, odnowienie, obszar, krytyk, obr. krytyczne, wampiryzm, szybkość, zbieranie, czas trwania, XP, złoto, +1 pocisk — ten ostatni od Epickiego).
 - **Super-bonusy** (12), szansa: Zwykły 1%, Magiczny 3%, Rzadki 8%, Epicki 20%, Legendarny zawsze: Egzekucja (0,1–0,2% szansy na natychmiastowe zabicie; boss traci 5% HP), Echo ciosu, Gniew burzy, Lodowy dotyk, Pocałunek wampira, Ognista dusza, Dotyk Midasa, Wir przyciągania, Tarcza bogów (blok trafienia co N s), Szał, Popiół feniksa (odrodzenie), Fortuna (lepsze łupy). Przedmiot z super-bonusem ma złotą gwiazdkę w rogu.
 - Źródła: elita (lepsze szanse), boss (co najmniej Rzadki), rzadko zwykły wróg (0,08%). Jakość rośnie z głębokością i z Fortuną.
-- Ekran łupu: nowy przedmiot obok założonego, z różnicami statystyk na zielono/czerwono; Załóż / Do plecaka / Rozłóż na złoto. Ekran ekwipunku: sloty, plecak, szczegóły z porównaniem.
+- Ekran łupu: nowy przedmiot obok założonego, z różnicami statystyk na zielono/czerwono; Załóż / Do plecaka / Rozłóż na złoto. Ekran ekwipunku: założone, cały plecak (24 miejsca) i karta z porównaniem naraz; zakłada wyłącznie przycisk „Załóż”, zielona strzałka oznacza lepsze od założonych.
 - Ekwipunek zapisuje się w slocie Hardcore (stare zapisy wczytują się z pustym ekwipunkiem).
 
 **Żywioły, kowadło, statystyki**:
@@ -183,7 +183,7 @@ src/
 
 **Sklep (etap 4)**:
 - Po pokonaniu bossa w Hardcore ekran „Poziom ukończony” ma pozycję **Sklep**. Oferta losuje się raz na przerwę między poziomami i jest zapisana w runie, więc wyjście z gry jej nie odświeża. Po „Zapisz i wyjdź” → Kontynuuj gra zaczyna od sklepu, a dopiero „Do walki” startuje poziom (wtedy też +30% HP).
-- 4 przedmioty z poziomem następnego poziomu kampanii i nieco lepszą szansą na jakość (cena = 2,5× wartość rozłożenia; przedmiot do pustego slotu zakłada się sam, reszta trafia do plecaka). Odświeżenie przedmiotów kosztuje coraz więcej (×2 przy każdym użyciu).
+- 4 przedmioty z poziomem następnego poziomu kampanii i nieco lepszą szansą na jakość (cena = 2,5× wartość rozłożenia; kupiony przedmiot trafia do plecaka). Odświeżenie przedmiotów kosztuje coraz więcej (×2 przy każdym użyciu).
 - Usługi: Mikstura (leczy do pełna), Karta (wybór karty jak za elitę), Kość losu (+1 losowanie awansu), Zwój wygnania (+1 wygnanie), Czterolistna talia (+1 losowanie karty).
 - 2 losowe eliksiry ze stałym bonusem (obrażenia, HP, pancerz, krytyk, obszar, odnowienie); każdy kupiony w runie podnosi cenę kolejnych o 35%.
 - Ceny rosną liniowo z głębokością (jak wartość rozkładania). Z poziomu sklepu [I] otwiera ekwipunek — można rozłożyć przedmioty na złoto i od razu wydać.

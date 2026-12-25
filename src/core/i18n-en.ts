@@ -1598,7 +1598,6 @@ export const EN: Record<string, string> = {
   "Wygnania: {}": "Banishes: {}",
   "Wypito: {}": "Drank: {}",
   "Wyprzedane": "Sold out",
-  "Założono: {}": "Equipped: {}",
   "{} w plecaku": "{} in your backpack",
   "Elita: {}": "Elite: {}",
   "Nadchodzi {}!": "{} approaches!",

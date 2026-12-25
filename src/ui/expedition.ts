@@ -12,6 +12,7 @@ import {
 import type { Run } from '../game/run';
 import { fmt, hpText } from '../util/format';
 import { panel, inside, hovered, button, ember, namedLines, drawTip, Scroll } from './widgets';
+import { betterWaiting } from './items';
 import { hintHeight, type HintBox } from './hints';
 import { nodeBrief, type BriefLine, type NodeBrief } from './node-brief';
 import { drawPowerGoal } from './fullpower';
@@ -292,7 +293,7 @@ export class ExpeditionMapView {
     if (!secretAct) { drawText(g, biome, x, 6, C.lgray); x += textWidth(biome) + 8; }
     if (ex.voidKey && !secretAct) { drawText(g, 'Klucz Pustki', x, 6, C.hotpink); x += textWidth('Klucz Pustki') + 8; }
     if (ex.torment && !this.tormentOpen()) { drawText(g, `${tr('Torment')} ${ex.torment}`, x, 6, C.salmon); x += textWidth(`${tr('Torment')} ${ex.torment}`) + 8; }
-    button(r, ...BAG_BTN, 'Plecak [I]');
+    button(r, ...BAG_BTN, 'Plecak [I]', { pulse: betterWaiting(this.run) });
     button(r, ...MENU_BTN, 'Menu [Esc]');
     // Stan wyprawy od prawej; co się nie mieści, jest w pauzie.
     const essence = Math.round(((1 + ex.bonus * X.rewardEssence / 100) * (1 + (ex.torment ?? 0) * BAL.torment.essence) - 1) * 100);

@@ -39,7 +39,7 @@ export const HINTS = {
   resource: 'Pasek pod HP to zasób bohatera. Każdy bohater zdobywa go i używa inaczej, opis w Pomocy (Esc).',
   task: 'Zadanie! Dotknij turkusowego kamienia, żeby je zacząć. Za wykonanie nagroda, za część porażek karna fala.',
   close: 'Close combat: hits on enemies right next to you deal +20% damage; each such hit flashes a white ring around you. Melee weapons are built for it.',
-  gear: 'Better loot is equipped automatically (Settings > General). Best gear [R] in the backpack checks everything; items you take off yourself stay off.',
+  gear: 'Items never equip themselves: open the backpack, pick one and press Equip. A green arrow marks items better than what you wear.',
   hurt: 'Oberwałeś! Trafia cię tylko mały środek postaci, więc da się przecisnąć między pociskami. Spacja = unik.',
 } as const;
 
@@ -57,7 +57,7 @@ const CALM = ['levelup', 'cards', 'map'];
 const HINT_SCREEN: Partial<Record<HintId, string[]>> = {
   levelup: ['levelup'], augment: ['levelup'], fusion: ['levelup'], loot: ['loot'], unique: ['loot'], cards: ['cards'],
   power: ['power'], map: ['map'], tiers: ['map'], road: ['map'], shop: ['shop'], anvil: ['anvil'],
-  gear: ['loot', 'map'], reaction: CALM, synergy: CALM, secret: CALM,
+  gear: ['map'], reaction: CALM, synergy: CALM, secret: CALM,
 };
 const onScreen = (id: HintId, screen: string) => (HINT_SCREEN[id] ?? ['play']).includes(screen);
 
@@ -72,7 +72,6 @@ const TOUCH_TEXT: Partial<Record<HintId, string>> = {
   shop: 'Shop: tap an offer to see it, tap again to buy. Equipment: sell spare items for gold.',
   map: 'Tap a map on the list, then Travel.',
   tiers: 'Buttons above: difficulty of the act. More modifiers = bigger rewards.',
-  gear: 'Better loot is equipped automatically (Settings > General). The Best gear button in the backpack checks everything; items you take off yourself stay off.',
   synergy: 'Synergy active! Tags and tiers: Pause (top right) > Synergies.',
   resource: 'The bar under HP is your hero resource. Every hero gains and spends it differently, see Help in the pause menu (top right).',
 };

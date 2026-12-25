@@ -18,6 +18,14 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.77',
+    lines: [
+      "New backpack: everything you wear and all 24 backpack slots on one screen, with the full comparison next to them.",
+      "Items are equipped only with the Equip button. Auto-equip, the Best gear button and equipping with a second click are gone, and items from the shop go to the backpack.",
+      "A green arrow marks items better than what you wear. Loot that is not better goes straight to the backpack, better loot asks you.",
+    ],
+  },
+  {
     version: '0.76',
     lines: [
       "The path you choose now matters: every stop on the map leaves a sign of its road: Battle, Riches, Peace or Trail.",

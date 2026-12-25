@@ -22,7 +22,7 @@ import { SRC_ELEMENT, ELEM, damageElement, type Element } from '../data/elements
 import type { MetaBonus } from '../data/meta';
 import { CARD_BY_ID, type CardSource, type HookName, type CardHooks, type Tag } from '../data/cards';
 import { SYNERGIES, VERSATILITY, tagPoints, tierOf, type SynergyTier } from '../data/synergies';
-import { equippedSupers, equippedUniques, itemScore, SLOTS, implicitOf, forgeMul, salvageGold, salvageShards, slotKind, rollItem, rollUnique, BASE_BY_ID, RARITIES, type Item, type SlotId, type LootSource } from '../data/items';
+import { equippedSupers, equippedUniques, itemScore, implicitOf, forgeMul, salvageGold, salvageShards, slotKind, rollItem, rollUnique, BASE_BY_ID, RARITIES, type Item, type SlotId, type LootSource } from '../data/items';
 import {
   SLOT, SLOT_COUNT, type Stats, type Player, type Enemy, type Projectile, type EnemyBullet, type Gem, type Pickup,
   type Particle, type DmgNum, type Zone, type Fx, type WeaponInst, type PassiveInst, type AbilityInst, type PickupKind,
@@ -1157,11 +1157,13 @@ export class Run {
 
   // ================= ekwipunek =================
 
-  /** Slot, w którym przedmiot zostałby założony (pierścień: pierwszy wolny, inaczej pierwszy). */
+  /** Slot, w którym przedmiot zostałby założony (pierścień: wolne miejsce, inaczej słabszy z założonych). */
   slotFor(it: Item): SlotId {
     const kind = BASE_BY_ID[it.base].kind;
     if (kind !== 'ring') return kind;
-    return !this.equipment.ring1 ? 'ring1' : !this.equipment.ring2 ? 'ring2' : 'ring1';
+    // Pierścień: wolne miejsce, a gdy oba zajęte, słabszy z założonych.
+    const { ring1, ring2 } = this.equipment, ref = Math.max(ring1?.ilvl ?? 1, ring2?.ilvl ?? 1);
+    return ring1 && (!ring2 || itemScore(ring2, ref) < itemScore(ring1, ref)) ? 'ring2' : 'ring1';
   }
 
   /**
@@ -1172,54 +1174,11 @@ export class Run {
     const old = this.equipment[slot];
     this.bag = this.bag.filter((b) => b !== it);
     this.equipment[slot] = it;
-    // Zdjęty ręcznie: automat po łupie już go nie założy (decyzja gracza).
-    if (old) old.noAuto = true;
     let gold = 0;
     if (old && this.bag.length < BAL.bagSize) this.bag.push(old);
     else if (old) { gold = salvageGold(old, this.stats.greed); this.gold += gold; this.shards += salvageShards(old); }
     this.onBuildChanged();
     return gold;
-  }
-
-  /**
-   * Najlepszy ekwipunek (0.53): w każdym slocie przedmiot z najwyższą oceną (`itemScore` na wspólnym ilvl) spośród założonych
-   * i kandydatów; pierścienie: dwa najlepsze. Zdjęte trafiają do plecaka (zamiana 1:1). Tryb automatyczny (po łupie, `fresh`):
-   * kandydaci tylko spośród nowego łupu, bez przedmiotów zdjętych ręcznie (`noAuto`) i bez unikatów (mają koszt), zamiana
-   * dopiero przy przewadze `BAL.autoEquip.margin` (+ zapas za ulepszenia w kuźni). Zwraca opisy zamian.
-   */
-  autoEquip(fresh?: Item[]): { item: Item; old: Item | null }[] {
-    const out: { item: Item; old: Item | null }[] = [];
-    const auto = !!fresh, A = BAL.autoEquip;
-    const kindOf = (it: Item) => BASE_BY_ID[it.base].kind;
-    // Wagi zależne od buildu: przewaga broni bliskiego zasięgu → profil `A.melee` (obszar, czas trwania), inaczej domyślne.
-    const melee = this.weapons.filter((w) => A.melee.kinds.includes(w.def.kind)).length;
-    const sw = melee * 2 > this.weapons.length ? A.melee.w : undefined;
-    for (const s of SLOTS) {
-      if (s.id === 'ring2') continue;
-      const ids: SlotId[] = s.id === 'ring1' ? ['ring1', 'ring2'] : [s.id];
-      const cand = (auto ? fresh! : this.bag).filter((b) => this.bag.includes(b) && kindOf(b) === s.kind && !(auto && (b.noAuto || b.unique)));
-      if (!cand.length) continue;
-      const pool = [...ids.map((id) => this.equipment[id]), ...cand].filter((x): x is Item => !!x);
-      const ref = Math.max(...pool.map((x) => x.ilvl));
-      const worn = (x: Item) => ids.some((id) => this.equipment[id] === x);
-      // Zapas dla założonego (tryb automatyczny): margines + ulepszenia z kuźni.
-      // Automat nie zdejmuje założonych przedmiotów z super-bonusem ani unikatów (0.59: gracz stracił odrodzenie z „Popiołu
-      // feniksa”, bo zamiana na lepsze liczby zabrała efekt); zrobi to tylko przycisk Najlepsze albo gracz ręcznie.
-      const keep = (x: Item) => { const v = itemScore(x, ref, sw); return auto && worn(x) ? (x.super || x.unique ? Infinity : v * (1 + A.margin) + (x.upg ?? 0) * A.perUpg) : v; };
-      const best = [...pool].sort((p, q) => keep(q) - keep(p)).slice(0, ids.length);
-      const free = ids.filter((id) => !best.includes(this.equipment[id]!));
-      const place = best.filter((it) => !worn(it));
-      free.forEach((id, i) => {
-        const next = place[i], cur = this.equipment[id];
-        if (!next) return;
-        this.bag = this.bag.filter((x) => x !== next);
-        this.equipment[id] = next;
-        if (cur) this.bag.push(cur);
-        out.push({ item: next, old: cur });
-      });
-    }
-    if (out.length) this.onBuildChanged();
-    return out;
   }
 
   /** Nowy przedmiot do plecaka (oznaczony jako nowy w ekwipunku). */
@@ -1233,7 +1192,6 @@ export class Run {
     const it = this.equipment[slot];
     if (!it || this.bag.length >= BAL.bagSize) return false;
     this.equipment[slot] = null;
-    it.noAuto = true;
     this.bag.push(it);
     this.onBuildChanged();
     return true;

@@ -1,5 +1,12 @@
-## Stan (wersja 0.76.0)
+## Stan (wersja 0.77.0)
 
+- 0.77.0 (prośba gracza): **plecak pokazuje wszystko naraz, a przedmioty zakłada tylko przycisk „Załóż”**. Zastępuje układ z 0.66 i auto-ekwipunek z 0.53-0.55.
+  - `InventoryView`: 8 założonych, siatka 24 miejsc plecaka i karta z porównaniem na jednym ekranie. Kolejność w plecaku stała (rodzajami, od najlepszego),
+    zielona strzałka = lepszy od założonego, zaznaczony slot przygasza to, co do niego nie pasuje. Zaznaczony pierścień: przycisk wyboru, który zdjąć.
+  - Usunięte: ustawienie `autoEquip`, `Run.autoEquip`, `Item.noAuto`, `BAL.autoEquip`, przycisk „Najlepsze”, zakładanie drugim klikiem, zakładanie zakupów
+    na pusty slot. `slotFor` przy dwóch pierścieniach wskazuje słabszy.
+  - `batchLoot`: zwykłe i magiczne przedmioty, które nie są lepsze od założonych, idą od razu do plecaka; lepsze otwierają okno z „Załóż”. Przyciski
+    plecaka na mapie i w sklepie pulsują, gdy czeka coś lepszego (`betterWaiting`).
 - 0.76.0: **znaki drogi**, pomysł autora „żeby to, gdzie idziemy, zawsze miało znaczenie”. Dane `data/road.ts`, liczby `BAL.road`, UI `ui/road.ts`.
   - Każdy węzeł zostawia znak drogi: Walka (elity, Polowanie, Zasadzka, Rozdarcie), Skarby (skarb, Skarbiec, Loch, sklep), Spokój (obóz, kapliczka,
     kowadło), Szlak (zwykłe walki). Znaki liczone z `path` (`roadSigns`), nie są osobno zapisywane.

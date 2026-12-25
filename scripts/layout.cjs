@@ -93,17 +93,16 @@ const GAME = [
   { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 }, { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 }, { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 },
   // Od tego miejsca bez przypadkowych awansów i łupu (przesuwały kolejność okien); "on" pilnuje, że sprawdzany jest właściwy ekran.
   { js: `(()=>{${R}r.xp=0;r.xpNext=1e12;r.pendingLevels=0;r.pendingLoot.length=0;s.state='play';r.pendingLoot.push(r.rollLoot('boss'));})()` }, { k: 'KeyD', w: 900, chk: 'loot', on: 'loot' }, { k: 'Enter', w: 500 },
-  { js: `(()=>{${R}for(let i=0;i<4;i++){let l;do l=r.rollLoot('boss');while(l.item.unique||l.item.super||l.item.rarity>3);r.pendingLoot.push(l);}})()` }, { k: 'KeyD', w: 900, chk: 'loot2', on: 'loot', ok: 's.loot.menu.lineH>=24&&s.loot.menu.items.length>3' },
+  { js: `(()=>{${R}for(let i=0;i<4;i++){let l;do l=r.rollLoot('boss');while(l.item.unique||l.item.super||l.item.rarity>3||l.item.rarity<2);r.pendingLoot.push(l);}})()` }, { k: 'KeyD', w: 900, chk: 'loot2', on: 'loot', ok: 's.loot.menu.lineH>=24&&s.loot.menu.items.length>3' },
   { k: 'ArrowDown', w: 150 }, { k: 'Enter', w: 500, chk: 'loot3' }, { k: 'ArrowDown', w: 150 }, { k: 'Enter', w: 500, chk: 'loot4' }, { k: 'Enter', w: 500 }, { k: 'Enter', w: 500 },
-  // Seria łupu przy auto-ekwipunku: zwykłe i magiczne przedmioty od razu do plecaka, jeden komunikat (game-screen batchLoot).
-  { js: `(()=>{${R}s.app.save.settings.autoEquip=true;for(let i=0;i<3;i++){const l=r.rollLoot('elite');l.item.rarity=1;delete l.item.super;delete l.item.unique;r.pendingLoot.push(l);}})()`, wait: 400, chk: 'loot_batch' },
+  // Seria łupu: zwykłe i magiczne przedmioty nie lepsze od założonych od razu do plecaka, jeden komunikat (game-screen batchLoot).
+  { js: `(()=>{${R}for(let i=0;i<3;i++){let l;do l=r.rollLoot('elite');while(['ring','signet','band'].includes(l.item.base));l.item.rarity=1;delete l.item.super;delete l.item.unique;r.equip({...l.item});r.pendingLoot.push(l);}})()`, wait: 400, chk: 'loot_batch' },
   // Najdłuższy komunikat w grze: dwie linie obok „Nowy przedmiot” (losowe nazwy trafiały na to raz na kilkanaście testów).
   { js: `(()=>{${R}s.showToast(s.toast+', '+s.toast,1.2);})()`, wait: 200, chk: 'loot_batch2' },
   // Trafienie w trakcie kombo: „-N” pod wierszem „Kombo”.
   { js: `(()=>{${R}s._hp=r.stats.maxHp;r.player.hp=r.stats.maxHp=9999;})()`, wait: 300 }, { js: `(()=>{${R}r.combo=234;r.player.hp=9000;})()`, wait: 60, chk: 'hit_combo', on: 'play', has: '^-[\\d.,]+K?$' },
   // Mniejsze maks. HP po zmianie ekwipunku ucina nadmiar życia: to nie oberwanie, więc bez „-N” (wrogowie i pociski znikają, żeby nikt nie trafił naprawdę).
   { js: `(()=>{${R}for(const e of r.enemies.items)e.dead=true;r.player.hp=r.stats.maxHp=9999;})()`, wait: 1200 }, { js: `(()=>{${R}for(const e of r.enemies.items)e.dead=true;r.combo=234;r.player.hp=r.stats.maxHp=s._hp;})()`, wait: 80, chk: 'less_max_hp', on: 'play', no: '^-[\\d.,]+K?$' },
-  { js: `(()=>{${R}s.app.save.settings.autoEquip=false;})()` },
   { js: `(()=>{${R}r.pendingLoot.length=0;s.state='play';r.pendingCards.push('boss');})()` }, { k: 'KeyD', w: 1200, chk: 'cards', on: 'cards' },
   // Najdłuższe treści: przeklęta karta, posiadane kopie i nowe progi synergii z długimi premiami.
   { js: `(async()=>{${R}const {CARD_BY_ID:C}=await import('/src/data/cards.ts');r.addCard('s_might');Object.assign(r.tagPts,{Tarcze:5,'Życie':8,'Klątwa':1});s.cardPick.cards=[C.g_overheal,C.c_ritual,C.s_might];})()`, wait: 200, chk: 'cards_long', on: 'cards' }, { k: 'Digit3', w: 500 },
@@ -113,7 +112,17 @@ const GAME = [
   { js: `(()=>{${R}r.relics=[];r.pendingRelics++;})()` }, { k: 'KeyD', w: 1200, chk: 'relic', on: 'relic' },
   ...[3, 6].map((n) => ({ js: `(async()=>{${R}const {RELICS}=await import('/src/data/relics.ts');s.relicPick.offer.splice(0,9,...RELICS.slice(${n},${n}+3));})()`, wait: 200, chk: `relic${n}`, on: 'relic' })),
   { js: `(()=>{${R}r.relics=['warhorn','turncoat','pilgrim'];s.rewardTotal=14;s.rewardDone=3;})()` }, { k: 'Digit1', w: 600, chk: 'relic_swap', on: 'relic' }, { k: 'Escape', w: 500 },
-  { k: 'KeyI', w: 700, chk: 'inventory', on: 'inventory' }, { k: 'ArrowRight ArrowRight', w: 300, chk: 'inventory2' }, { k: 'Escape', w: 600 },
+  { k: 'KeyI', w: 700, chk: 'inventory', on: 'inventory' }, { k: 'ArrowRight ArrowRight', w: 300, chk: 'inventory2' },
+  // Pełny plecak: najdłuższe przedmioty, wybór miejsca na pierścień, pusty slot, komunikat.
+  { js: `(()=>{${R}while(r.bag.length<24)r.stash(r.rollLoot('boss').item);const v=s.inventory,b=v.bag();v.select(b.sort((x,y)=>(y.unique?9:0)+y.affixes.length-(x.unique?9:0)-x.affixes.length)[0]);})()`, wait: 300, chk: 'inventory_full', on: 'inventory' },
+  { js: `(()=>{${R}const v=s.inventory,g=()=>{let i;do i=r.rollLoot('boss').item;while(i.base!=='ring');return i;};r.equipment.ring1=g();r.equipment.ring2=g();const n=g();r.bag[0]=n;v.select(n);})()`, wait: 300, chk: 'inventory_ring', on: 'inventory', ok: 's.inventory.ringChoice()' },
+  // Klikanie przedmiotu i strzałki tylko zaznaczają; zakłada przycisk, a stuknięcie zaraz po nim już nie zdejmuje.
+  { js: `(()=>{${R}const v=s.inventory,n=v.sel,at=(x,y,dt=1)=>v.update({pressed:(a)=>a==='click',mouse:{x,y}},dt),worn=()=>JSON.stringify(r.equipment);
+    const was=worn(),c=v.cells().find((q)=>q.key===n),hit=()=>at(c.x+5,c.y+5);hit();hit();hit();
+    for(const k of ['left','up','right','down','reroll'])v.update({pressed:(a)=>a===k,mouse:{x:-1,y:-1}},1);
+    window._idle=worn()===was;hit();const b=v.wearBtn(),slot=v.target(n);at(b[0]+5,b[1]+5);at(b[0]+5,b[1]+5,0.05);window._worn=r.equipment[slot]===n&&r.bag.length===24;})()`, wait: 300, chk: 'inventory_click', on: 'inventory', ok: 'window._idle&&window._worn' },
+  { js: `(()=>{${R}const v=s.inventory;v.select('amulet');})()`, wait: 300, chk: 'inventory_slot', on: 'inventory' },
+  { js: `(()=>{${R}r.equipment.helmet=null;const v=s.inventory;v.select('helmet');v.say('Plecak pełny, stary przedmiot rozłożony: +12345 zł');})()`, wait: 200, chk: 'inventory_note', on: 'inventory' }, { k: 'Escape', w: 600 },
   { k: 'KeyC', w: 700, chk: 'build', on: 'build' }, { k: 'ArrowDown', w: 300, chk: 'build2' }, { k: 'Tab', w: 500, chk: 'build_elements' }, { k: 'Escape', w: 600 }, { k: 'Escape', w: 600 },
   { js: `(()=>{${R}r.ultCharge=34.54999999999996;s.openPause&&s.openPause();})()`, wait: 600, chk: 'pause1', on: 'pause' }, { k: 'ArrowRight', w: 400, chk: 'pause2' }, { k: 'ArrowRight', w: 400, chk: 'pause3' },
   // Pauza z długim runem: komplet Paktów, 16 kart i komplet pasywek, góra i dół listy.
@@ -189,7 +198,7 @@ async function run(lang, name, steps, report, errs, misses) {
     const u = await import('/src/data/unlocks.ts');
     localStorage.setItem('pixel-survivors-save', JSON.stringify({
       version: 10, unlocks: [...u.ALL_UNLOCKS], tutorialDone: true, seenVersion: '9.9.9',
-      settings: { flashWarned: true, debug: true, lang, volume: 0, music: 0, textLarge: !a.small, hints: !!a.hints, autoEquip: false, hudScale: +(a.hud ?? 1) }, // bez auto-ekwipunku: zwykły łup otwiera okna (kroki loot*)
+      settings: { flashWarned: true, debug: true, lang, volume: 0, music: 0, textLarge: !a.small, hints: !!a.hints, hudScale: +(a.hud ?? 1) },
     }));
   }, { lang, ...args });
   await p.reload(); await p.waitForTimeout(1500);
