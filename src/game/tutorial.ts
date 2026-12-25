@@ -94,10 +94,15 @@ export class Tutorial {
   moved = 0;
   /** Użyte umiejętności w bieżącym kroku (wykrywane po starcie odnowienia). */
   cast: Record<AbilitySlot, boolean> = { q: false, e: false, dash: false, ult: false };
-  /** Koniec: ekran gry pokazuje podsumowanie i przejście do Ekspedycji. */
+  /** Koniec: ekran gry pokazuje podsumowanie (`summary`) i przejście do Ekspedycji. */
   finished = false;
   private last = { x: 0, y: 0 };
   private prevCd: Record<AbilitySlot, number> = { q: 0, e: 0, dash: 0, ult: 0 };
+
+  /** Podsumowanie na ekranie: chwilę po śmierci bossa, żeby było ją widać. */
+  get summary(): boolean {
+    return this.finished && this.t > 1.4;
+  }
 
   get total(): number {
     return STEPS.length;
@@ -114,7 +119,12 @@ export class Tutorial {
 
   /** Co klatkę rozgrywki (po run.update). */
   update(run: Run, dt: number): void {
-    if (this.finished) return;
+    if (this.finished) {
+      // Ten run zaraz znika: nic nie czeka w kolejce nagród (kryształy zbierane po drodze też dają awanse).
+      run.pendingLevels = run.pendingPowers = run.pendingRelics = run.pendingCards.length = run.pendingLoot.length = 0;
+      this.t += dt;
+      return;
+    }
     const p = run.player;
     if (this.step < 0) { this.next(run); this.last = { x: p.x, y: p.y }; }
     this.t += dt;
@@ -137,7 +147,12 @@ export class Tutorial {
     this.moved = 0;
     this.cast = { q: false, e: false, dash: false, ult: false };
     for (const k of ['q', 'e', 'dash'] as const) this.prevCd[k] = run.abilities[k].cd;
-    if (this.step >= STEPS.length) { this.finished = true; return; }
+    if (this.step >= STEPS.length) {
+      // Boss kończy samouczek: reszta wrogów znika, żeby nikt nie bił gracza czytającego podsumowanie.
+      for (const e of run.enemies.items) e.dead = true;
+      this.finished = true;
+      return;
+    }
     STEPS[this.step].enter?.(run);
   }
 }

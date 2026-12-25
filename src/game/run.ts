@@ -2016,6 +2016,8 @@ export class Run {
 
   /** Boss pokonany = poziom ukończony. */
   private onBossKilled(): void {
+    // Samouczek (tylko on ustawia `scripted`): boss kończy naukę, bez nagród i bez przejścia na następną głębię Endless.
+    if (this.scripted) { this.boss = null; this.bossKills++; return; }
     const bossAge = (this.boss?.age ?? Infinity) + this.bossElapsed;
     this.bossElapsed = 0;
     this.boss = null;

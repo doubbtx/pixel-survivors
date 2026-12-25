@@ -445,13 +445,13 @@ export class GameScreen implements Screen {
     const run = this.run, tut = this.tut!, inp = this.app.input;
     if (run.outcome === 'dead') { run.outcome = 'none'; run.player.hp = run.stats.maxHp; run.player.iframes = 2; }
     tut.update(run, dt);
-    if (tut.finished && tut.t > 1 && (inp.pressed('confirm') || inp.pressed('click'))) this.endTutorial();
-    if (tut.finished) tut.t += dt;
+    if (tut.summary && tut.t > 2 && (inp.pressed('confirm') || inp.pressed('click'))) this.endTutorial();
   }
 
   /** Panel samouczka pod licznikiem czasu: krok, tytuł, opis dla urządzenia gracza; na końcu przejście dalej. */
   private renderTutorial(): void {
-    const r = this.app.r, g = r.g, tut = this.tut!, { title, body } = tut.text(this.app.input);
+    const r = this.app.r, g = r.g, tut = this.tut!, { title, body } = tut.text(this.app.input), touch = this.app.input.lastDevice === 'touch';
+    if (tut.finished && !tut.summary) return;
     // Większy HUD: panel w wolnym pasie między blokami w górnych rogach (karta bohatera, kolumna przycisków dotykowych);
     // gdy pas jest za wąski, pod blokami (ui/hud.ts hudGap, belowHud).
     let w = 220, x = W / 2 - w / 2, y = 44;
@@ -463,8 +463,8 @@ export class GameScreen implements Screen {
     drawText(g, title, x + 8, y + 5, C.yellow, { shadow: C.black });
     drawText(g, tut.finished ? '' : `${Math.min(tut.step + 1, tut.total)}/${tut.total}`, x + w - 8, y + 6, C.lavender, { align: 'right', scale: smallS() });
     lines.forEach((l, i) => drawText(g, l, x + 8, y + 18 + i * 11, C.white));
-    if (tut.finished) drawText(g, this.app.input.lastDevice === 'touch' ? 'Tap to continue' : 'Enter: continue', x + w / 2, y + h - 11, C.lime, { align: 'center', scale: smallS() });
-    else drawText(g, this.app.input.lastDevice === 'touch' ? 'Pause (top right): skip tutorial' : 'Esc: pause (skip tutorial)', x + w - 8, y + h + 2, C.lavender, { align: 'right', scale: smallS() });
+    if (tut.finished) drawText(g, touch ? 'Tap to continue' : 'Enter: continue', x + w / 2, y + h - 11, C.lime, { align: 'center', scale: smallS() });
+    else drawText(g, touch ? 'Pause (top right): skip tutorial' : 'Esc: pause (skip tutorial)', x + w - 8, y + h + 2, C.lavender, { align: 'right', scale: smallS() });
   }
 
   /**
@@ -814,7 +814,7 @@ export class GameScreen implements Screen {
           if (run.outcomeT <= 0) this.onRunOver();
         } else if (run.outcome === 'victory' && run.outcomeT > 0) {
           // chwila na "Boss pokonany!" zanim pojawią się nagrody
-        } else if (this.openPending()) {
+        } else if (!(this.tut && run.bossKills > 0) && this.openPending()) {
           // Nagroda w środku walki: unik (Spacja / A) i ult (R) nie wybierają karty ani nie zużywają losowania.
           inp.guardCombat(REWARD_GUARD);
         } else if (run.outcome === 'victory') {

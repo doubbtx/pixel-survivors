@@ -111,6 +111,10 @@ const GAME = [
   { js: `(async()=>{const {GameScreen:G}=await import('/src/ui/game-screen.ts'),a=window.__screen().app;a.save.earlyDeaths=1;a.save.unlocks=[];a.go(new G(a,'morwen','expedition'));})()`, wait: 900 },
   { js: `(()=>{${R}s.state='play';r.addCard('p_phoenix');r.featsRun=['massacre','combo','speedboss'];r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Shattered Knight',share:2679,last:'Shattered Knight',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Shattered Knight',4321],['Kolce',12]]);r.dmgBySource=new Map([['Arrow',900],['Volley',300],['Burza',100]]);})()`, wait: 2500 },
   { js: `(async()=>{${R}s.unlockedRun=(await import('/src/data/unlocks.ts')).UNLOCKS.slice(0,30);})()`, wait: 200, chk: 'end_easy1', on: 'end', has: 'Easy mode|tryb łatwy' }, { js: '0', chk: 'end_easy_tip', has: 'broken mirror|pękniętym lustrze' }, ...right('end_easy', 5),
+  // Samouczek: najdłuższe kroki (unik, łup) i podsumowanie po bossie.
+  { js: `(async()=>{const {GameScreen:G}=await import('/src/ui/game-screen.ts'),a=window.__screen().app;a.go(new G(a,'kestra','endless',undefined,true));})()`, wait: 900 },
+  { js: `(()=>{${R}s.tut.step=3;s.tut.next(r);})()`, wait: 300, chk: 'tut_dodge', on: 'play' }, { js: `(()=>{${R}s.tut.step=5;s.tut.next(r);})()`, wait: 300, chk: 'tut_loot', on: 'play' },
+  { js: `(()=>{${R}for(const p of r.pickups.items)p.dead=true;r.pendingLoot.length=0;s.state='play';s.tut.step=7;s.tut.next(r);})()`, wait: 2200, chk: 'tut_end', on: 'play', has: 'Tutorial complete|Samouczek ukończony' },
 ];
 
 const PATCH = () => {
