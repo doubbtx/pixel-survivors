@@ -7,7 +7,7 @@ import type { Mode, TelemetrySample } from '../game/run';
 import { GameScreen } from '../ui/game-screen';
 import { HEROES } from '../data/heroes';
 import { trMisses } from '../core/i18n';
-import { ALL_UNLOCKS } from '../data/unlocks';
+import { ALL_UNLOCKS, POWERS } from '../data/unlocks';
 import { spawnEnemy } from '../systems/spawner';
 
 /**
@@ -129,7 +129,7 @@ export class Bot {
     if (params.get('hunts') === '1') (BAL.expedition as { weights: unknown }).weights = BAL.expedition.weights.map(([k, w]) => [k, k === 'hunt' ? 30 : k === 'fight' ? 9 : w]);
     if (params.has('pmax')) (BAL.power as { max: number }).max = Number(params.get('pmax'));
     this.tier = Math.max(1, Math.min(4, Number(params.get('tier') ?? 1)));
-    if (params.get('fresh') !== '1') app.save.unlocks = [...ALL_UNLOCKS];
+    if (params.get('fresh') !== '1') app.save.unlocks = [...ALL_UNLOCKS, ...POWERS.map((u) => u.id)];
     window.addEventListener('error', (e) => this.report.errors.push(String(e.message)));
     window.addEventListener('unhandledrejection', (e) => this.report.errors.push(String(e.reason)));
     (window as unknown as { __bot: BotReport }).__bot = this.report;

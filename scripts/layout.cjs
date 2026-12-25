@@ -46,8 +46,11 @@ const MENU = [
   { chk: 'main' }, { k: 'ArrowDown', w: 200, chk: 'main_endless' },
   go('menus', 'SlotScreen', ",'expedition'"), { chk: 'slot_expedition' },
   go('menus', 'SlotScreen', ",'endless'"), { chk: 'slot_endless' },
-  go('menus', 'HeroSelect', ",'expedition'"), { chk: 'hero1' }, ...right('hero', 2),
-  { k: 'ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown ArrowDown', w: 150, chk: 'hero_last3' }, { k: 'ArrowLeft', w: 300, chk: 'hero_last2' },
+  go('menus', 'HeroSelect', ",'expedition'"), { chk: 'hero1' }, ...right('hero', 3),
+  // Pełnia mocy każdego bohatera: najpierw cel i postęp, potem zdobyta (gwiazdka na liście), na końcu pozostałe zakładki ostatniego bohatera.
+  ...Array.from({ length: 6 }, (_, i) => ({ k: 'ArrowDown', w: 150, chk: `hero_power${i + 2}`, has: 'Defeat the act 2 boss|Pokonaj bossa aktu 2' })),
+  { js: `(async()=>{window.__screen().app.save.unlocks.push(...(await import('/src/data/unlocks.ts')).POWERS.map((u)=>u.id));})()`, wait: 200, chk: 'hero_power_won', has: 'Yours|Zdobyta' },
+  { k: 'ArrowLeft', w: 300, chk: 'hero_last3' }, { k: 'ArrowLeft', w: 300, chk: 'hero_last2' },
   // Rozwój: nowy gracz, pierwszy zakup (przycisk w zaznaczonym wierszu), potem każda gałąź każdego bohatera w trakcie rozwoju (wiersz pełny, kupiony, dostępny, za drogi, zablokowany), na końcu komplet.
   go('meta', 'MetaScreen', B), { chk: 'meta_new' }, { js: META('[0,0,0,0,0]', 25), chk: 'meta_first' }, { js: META('[5,3,2,1,0]', 100) },
   ...Array.from({ length: 7 }, (_, h) => [...(h ? [{ k: 'KeyE', w: 100 }] : []), ...Array.from({ length: 5 }, (_, b) => ({ k: 'ArrowRight', w: 100, chk: `meta${h + 1}_${b + 1}` }))]).flat(),
@@ -75,7 +78,10 @@ const MENU = [
 ];
 
 const GAME = [
-  go('menus', 'HeroSelect', ",'expedition'"), { k: 'Enter', w: 1500, chk: 'map' }, { k: 'ArrowDown', w: 400, chk: 'map2' }, { k: 'Digit4', w: 400, chk: 'map_tier4' },
+  go('menus', 'HeroSelect', ",'expedition'"), { k: 'Enter', w: 1500, chk: 'map', has: 'Full Power|Pełnia mocy' }, { k: 'ArrowDown', w: 400, chk: 'map2' }, { k: 'Digit4', w: 400, chk: 'map_tier4' },
+  // Nagroda za bossa aktu 2 (Pełnia mocy), po kolei dla każdego bohatera.
+  ...['kestra', 'borgun', 'ignara', 'morwen', 'vesper', 'aurel', 'takezo'].map((h) => ({ js: `(async()=>{const s=window.__screen(),{HERO_BY_ID:H}=await import('/src/data/heroes.ts'),{FullPowerView:V}=await import('/src/ui/fullpower.ts');s.fullPower=new V(H.${h},H.${h}.sprite);})()`, wait: 1000, chk: `full_power_${h}`, on: 'map', has: 'next Expedition|następnej Ekspedycji' })),
+  { k: 'Enter', w: 400, chk: 'map_back', on: 'map', no: 'next Expedition|następnej Ekspedycji' },
   { k: 'Enter', w: 3000, js: `(()=>{${R}r.player.hp=1e6;r.stats.maxHp=1e6;})()`, chk: 'play' },
   { k: 'F6', w: 900, chk: 'levelup', on: 'levelup' }, { k: 'Digit1', w: 500 },
   { js: `(()=>{${R}r.stats.choices=1;r.levelGapT=0;})()` }, { k: 'F6', w: 900, chk: 'levelup4', on: 'levelup' }, { k: 'Digit1', w: 500 },

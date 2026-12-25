@@ -3,18 +3,20 @@ import { getLang } from '../core/i18n';
 import { rng } from '../core/rng';
 import { sfx } from '../core/audio';
 import { BAL } from '../data/balance';
+import { powered } from '../data/fullpower';
 import type { AbilitySlot } from '../data/heroes';
 import type { Enemy } from '../entities/types';
 import type { Run } from '../game/run';
-import { castAbility } from './abilities';
+import { castAbility, castJudgment } from './abilities';
 import { spawnMinion } from './minions';
 
 /**
  * Zasoby bohaterów (HeroDef.resource, liczby w BAL.resource): stan w `run.res`, zdarzenia wołane z Run i umiejętności.
  * Karty i węzły: res.gain (szybszy przyrost), res.power (silniejszy efekt), res.max (większa pojemność),
  * heat.safe (przegrzanie nie rani), heat.vent (mocniejszy Wydech żaru), execKeep (Egzekucja zostawia część kombo).
+ * Pełnia mocy (data/fullpower.ts) przedłuża stan „gram dobrze” każdego zasobu, a trafienie go kończy.
  */
-const R = BAL.resource;
+const R = BAL.resource, FP = BAL.fullPower;
 /** Nazwa źródła obrażeń zrzutu żaru (Ignara). */
 export const VENT_SRC = 'Wydech żaru';
 
@@ -31,6 +33,28 @@ function gain(run: Run, v: number): void {
 }
 
 const power = (run: Run) => 1 + run.flag('res.power');
+
+/** Czy Pełnia mocy właśnie działa (HUD i poświata bohatera). Łaska Aurela to chwila, a nie stan, więc jej tu nie ma. */
+export function powerOn(run: Run): boolean {
+  if (!powered(run)) return false;
+  const k = run.hero.resource.kind;
+  return k === 'fury' ? run.rageT > 0 : k === 'rhythm' ? run.flowT > 0 : k === 'heat' ? run.res > R.heat.burnFrom : k !== 'faith' && run.res >= resMax(run);
+}
+
+/** Darmowe użycie z Pełni mocy: co `every` s, tylko z wrogiem w `range`. */
+function powerCast(run: Run, slot: AbilitySlot, { every, range }: { every: number; range: number }, dt: number): void {
+  const p = run.player, t = Math.max(0, (run.cardState.powerT ?? 0) - dt), go = t <= 0 && !!run.nearestEnemy(p.x, p.y, range);
+  run.cardState.powerT = go ? every : t;
+  if (go) castAbility(run, slot, true);
+}
+
+/** Komunikat, gdy zasób się zapełnia i Pełnia mocy się włącza. */
+function powerStart(run: Run): void {
+  const p = run.player;
+  run.popText(p.x, p.y - 16, 'Full Power!', C.gold);
+  run.burst(p.x, p.y, C.gold, 20, 80);
+  sfx.play('streak');
+}
 
 /** Czy źródło to czar bohatera (Q, E, R — także po ewolucji, bo nazwa pochodzi z bieżącej definicji). */
 function isSpell(run: Run, src: string): boolean {
@@ -71,7 +95,10 @@ export function resourceOnHit(run: Run, e: Enemy): void {
     run.resGap = R.streak.gap;
     const was = run.res;
     gain(run, 1);
-    if (was < resMax(run) && run.res >= resMax(run)) run.popText(run.player.x, run.player.y - 14, 'Pełne kombo!', C.lavender);
+    if (was < resMax(run) && run.res >= resMax(run)) {
+      if (powered(run)) powerStart(run);
+      else run.popText(run.player.x, run.player.y - 14, 'Pełne kombo!', C.lavender);
+    }
     return;
   }
   const p = run.player, d2 = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
@@ -79,9 +106,15 @@ export function resourceOnHit(run: Run, e: Enemy): void {
     const F = R.focus;
     if (d2 < F.range * F.range) return;
     run.resGap = F.gap;
+    const was = run.res;
     gain(run, 1);
     run.cardState['sec.falcon'] = (run.cardState['sec.falcon'] ?? 0) + 1;
     if (run.res < resMax(run)) return;
+    // Pełnia mocy: Celność zostaje pełna, a Salwy lecą z updateResource.
+    if (powered(run)) {
+      if (was < resMax(run)) { powerStart(run); run.addShield(run.stats.maxHp * F.shield, F.shieldCap); }
+      return;
+    }
     // Pełna celność: tarcza i darmowa Salwa (w następnym kroku — trafienie może być w środku zapytania o wrogów).
     run.res = resMax(run) * F.keep;
     run.schedule(0, () => castAbility(run, 'q', true));
@@ -116,10 +149,18 @@ export function resourceOnHurt(run: Run, dmg: number): void {
   const k = run.hero.resource.kind;
   if (k === 'focus') {
     run.cardState['sec.falcon'] = 0;
-    if (run.flag('focusKeep') <= 0) run.res *= 1 - R.focus.hurtLoss;
+    const keep = run.flag('focusKeep') > 0;
+    // Z Pełnią mocy trafienie zawsze przerywa pełną Celność (sekret zostawia połowę).
+    if (powered(run)) run.res *= keep ? 1 - R.focus.hurtLoss : 0;
+    else if (!keep) run.res *= 1 - R.focus.hurtLoss;
   }
-  else if (k === 'fury') furyGain(run, (R.fury.hurt * 100 * dmg) / run.stats.maxHp);
+  else if (k === 'fury') {
+    if (run.rageT > 0 && powered(run)) run.rageT = Math.max(0.01, run.rageT - FP.fury.hurt);
+    furyGain(run, (R.fury.hurt * 100 * dmg) / run.stats.maxHp);
+  }
   else if (k === 'streak') run.res = 0;
+  else if (k === 'souls' || (k === 'heat' && run.res > R.heat.burnFrom)) { if (powered(run)) run.res = 0; }
+  else if (k === 'faith') { if (powered(run)) run.res = Math.max(0, run.res - FP.faith.hurt); }
   else if (k === 'rhythm' && run.flowT === Infinity) {
     // Przepływ trwa do pierwszego trafienia; flaga rhythm.flow: jeszcze tyle sekund po trafieniu, potem opadanie.
     const grace = run.flag('rhythm.flow');
@@ -173,9 +214,9 @@ export function spendRhythm(run: Run): number {
 /** Egzekucja zużywa całe kombo: mnożnik obrażeń. */
 export function spendStreak(run: Run): number {
   if (run.hero.resource.kind !== 'streak') return 1;
-  const n = run.res;
-  run.res = n * Math.min(0.9, run.flag('execKeep'));
-  if (n >= 5) run.popText(run.player.x, run.player.y - 16, `Kombo x${Math.floor(n)}`, C.lavender);
+  const n = run.res, on = powerOn(run);
+  if (!on) run.res = n * Math.min(0.9, run.flag('execKeep'));
+  if (n >= 5 && !on) run.popText(run.player.x, run.player.y - 16, `Kombo x${Math.floor(n)}`, C.lavender);
   return 1 + R.streak.exec * n * power(run);
 }
 
@@ -198,6 +239,10 @@ function faithGain(run: Run, v: number): void {
   run.burst(p.x, p.y, C.yellow, 20, 60);
   run.popText(p.x, p.y - 16, 'Łaska!', C.yellow);
   sfx.play('levelup');
+  // Pełnia mocy: Łaska wzywa darmowy Sąd (w następnym kroku; przerwa, bo zabici Sądem też dają wiarę).
+  if (!powered(run) || run.totalTime < (run.cardState.powerAt ?? 0)) return;
+  run.cardState.powerAt = run.totalTime + FP.faith.gap;
+  run.schedule(0, () => castJudgment(run, 1 + F.judgDmg * F.max * power(run), F.max / F.judgExtra));
 }
 
 /** Sąd zużywa wiarę (Sąd ostateczny zostawia część): mnożnik obrażeń i dodatkowe cele. */
@@ -211,7 +256,7 @@ export function spendFaith(run: Run, evolved: boolean): { mul: number; extra: nu
 /** Użycie umiejętności (bez darmowych powtórzeń): Q/E rozgrzewają, unik zrzuca żar. */
 export function resourceOnCast(run: Run, slot: AbilitySlot): void {
   if (run.hero.resource.kind !== 'heat') return;
-  if (slot === 'q' || slot === 'e') gain(run, R.heat.cast);
+  if (slot === 'q' || slot === 'e') gain(run, R.heat.cast * (powered(run) ? FP.heat.gain : 1));
   else if (slot === 'dash') vent(run);
 }
 
@@ -219,7 +264,7 @@ export function resourceOnCast(run: Run, slot: AbilitySlot): void {
 function vent(run: Run): void {
   const H = R.heat, heat = run.res;
   if (heat < H.ventMin) return;
-  run.res = 0;
+  run.res = powered(run) ? heat * FP.heat.keep : 0;
   const p = run.player, r = H.ventR * run.stats.area;
   const dmg = run.cardDamage(H.vent * heat) * power(run) * (1 + run.flag('heat.vent'));
   run.explode(p.x, p.y, r, dmg, VENT_SRC, C.orange, 5);
@@ -232,7 +277,16 @@ function vent(run: Run): void {
 export function resourceOnKill(run: Run, e: Enemy): void {
   const k = run.hero.resource.kind, p = run.player;
   if (k === 'fury') {
-    if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= (R.fury.meleeR * 1.5) ** 2) furyGain(run, R.fury.kill);
+    if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 > (R.fury.meleeR * 1.5) ** 2) return;
+    if (run.rageT > 0 && powered(run)) {
+      // Pełnia mocy: zabójstwa z bliska przedłużają Szał, a co `slam`-te wywołuje darmowy Wstrząs.
+      run.rageT = Math.min(run.rageMax, run.rageT + FP.fury.kill);
+      const n = (run.cardState.powerN ?? 0) + 1, go = n >= FP.fury.slam && run.totalTime >= (run.cardState.powerAt ?? 0);
+      run.cardState.powerN = go ? 0 : n;
+      if (go) { run.cardState.powerAt = run.totalTime + FP.fury.gap; run.schedule(0, () => castAbility(run, 'e', true)); }
+      return;
+    }
+    furyGain(run, R.fury.kill);
     return;
   }
   if (k === 'faith') {
@@ -242,8 +296,15 @@ export function resourceOnKill(run: Run, e: Enemy): void {
   if (k !== 'souls') return;
   const S = R.souls;
   if ((e.x - p.x) ** 2 + (e.y - p.y) ** 2 > S.range * S.range) return;
+  const was = run.res;
   gain(run, e.boss ? 10 : e.elite ? 3 : 1);
   if (run.res < resMax(run)) return;
+  if (powered(run)) {
+    // Pełnia mocy: dusze zostają, a każdy zabity w pobliżu wstaje jako duch, który na końcu wybucha.
+    if (was < resMax(run)) powerStart(run);
+    if (run.minions.count < FP.souls.cap) spawnMinion(run, e.x, e.y, run.cardDamage(BAL.minions.passiveDmg) * power(run), BAL.minions.passiveLife, false, run.hero.resource.name, true);
+    return;
+  }
   run.res -= S.auto;
   spawnMinion(run, e.x, e.y, run.cardDamage(BAL.minions.passiveDmg) * power(run), BAL.minions.passiveLife, false, run.hero.resource.name);
 }
@@ -270,6 +331,7 @@ export function updateResource(run: Run, dt: number): void {
       if (run.rageT <= 0) run.recomputeStats();
     } else if (run.resIdle > R.fury.idle && run.flag('furyHold') <= 0) run.res = Math.max(0, run.res - R.fury.decay * dt);
   }
+  if ((k === 'focus' || k === 'streak') && powerOn(run)) powerCast(run, k === 'focus' ? 'q' : 'e', FP[k], dt);
   if (k === 'rhythm' && run.flowT === Infinity) run.res = resMax(run);
   else if (k === 'rhythm' && run.flowT > 0) {
     // Ostatnie sekundy Przepływu po trafieniu (flaga rhythm.flow); potem pasek opada od pełnego.
@@ -283,6 +345,7 @@ export function updateResource(run: Run, dt: number): void {
   const H = R.heat, p = run.player;
   run.res = Math.max(0, run.res - H.decay * dt);
   if (run.res <= H.burnFrom) return;
+  if (powered(run)) powerCast(run, 'q', FP.heat, dt);
   run.cardState['sec.pyre'] = (run.cardState['sec.pyre'] ?? 0) + dt;
   if (run.step % 6 === 0) run.burst(p.x + rng.range(-3, 3), p.y - 4, rng.chance(0.5) ? C.orange : C.gold, 1, 30);
   if (run.flag('heat.safe') > 0) return;

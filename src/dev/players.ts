@@ -3,7 +3,7 @@ import { WEAPON_BY_ID } from '../data/weapons';
 import { BIOME_MINIBOSS } from '../data/enemies';
 import { currentMap, isCombat, mapReward, nextLanes, type NodeKind } from '../data/expedition';
 import { heroMeta, heroTree, nodeCost, nodeUnlocked } from '../data/meta';
-import { ALL_UNLOCKS, heroUnlocked } from '../data/unlocks';
+import { ALL_UNLOCKS, POWERS, heroUnlocked } from '../data/unlocks';
 import { HEROES } from '../data/heroes';
 import { itemScore } from '../data/items';
 import { ELIXIR_BY_ID } from '../data/shop';
@@ -129,12 +129,13 @@ export class SimPlayer {
   private node = '';
   private startUnlocks: string[] = [];
 
-  /** `runs` = ile wypraw pod rząd na tym samym zapisie (rozwój i odblokowania zostają); `open` = wszystko odblokowane od początku; `acts` = koniec próby po tylu aktach. */
+  /** `runs` = ile wypraw pod rząd na tym samym zapisie (rozwój i odblokowania zostają); `open` = wszystko odblokowane od początku; `acts` = koniec próby po tylu aktach; `power` = Pełnia mocy od pierwszej wyprawy. */
   constructor(private readonly app: App, private readonly type: PlayerId, private readonly hero: string, seed: number,
-    private readonly count: number, private readonly tier: number, private readonly scum: boolean, open: boolean, private readonly acts = 9) {
+    private readonly count: number, private readonly tier: number, private readonly scum: boolean, open: boolean, private readonly acts = 9, power = false) {
     this.p = PLAYERS[type];
     this.rnd = new Rng(seed * 7919 + 13);
     if (open) app.save.unlocks = [...ALL_UNLOCKS];
+    if (power) app.save.unlocks.push(...POWERS.map((u) => u.id));
   }
 
   /** Wołane co krok przed `screen.update`. */

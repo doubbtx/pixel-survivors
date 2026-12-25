@@ -4,6 +4,8 @@ import type { Tag } from './cards';
 import { BAL } from './balance';
 import { WEAPON_BY_ID } from './weapons';
 import { PASSIVE_BY_ID } from './passives';
+import { HEROES } from './heroes';
+import { POWER_MAPS, powerId } from './fullpower';
 
 /**
  * Stopniowe odblokowania (faza 2): nowy gracz zaczyna od Ekspedycji i dwóch bohaterów, reszta przychodzi z postępem.
@@ -96,7 +98,13 @@ const GRANTED = CONTENT.flatMap((u) => u.grants ?? []);
 /** Zawartość zablokowana dla nowego gracza (id w `save.unlocks` po odblokowaniu). */
 export const LOCKED = new Set([...CONTENT.map((u) => u.id), ...GRANTED]);
 
-export const UNLOCK_BY_ID: Record<string, UnlockDef> = Object.fromEntries([...UNLOCKS, ...CONTENT].map((u) => [u.id, u]));
+/** Pełnia mocy (data/fullpower.ts): po jednej na bohatera, z rekordu map, więc wcześniejsze przejścia aktu 2 też się liczą. */
+export const POWERS: UnlockDef[] = HEROES.map((h) => ({
+  id: powerId(h.id), name: `Full Power: ${h.name}`, how: `Defeat the act 2 boss with ${h.name}.`, hint: 'It works from your next Expedition.',
+  check: (s) => (s.records[h.id]?.bestExpedition ?? 0) >= POWER_MAPS,
+}));
+
+export const UNLOCK_BY_ID: Record<string, UnlockDef> = Object.fromEntries([...UNLOCKS, ...CONTENT, ...POWERS].map((u) => [u.id, u]));
 
 /** Czy zawartość jest dostępna: niezablokowana albo odblokowana (`open` = zbiór z `save.unlocks`). Warianty ewolucji: `evo:<broń>`. */
 export const isOpen = (open: ReadonlySet<string>, id: string): boolean =>
@@ -164,7 +172,7 @@ export function grantUnlocks(s: SaveData, c: UnlockCtx): UnlockDef[] {
     // Warianty ewolucji: pierwsza ewolucja broni w runie.
     for (const b of c.run.evolvedBases) if (!s.unlocks.includes(`evo:${b}`)) s.unlocks.push(`evo:${b}`);
   }
-  return give(s, [...UNLOCKS, ...CONTENT].filter((u) => !s.unlocks.includes(u.id) && u.check(s, c)));
+  return give(s, [...UNLOCKS, ...CONTENT, ...POWERS].filter((u) => !s.unlocks.includes(u.id) && u.check(s, c)));
 }
 
 /** Wszystkie odblokowania (gracze z wcześniejszych wersji, bot testowy); `evo:all` otwiera warianty ewolucji wszystkich broni. */

@@ -7,13 +7,14 @@
  *   node scripts/players.cjs type=expert,afk hero=kestra seeds=5   (wybrane)
  *   node scripts/players.cjs type=completionist runs=8 seeds=1     (8 wypraw pod rząd na jednym zapisie, z rozwojem)
  *   opcje: save=open (wszystko odblokowane; domyślnie nowy gracz)  tier=0-3 (trudność map)  scum=0 (Kombinator bez wczytywania)
+ *          power=1 (Pełnia mocy od pierwszej wyprawy)
  *          acts=1 (koniec próby po 1. akcie: szybkie porównanie początku gry)  first=1 (pierwsze ziarno)  jobs=4  limit=6 (minuty na serię)  out=plik.jsonl (pełne wyniki)
  *
  * W trakcie nie zmieniaj src ani package.json (serwer przeładuje stronę). Tabela na końcu; kod wyjścia 1 przy wyjątkach i zacięciach.
  */
 const fs = require('fs');
 const { chromium } = require('playwright');
-const args = { type: 'all', hero: 'kestra,borgun,takezo', seeds: '2', first: '1', runs: '1', save: 'fresh', tier: '0', scum: '1', jobs: '4', limit: '6', out: '', acts: '9',
+const args = { type: 'all', hero: 'kestra,borgun,takezo', seeds: '2', first: '1', runs: '1', save: 'fresh', tier: '0', scum: '1', jobs: '4', limit: '6', out: '', acts: '9', power: '0',
   ...Object.fromEntries(process.argv.slice(2).map((a) => a.split('='))) };
 
 /** Działa w przeglądarce: jeden gracz i jego runy, bez rysowania. */
@@ -32,7 +33,7 @@ async function setup(a) {
   let screen = null, idle = 0, last = -1;
   const app = { ...window.__screen().app, save: loadSave(), persist: () => true, go(s) { screen = s; } };
   app.input = new Input(app.r, document.createElement('canvas'));
-  const sim = new SimPlayer(app, a.type, a.hero, a.seed, a.runs, a.tier, a.scum, a.open, a.acts);
+  const sim = new SimPlayer(app, a.type, a.hero, a.seed, a.runs, a.tier, a.scum, a.open, a.acts, a.power);
   window.__chunk = (ms) => {
     const until = real() + ms;
     while (real() < until && !sim.done && errors.length < 5) {
@@ -83,7 +84,7 @@ const time = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart
   await Promise.all(Array.from({ length: Math.min(Number(args.jobs), queue.length) }, async () => {
     while (queue.length) {
       const job = queue.shift(), p = await open(), t0 = Date.now();
-      await p.evaluate(setup, { ...job, runs: Number(args.runs), tier: Number(args.tier), scum: args.scum !== '0', open: args.save === 'open', acts: Number(args.acts) });
+      await p.evaluate(setup, { ...job, runs: Number(args.runs), tier: Number(args.tier), scum: args.scum !== '0', open: args.save === 'open', acts: Number(args.acts), power: args.power === '1' });
       let s;
       do s = await p.evaluate(() => window.__chunk(1000)); while (!s.done && Date.now() - t0 < Number(args.limit) * 60e3);
       if (s.errors.length || !s.runs) { failed = true; console.log(`BŁĄD ${JSON.stringify(job)}: ${s.errors.join(' | ') || `limit czasu testu, stan ${JSON.stringify(s.at)}`}`); }

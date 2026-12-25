@@ -31,6 +31,8 @@ import { heroMeta, paragonLevel } from '../data/meta';
 import { pactLevel, pactBadge, heroSkins, BADGE_BY_ID } from '../data/pacts';
 import { UNLOCK_BY_ID, heroUnlocked, unlocked } from '../data/unlocks';
 import { PactScreen } from './pacts';
+import { drawFullPower } from './fullpower';
+import { hasPower, POWER_MAPS } from '../data/fullpower';
 
 const PARADE = ['slime', 'boar', 'bat', 'shieldbearer', 'golem', 'kamikaze', 'eye', 'wisp'];
 
@@ -408,9 +410,11 @@ function renderHeroBests(app: App, mode: SlotMode, x: number, y: number, w: numb
 
 const LIST_X = 12, LIST_W = 140, ROW_H = 27, TOP = 36;
 const DET_X = LIST_X + LIST_W + 8, DET_W = W - DET_X - 12, DET_H = 212;
-const TABS = ['Ogólne', 'Umiejętności', 'Zasób'];
+const TABS = ['Ogólne', 'Umiejętności', 'Zasób'], POWER_TAB = 'Full Power';
 /** Zakładki segmentowe szczegółów (pod nagłówkiem z kafelkami): x, y, szerokość, wysokość. */
 const TAB_Y = TOP + 54, TAB_X = DET_X + 8, TAB_TW = DET_W - 16, TAB_H = 14;
+/** Pełnia mocy pod imieniem bohatera (klik otwiera jej zakładkę). */
+const POWER_BTN = [DET_X + 56, TOP + 39, 84, 14] as const;
 /** Przyciski na dole ekranu wyboru bohatera: Wstecz (lewo) i Start (prawo). */
 const BTN_Y = H - 18, BTN_H = 15, BACK_W = 70, START_W = 110;
 /** Przycisk zmiany ultimate (R4) między Wstecz a Start. */
@@ -423,8 +427,9 @@ export class HeroSelect implements Screen {
   private sel = 0;
   private scroll = new Scroll();
   private scrollKey = -1;
-  /** Strona szczegółów: 0 ogólne (broń, pasywka, umiejętności), 1 umiejętności z opisami, 2 zasób z liczbami. */
+  /** Strona szczegółów: 0 ogólne (broń, pasywka, umiejętności), 1 umiejętności z opisami, 2 zasób z liczbami, 3 Pełnia mocy (tylko Ekspedycja). */
   private page = 0;
+  private readonly tabs: string[];
   /** Prostokąt kafelka zasobu w nagłówku (klik: zakładka Zasób; ustawiany przy rysowaniu). */
   private moreAt: [number, number, number, number] = [-99, -99, 0, 0];
   /** Górna krawędź siatki umiejętności na stronie ogólnej (klik otwiera stronę umiejętności). */
@@ -436,6 +441,7 @@ export class HeroSelect implements Screen {
   constructor(private readonly app: App, private readonly mode: Mode, private readonly fromTutorial = false) {
     // Kursor na ostatnio wybranym bohaterze.
     this.sel = Math.max(0, HEROES.findIndex((h) => h.id === app.save.lastHero));
+    this.tabs = mode === 'expedition' ? [...TABS, POWER_TAB] : TABS;
   }
 
   private back(): void {
@@ -457,7 +463,7 @@ export class HeroSelect implements Screen {
     this.scroll.update(inp, ...DET_AREA);
     if (inp.pressed('up')) { this.sel = (this.sel - 1 + n) % n; sfx.play('select'); }
     if (inp.pressed('down')) { this.sel = (this.sel + 1) % n; sfx.play('select'); }
-    if (inp.pressed('left') || inp.pressed('right')) { this.page = (this.page + (inp.pressed('left') ? TABS.length - 1 : 1)) % TABS.length; sfx.play('select'); }
+    if (inp.pressed('left') || inp.pressed('right')) { this.page = (this.page + (inp.pressed('left') ? this.tabs.length - 1 : 1)) % this.tabs.length; sfx.play('select'); }
     if (inp.pressed('confirm')) this.start();
     if (inp.pressed('back')) this.back();
     if (inp.pressed('inventory') && unlocked(this.app.save, 'pacts')) { this.app.go(new PactScreen(this.app, this)); return; }
@@ -466,8 +472,9 @@ export class HeroSelect implements Screen {
     if (inp.pressed('click') && this.lock <= 0) {
       const { x, y } = inp.mouse;
       if (inside(x, y, LIST_X, this.pactY(), LIST_W, 18) && unlocked(this.app.save, 'pacts')) { this.app.go(new PactScreen(this.app, this)); return; }
-      for (let i = 0; i < TABS.length; i++) if (inside(x, y, ...tabRect(TAB_X, TAB_Y, TAB_TW, TAB_H, TABS.length, i))) { this.page = i; sfx.play('select'); return; }
+      for (let i = 0; i < this.tabs.length; i++) if (inside(x, y, ...tabRect(TAB_X, TAB_Y, TAB_TW, TAB_H, this.tabs.length, i))) { this.page = i; sfx.play('select'); return; }
       if (inside(x, y, ...this.moreAt)) { this.page = 2; sfx.play('select'); return; }
+      if (this.tabs.length > 3 && inside(x, y, ...POWER_BTN)) { this.page = 3; sfx.play('select'); return; }
       if (this.page === 0 && inside(x, y, DET_X + 8, this.skillsAt, DET_W - 16, 40)) { this.page = 1; sfx.play('select'); return; }
       if (inside(x, y, W - 12 - START_W, BTN_Y, START_W, BTN_H)) { this.start(); return; }
       if (inside(x, y, LIST_X, BTN_Y, BACK_W, BTN_H)) { this.back(); return; }
@@ -534,6 +541,8 @@ export class HeroSelect implements Screen {
       // Zablokowany bohater: przygaszony, pigułka „Locked”, zamiast roli warunek odblokowania.
       r.withAlpha(open ? 1 : 0.3, () => drawSprite(g, `${spr}@${on && open ? animFrame(spr, Math.floor(performance.now() / 16), 0) : 0}`, LIST_X + 18, y + 11.5));
       drawText(g, h.name, LIST_X + 34, y + 2, open ? h.color : C.lavender, { shadow: C.black });
+      const power = m === 'expedition' && hasPower(this.app.save, h.id);
+      if (power) drawSprite(g, 'ui_power', LIST_X + LIST_W - 13, y + rh / 2);
       if (open) drawText(g, h.role, LIST_X + 34, y + 12, C.lavender);
       else {
         const how = UNLOCK_BY_ID[`hero:${h.id}`]?.how ?? '';
@@ -542,7 +551,7 @@ export class HeroSelect implements Screen {
       }
       // Odznaka Paktu: najwyższy poziom Paktu z pokonanym bossem.
       const best = this.app.save.pacts.best[h.id] ?? 0, badge = pactBadge(best);
-      if (badge && open) pill(r, LIST_X + LIST_W - 5, y + 3, `${badge.name} ${best}`, badge.color, 'right');
+      if (badge && open) pill(r, LIST_X + LIST_W - (power ? 24 : 5), y + 3, `${badge.name} ${best}`, badge.color, 'right');
     });
     const pl = pactLevel(this.app.save.pacts.chosen);
     if (unlocked(this.app.save, 'pacts')) button(r, LIST_X, this.pactY(), LIST_W, 18, pl ? `Pakty: poziom ${pl} [Tab]` : 'Pakty ryzyka [Tab]', { accent: C.salmon, col: pl ? C.salmon : undefined });
@@ -560,6 +569,13 @@ export class HeroSelect implements Screen {
     const tilesX = x + DET_W - 8 - 3 * 50 - 2 * 4;
     drawText(g, h.role, x + 58, y + 28, C.lavender, { scale: Math.min(1, (tilesX - x - 62) / Math.max(1, textWidth(h.role))) });
     if (!open) pill(r, x + 58, y + 40, 'Locked', C.lavender);
+    else if (this.tabs.length > 3) {
+      // Cel bohatera od razu pod imieniem: klik otwiera zakładkę z opisem mocy.
+      const have = hasPower(this.app.save, h.id), best = heroRecord(this.app.save, h.id).bestExpedition, [bx, by, bw, bh] = POWER_BTN;
+      if (hovered(...POWER_BTN)) r.withAlpha(0.2, () => r.roundRect(bx, by, bw, bh, 2, C.white));
+      drawSprite(g, 'ui_power', bx + 8, by + bh / 2);
+      drawText(g, have ? 'Full Power' : `Full Power ${Math.min(best, POWER_MAPS)}/${POWER_MAPS}`, bx + 18, by + 3, have ? C.gold : C.lgray, { scale: smallS() });
+    }
     ([['HP', String(h.base.maxHp), C.lime], ['Speed', String(h.base.speed), C.white], ['Resource', h.resource.name, h.resource.color]] as [string, string, number][])
       .forEach(([lab, val, col], i) => statTile(r, tilesX + i * 54, y + 22, 50, 26, lab, val, col));
     // Kafelek zasobu jest przyciskiem: otwiera zakładkę Zasób (pod myszą ramka w kolorze zasobu, strzałka w rogu).
@@ -575,14 +591,15 @@ export class HeroSelect implements Screen {
       this.skinAt = [x + DET_W - 6 - sw, y + 5, sw, 13];
       button(r, ...this.skinAt, label, { col: cur ? BADGE_BY_ID[cur]?.color ?? C.lgray : C.lgray });
     }
-    tabs(r, TAB_X, TAB_Y, TAB_TW, TAB_H, TABS, this.page);
+    tabs(r, TAB_X, TAB_Y, TAB_TW, TAB_H, this.tabs, this.page);
     if (this.page === 0) this.renderGeneral(h, x, y);
     else {
       // Umiejętności i zasób: przewijany obszar do dołu panelu (dłuższe opisy przy dużym tekście).
       const [ax, ay, aw, ah] = DET_AREA, oy = this.scroll.begin(r, ax, ay, aw, ah);
       const end = this.page === 1
         ? drawSkills(r, this.kit(h).map((a) => ({ def: a, cd: a.slot === 'ult' ? 'ładowane zabójstwami' : `odnowienie ${a.cooldown} s`, evo: false })), x + 12, ay + 4 - oy, DET_W - 26)
-        : this.renderResource(h, x, ay + 2 - oy);
+        : this.page === 2 ? this.renderResource(h, x, ay + 2 - oy)
+        : drawFullPower(r, h, hasPower(this.app.save, h.id), heroRecord(this.app.save, h.id).bestExpedition, x + 12, ay + 4 - oy, DET_W - 32);
       this.scroll.end(r, end + oy - ay, ax, ay, aw, ah);
     }
     if (this.page !== 0) { this.renderButtons(h); return; }

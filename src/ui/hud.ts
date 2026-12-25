@@ -13,7 +13,7 @@ import { fmt, fmtTime, hpText } from '../util/format';
 import type { LoopStats } from '../core/loop';
 import { actionKey, abilitySlotPos, ABILITY_SLOT, TOUCH_PAUSE, TOUCH_MENU, touchMenuPos, touchColumn, STICK_R, hudScale, type Input } from '../core/input';
 import type { Run } from '../game/run';
-import { resFrac } from '../systems/resource';
+import { powerOn, resFrac } from '../systems/resource';
 import { taskStatus } from '../systems/tasks';
 import { LEVEL_EVENTS, comboGoldMul } from '../systems/levelevents';
 import { powerCd } from '../systems/powers';
@@ -304,6 +304,7 @@ function drawTimed(r: Renderer, run: Run, x: number, y: number): [number, number
   const rows: { text: string; col: number }[] = [], ev = run.levelEvent;
   if (run.inBanner) rows.push({ text: `Banner +${Math.round(BAL.eliteTraits.bannerTaken * 100)}% dmg taken`, col: UI.threat });
   if (ev) rows.push({ text: `${LEVEL_EVENTS[ev.id].name} ${Math.ceil(ev.t)}s`, col: LEVEL_EVENTS[ev.id].color });
+  if (powerOn(run)) rows.push({ text: 'Full Power', col: C.gold });
   if (run.rageT > 0) rows.push({ text: `Szał ${Math.ceil(run.rageT)}s`, col: C.salmon });
   if (Number.isFinite(run.flowT) && run.flowT > 0) rows.push({ text: `Flow ${Math.ceil(run.flowT)}s`, col: C.cyan });
   for (const b of run.buffs) if (Number.isFinite(b.t)) rows.push({ text: `${b.name} ${Math.ceil(b.t)}s`, col: UI.reward });

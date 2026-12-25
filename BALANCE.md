@@ -220,3 +220,43 @@ Powód: autor doszedł Takezo do aktu 3 (14 map, 66 kart) i uznał, że to za da
 - Kart jest 34-41 do końca aktu 2, najwięcej za poziomy (13) i elity (9-11).
 - **Sprawdzone i odrzucone:** karta za Mistrza kombo raz na akt zamiast raz na mapę. Kart za kombo ubyło (5,8 → 1,5 na wyprawę), a do aktu 3 wchodziło
   12 z 31 zamiast 8 z 25, czyli bez spadku.
+
+# Pełnia mocy i trudniejszy akt 2 (0.75.0)
+
+**Siła mocy.** Ten sam tłum, 20 s stania w miejscu na 1. poziomie, start z pełnym zasobem, z mocą i bez niej:
+
+| Bohater | Obrażenia z mocą |
+|---|---:|
+| Kestra | x2,0 |
+| Borgun | x2,0 |
+| Aurel | x1,6 |
+| Takezo | x1,5 (wrogowie z 400 HP) |
+| Ignara | x1,4 |
+| Morwen | x1,4 |
+| Vesper | x1,4 (x2,1 na wrogach z 400 HP) |
+
+Wrogowie mieli 40 HP, a u Takezo 400: słabszych zabija jednym cięciem i test nie widzi mocniejszych ciosów.
+
+**Akt 2 trudniejszy o 25%** (Ekspert, świeży zapis, 5 bohaterów, ziarna 900-909, 40 wypraw; porównanie z tabelą 0.74.1 wyżej ma inny skład bohaterów):
+
+- Mapy 2.2-2.4 bez zadraśnięcia (najniższe HP co najmniej 90%): 35-47% zamiast 60-80%. Mapa 2.1 bez wyraźnej zmiany (70%).
+- Bossa aktu 2 pokonuje 16 z 40 (40%), wcześniej 20 z 56 (36%). Mapy bolą bardziej, ale zasięg pierwszej wyprawy się nie skrócił:
+  o końcu dalej decyduje boss (9 z 14 śmierci w akcie 2).
+
+**Akt 1 z Pełnią mocy** (świeży zapis, bez innego rozwoju):
+
+| Gracz | Bez mocy | Z mocą |
+|---|---:|---:|
+| Ekspert, 7 bohaterów: przechodzi akt 1 | 20 z 21 | 14 z 14 |
+| Ekspert: czas walki (mediana) | 7,0 min | 4,0-4,7 min |
+| Niedzielny (Kestra, Borgun, Takezo): przechodzi akt 1 | 5 z 12 | 13 z 16 |
+| Aurel, Ekspert: ginie w akcie 1 | 5 z 14 | 2 z 14 |
+| Aurel: walka z bossem aktu 1 (mediana) | 288 s | 144 s |
+| AFK: przechodzi akt 1 | - | 0 z 8 |
+
+- Bez niższego życia bossa i z wyższym sufitem obrażeń także na bossie Niedzielny przechodził akt 1 rzadziej niż bez mocy (3 z 12).
+- Aurel traci za trafienie 15 Wiary. Przy 30 ginął w 4 z 14, bo z Wiary także się leczy.
+
+**Druga wyprawa z Pełnią mocy** (Ekspert, bez innego rozwoju, po 2 na bohatera): boss aktu 1 13 z 14, boss aktu 2 6 z 14, najdalej 28 map.
+Moc nie wygrywa gry za gracza.
+

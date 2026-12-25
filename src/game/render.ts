@@ -16,6 +16,7 @@ import { BAL } from '../data/balance';
 import { BIOMES, VOID_BIOME } from '../data/levels';
 import { actBiome, depthAt, isArena, isCombat, nextLanes } from '../data/expedition';
 import type { Run } from './run';
+import { powerOn } from '../systems/resource';
 import type { Enemy } from '../entities/types';
 import { taskTarget } from '../systems/tasks';
 import { drawElemMark } from '../gfx/elemmark';
@@ -813,6 +814,14 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   if (run.rageT > 0 && run.outcome !== 'dead') {
     r.withAlpha(0.45 + 0.2 * Math.sin(run.time * 8), () => r.circle(px, py, 15, C.red));
   }
+  // Działająca Pełnia mocy: komiksowe promienie z konturem tuszu, wolno obracające się wokół bohatera.
+  if (run.outcome !== 'dead' && powerOn(run)) {
+    const ray = (i: number, col: number, w: number) => {
+      const a = run.time * 1.2 + (i * Math.PI) / 4, r0 = 14, r1 = i % 2 ? 18 : 21;
+      r.line(px + Math.cos(a) * r0, py + Math.sin(a) * r0, px + Math.cos(a) * r1, py + Math.sin(a) * r1, col, w);
+    };
+    for (let i = 0; i < 8; i++) { ray(i, C.black, 4); ray(i, i % 2 ? C.yellow : C.gold, 2); }
+  }
   // Znacznik gracza (Ustawienia): cienka elipsa na ziemi pod stopami (część sceny, nie nakładka). W tłumie (crowdK)
   // mocniejsza, z ciemną obwódką, i strzałka nad głową.
   if (run.playerMarker && run.outcome !== 'dead') {
@@ -997,13 +1006,14 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
           break;
         }
         case 'slash': {
-          // Cięcie bicza (Takezo): klinowate ostrze od bohatera, zwęża się ku końcowi i blednie; biały rdzeń.
-          const x0 = X(f.x), x1 = X(f.x2), yy = Y(f.y), hh = f.w * ZOOM * (0.5 + 0.5 * k), dir = Math.sign(x1 - x0) || 1;
-          const len = Math.abs(x1 - x0) * (0.75 + 0.25 * (1 - k));
+          // Cięcie bicza (Takezo): klinowate ostrze od bohatera, zwęża się ku końcowi i blednie; biały rdzeń. Pionowe z Pełni mocy.
+          const up = f.x2 === f.x, x0 = X(f.x), y0 = Y(f.y), span = up ? Y(f.y2) - y0 : X(f.x2) - x0, hh = f.w * ZOOM * (0.5 + 0.5 * k), dir = Math.sign(span) || 1;
+          const len = Math.abs(span) * (0.75 + 0.25 * (1 - k));
           for (let i = 0; i < len; i += 2) {
             const t = i / len, th = Math.max(1, hh * (1 - t * 0.85) * Math.sin(Math.PI * Math.min(1, t * 1.6 + 0.15)));
-            r.rect(x0 + dir * i, yy - th / 2, 2, th, f.col);
-            r.rect(x0 + dir * i, yy - th / 5, 2, Math.max(1, th / 2.5), C.white);
+            const core = Math.max(1, th / 2.5);
+            if (up) { r.rect(x0 - th / 2, y0 + dir * i, th, 2, f.col); r.rect(x0 - th / 5, y0 + dir * i, core, 2, C.white); }
+            else { r.rect(x0 + dir * i, y0 - th / 2, 2, th, f.col); r.rect(x0 + dir * i, y0 - th / 5, 2, core, C.white); }
           }
           break;
         }

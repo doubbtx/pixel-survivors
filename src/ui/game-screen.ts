@@ -47,6 +47,8 @@ import { PowerPickView } from './powers';
 import { RelicPickView } from './relics';
 import { ACHIEVEMENTS } from '../data/achievements';
 import { Tutorial } from '../game/tutorial';
+import { hasPower, POWER_MAPS, powerId } from '../data/fullpower';
+import { FullPowerView } from './fullpower';
 import { grantUnlocks, grantDiscovery, discoveryCost, discoveryLeft, maxTier, unlocked, type UnlockCtx, type UnlockDef } from '../data/unlocks';
 import { heroSkins } from '../data/pacts';
 import { FEAT_BY_ID } from '../data/feats';
@@ -132,6 +134,8 @@ export class GameScreen implements Screen {
   private ultReady = false;
   /** Odblokowania zdobyte w tym runie (banery po kolei, lista na ekranie końca) i licznik bossów do wykrycia nowego. */
   private unlockQueue: UnlockDef[] = [];
+  /** Zdobyta właśnie Pełnia mocy: ekran nagrody nad mapą. */
+  private fullPower: FullPowerView | null = null;
   private unlockedRun: UnlockDef[] = [];
   /** Lista odblokowań nad panelem końca ucięta do END_UNLOCK_LINES linii (pełna w zakładce Highlights). */
   private unlockedCut = false;
@@ -213,6 +217,7 @@ export class GameScreen implements Screen {
       const seen = heroRecord(app.save, heroId).bestExpedition > 0;
       this.run.expedition = newExpedition(seen ? app.save.exTier : 0, maxTier(app.save), !unlocked(app.save, 'forge'));
       this.run.expedition.tormentMax = app.save.tormentMax ?? 0;
+      this.run.expedition.power = hasPower(app.save, heroId);
       this.run.expedition.torment = seen ? Math.min(app.save.exTorment ?? 0, this.run.expedition.tormentMax) : 0;
       this.openMap();
     } else if (mode === 'expedition' && !snapshot!.inProgress) {
@@ -438,7 +443,10 @@ export class GameScreen implements Screen {
     const last = fresh[fresh.length - 1];
     s.notice = `Unlocked: ${last.name}. ${last.hint}`;
     this.app.persist();
-    this.unlockQueue.push(...fresh);
+    // Pełnia mocy ma własny ekran nagrody zamiast banera.
+    const id = powerId(this.heroId);
+    if (fresh.some((u) => u.id === id)) this.fullPower = new FullPowerView(this.run.hero, this.run.heroSprite);
+    this.unlockQueue.push(...fresh.filter((u) => u.id !== id));
     this.unlockedRun.push(...fresh);
     // Trwająca wyprawa korzysta od razu (kowadła od następnego aktu, trudność od teraz).
     if (ex) { ex.maxTier = maxTier(s); ex.noForge = !unlocked(s, 'forge'); ex.tormentMax = s.tormentMax ?? 0; }
@@ -500,7 +508,8 @@ export class GameScreen implements Screen {
     this.hints.show('map');
     // Trudność: dopiero gdy jest co wybrać (drugi poziom odblokowany), bo na pierwszej wyprawie trzy z czterech są zamknięte.
     if (tierOpen(this.run.expedition!) && (this.run.expedition!.maxTier ?? 3) > 0) this.hints.show('tiers');
-    this.map ??= new ExpeditionMapView(this.run, (t) => { this.app.save.exTier = t; this.app.persist(); }, (n) => { this.app.save.exTorment = n; this.app.persist(); }, (text) => { this.showToast(text); this.saveSlot(false); });
+    this.map ??= new ExpeditionMapView(this.run, (t) => { this.app.save.exTier = t; this.app.persist(); }, (n) => { this.app.save.exTorment = n; this.app.persist(); }, (text) => { this.showToast(text); this.saveSlot(false); },
+      !this.run.expedition!.power && !hasPower(this.app.save, this.heroId));
     this.overlayReturn = 'map';
     this.state = 'map';
     this.delay = 0.1;
@@ -904,6 +913,10 @@ export class GameScreen implements Screen {
         break;
       }
       case 'map': {
+        if (this.fullPower) {
+          if (this.fullPower.update(dt, inp)) { this.fullPower = null; sfx.play('select'); }
+          break;
+        }
         this.toastT = Math.max(0, this.toastT - dt);
         this.showUnlocks();
         const act = this.map!.update(inp);
@@ -1000,6 +1013,8 @@ export class GameScreen implements Screen {
         if (this.toastT > 0) this.renderPlayToast();
         break;
       case 'map':
+        // Ekran nagrody zasłania całą mapę, więc zastępuje ją razem z komunikatami.
+        if (this.fullPower) { this.fullPower.render(r); break; }
         this.map!.render(r);
         if (this.toastT > 0) this.renderMapToast();
         break;
@@ -1010,7 +1025,7 @@ export class GameScreen implements Screen {
         this.renderEnd();
         break;
     }
-    if (this.state !== 'pause' && this.state !== 'end') this.hints.render(r, (this.state === 'map' ? this.map?.hintBox() : HINT_BOX[this.state]) ?? null, this.app.input.lastDevice === 'touch');
+    if (this.state !== 'pause' && this.state !== 'end' && !(this.state === 'map' && this.fullPower)) this.hints.render(r, (this.state === 'map' ? this.map?.hintBox() : HINT_BOX[this.state]) ?? null, this.app.input.lastDevice === 'touch');
   }
 
   /**
@@ -1231,6 +1246,8 @@ export class GameScreen implements Screen {
     const facts: InfoSeg[] = [[modeLine, C.lgray], [`+${fmt(this.essence)} essence for: ${run.hero.name}`, C.cyan]];
     // Odkrycia (0.61): ile punktów do następnej zablokowanej zawartości (data/unlocks.ts grantDiscovery).
     if (!this.tut && discoveryLeft(this.app.save)) facts.push([`Next discovery: ${this.app.save.discovery ?? 0}/${discoveryCost(this.app.save)}`, C.cyan]);
+    // Cel wyprawy, dopóki bohater nie ma Pełni mocy: ile map brakowało do bossa aktu 2.
+    if (ex && !hasPower(this.app.save, this.heroId)) facts.push([`Full Power: ${ex.cleared}/${POWER_MAPS} maps`, C.gold]);
     // Odrodzenia (Feniks, Niezłomny, Popiół feniksa): ile zużyto na tej mapie — 0.59, gracz nie zauważył, że Feniks zadziałał wcześniej.
     if (run.flag('revive') > 0) facts.push([`${tr('Revives used on this map')}: ${run.revivesUsed}/${run.flag('revive')}`, C.orange]);
     const feats = [...new Set(run.featsRun)].map((id) => FEAT_BY_ID[id].name).join(', ');

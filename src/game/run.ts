@@ -13,7 +13,7 @@ import { PASSIVE_BY_ID } from '../data/passives';
 import { levelDef, BIOME_CYCLE, VOID_BIOME, type LevelDef } from '../data/levels';
 import type { FeatId } from '../data/feats';
 import { resetLevelFeats, featsOnBoss, featsOnKill, featsOnWin } from '../systems/feats';
-import { nodeLevel, EX_BLESSINGS, CAMP_BUFFS, type ExpeditionState } from '../data/expedition';
+import { quickRun, nodeLevel, EX_BLESSINGS, CAMP_BUFFS, type ExpeditionState } from '../data/expedition';
 import { AUGMENT_BY_ID, augmentWorks } from '../data/augments';
 import type { WeaponBonus } from '../data/upgrades';
 import type { ShopState } from '../data/shop';
@@ -799,7 +799,9 @@ export class Run {
     const extra = ex ? T.exp[tier] + T.expPerTorment * tor : 0, cap = P.chaseMax * (ex ? T.max[tier] + T.maxPerTorment * tor : 1);
     const top = P.max * (ex ? T.top[tier] + T.topPerTorment * tor : 1);
     const floor = P.floor(this.level), r = (this.dpsEma * P.ttk(t)) / (base * floor);
-    const chase = r > T.knee && extra > 0 ? Math.pow(T.knee, P.chaseExp) * Math.pow(r / T.knee, P.chaseExp + extra) : Math.pow(r, P.chaseExp);
+    let chase = r > T.knee && extra > 0 ? Math.pow(T.knee, P.chaseExp) * Math.pow(r / T.knee, P.chaseExp + extra) : Math.pow(r, P.chaseExp);
+    // Pełnia mocy: w szybkim akcie 1 wrogowie nie gonią siły zestawu, więc przewaga jest odczuwalna.
+    if (ex && quickRun(ex)) chase = Math.min(chase, 1);
     this.powerMul = Math.min(top, Math.max(1, floor * Math.min(cap, Math.max(P.chaseMin, chase))));
   }
 

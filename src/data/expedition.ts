@@ -177,7 +177,13 @@ export interface ExpeditionState {
   atAnvil?: boolean;
   /** Ukończone mapy z walką (dziennik runów, game/journal.ts). */
   log?: MapLog[];
+  /** Pełnia mocy bohatera (data/fullpower.ts) zdobyta przed tą wyprawą. */
+  power?: boolean;
 }
+
+/** Szybki akt 1 (BAL.fullPower.quick): z Pełnią mocy na niskich poziomach map, bez Udręki. */
+const quickAct = (act: number, tier: number, torment: number, power: boolean): boolean => power && act === 1 && !torment && tier <= BAL.fullPower.quick.tier;
+export const quickRun = (ex: ExpeditionState): boolean => quickAct(ex.act, ex.tier ?? 0, ex.torment ?? 0, !!ex.power);
 
 /**
  * Udręka (0.46, dla doświadczonych): poziomy ponad Koszmarem, odblokowywane kolejno wygraną wyprawą (Koszmar → Udręka 1,
@@ -348,31 +354,31 @@ function mapFlags(m: MapNode): Record<string, number> {
 }
 
 /** Poziom dla węzła z walką: biom aktu, krótszy cel bez bossa (mapa, elita), loch albo pełny poziom z bossem. */
-export function levelAt(act: number, row: number, m: MapNode, torment = 0): LevelDef {
-  const X = BAL.expedition;
+export function levelAt(act: number, row: number, m: MapNode, torment = 0, power = false): LevelDef {
+  const X = BAL.expedition, Q = BAL.fullPower.quick, quick = quickAct(act, m.rarity ?? 0, torment, power);
   const depth = depthAt(act, row);
   // Rozdarcie: walka w Pustce, silniejsi wrogowie, częste elity i więcej łupu.
   const biome = m.kind === 'secret' ? VOID_BIOME : actBiome(act);
   const b = BIOMES[biome];
   const boss = m.kind === 'boss';
-  const short = boss ? byAct(X.bossScale, act) : X.fightScale;
-  const gentle = act === 1 && row === 0 && m.kind === 'fight' && !torment;
-  const objective: Objective = gentle ? { kind: 'kills', count: X.gentle.kills }
+  const short = (boss ? byAct(X.bossScale, act) : X.fightScale) * (quick ? Q.goal : 1);
+  const first = act === 1 && row === 0 && m.kind === 'fight' && !torment, gentle = first && !quick;
+  const objective: Objective = first ? { kind: 'kills', count: Math.round(X.gentle.kills * (quick ? Q.goal : 1)) }
     : m.kind === 'hunt' ? { kind: 'hunt', time: X.huntLimit }
     : m.kind === 'ambush' ? { kind: 'survive', time: Math.round(X.objTime(act) * short * X.ambushScale / 10) * 10 }
     : (row + act) % 2 === 0
       // Zwykła walka „przetrwaj”: albo zabij tylu, ilu na mapie „pokonaj” (silny build kończy szybciej, 0.40).
-      ? { kind: 'survive', time: Math.round(X.objTime(act) * (boss ? short : X.surviveScale) / 10) * 10, kills: boss ? undefined : Math.round(X.objKills(act) * short * X.surviveKills / 10) * 10 }
+      ? { kind: 'survive', time: Math.round(X.objTime(act) * (boss ? short : X.surviveScale * (quick ? Q.goal : 1)) / 10) * 10, kills: boss ? undefined : Math.round(X.objKills(act) * short * X.surviveKills / 10) * 10 }
       : { kind: 'kills', count: Math.round(X.objKills(act) * short / 10) * 10 };
   const f0 = m.kind === 'secret' ? { enemyHp: 0.5, enemyDmg: 0.3, mapLoot: 1, mapGold: 1 } : mapFlags(m);
   // Udręka: zasady dodane do flag każdej mapy (łagodny start wyprawy tylko bez Udręki).
   const f: Record<string, number> = { ...f0 };
   for (const [k, v] of Object.entries(tormentFlags(torment))) f[k] = (f[k] ?? 0) + v;
   // Łagodzenie aktów 1-2: rampa na niskich poziomach map (BAL.expedition.ramp), wyżej tylko łagodny start i połowa ulgi w 2. rzędzie.
-  const second = act === 1 && row === 1 && !boss && !torment && m.kind !== 'hunt';
+  const second = act === 1 && row === 1 && !boss && !torment && m.kind !== 'hunt' && !quick;
   // Akt 2: łagodne przejście z aktu 1 (ramp.cap2 / crowd2 / shooters2, bez leczenia między mapami).
   const R = torment ? undefined : act === 1 ? X.ramp : act === 2 ? { cap: X.ramp.cap2, crowd: X.ramp.crowd2, shooters: X.ramp.shooters2 } : undefined;
-  const rampCap = R?.cap[m.rarity ?? 0], rampCrowd = R?.crowd[m.rarity ?? 0];
+  const rampCap = R?.cap[m.rarity ?? 0], rampCrowd = quick ? undefined : R?.crowd[m.rarity ?? 0];
   const ri = Math.min(row, X.ramp.cap[0].length - 1);
   const ease = (v: number) => (gentle ? v : second ? v * X.gentle.second : 0);
   const dmg = ease(X.gentle.dmg), crowd = Math.min(ease(X.gentle.crowd), rampCrowd?.[ri] ?? 0) + (m.kind === 'hunt' ? X.huntCrowd : m.kind === 'ambush' ? byAct(X.ambushCrowd, act) : 0);
@@ -380,6 +386,9 @@ export function levelAt(act: number, row: number, m: MapNode, torment = 0): Leve
   if (crowd) f.enemyCount = (f.enemyCount ?? 0) + crowd;
   const shooters = R?.shooters[m.rarity ?? 0]?.[ri] ?? 0;
   if (shooters) f.shooters = (f.shooters ?? 0) + shooters;
+  if (quick) f.mapXp = (f.mapXp ?? 0) + Q.xp;
+  if (quick && boss) f.bossHp = (f.bossHp ?? 0) + Q.bossHp;
+  if (m.kind === 'fight' || m.kind === 'elite') { f.enemyHp = (f.enemyHp ?? 0) + byAct(X.fightHp, act); f.enemyDmg = (f.enemyDmg ?? 0) + byAct(X.fightDmg, act); }
   return {
     depth,
     name: m.name ?? `${b.name}, akt ${act}`,
@@ -398,12 +407,12 @@ export function levelAt(act: number, row: number, m: MapNode, torment = 0): Leve
     // Polowanie: rzadsze zwykłe fale (pojedynek z minibossem). Łagodny start i rampa aktu 1: wyżej (ease).
     flags: crowded(f, act),
     gentle,
-    dmgCap: rampCap?.[ri],
+    dmgCap: rampCap && rampCap[ri] * (quick && (m.kind === 'fight' || m.kind === 'elite' || m.kind === 'ambush') ? Q.cap : 1),
     script: m.script,
   };
 }
 
-export const nodeLevel = (ex: ExpeditionState): LevelDef => levelAt(ex.act, exRow(ex), currentMap(ex) ?? { kind: 'fight' }, ex.torment ?? 0);
+export const nodeLevel = (ex: ExpeditionState): LevelDef => levelAt(ex.act, exRow(ex), currentMap(ex) ?? { kind: 'fight' }, ex.torment ?? 0, ex.power);
 
 const AFFINITY_KINDS = new Set<NodeKind>(['fight', 'elite', 'ambush', 'hunt']);
 const ELEMS: Element[] = ['fire', 'ice', 'lightning', 'poison'];

@@ -5,7 +5,7 @@ import { BAL } from '../data/balance';
 import { weaponStatsAt, type WeaponKind, type WeaponStats } from '../data/weapons';
 import type { Enemy, WeaponInst } from '../entities/types';
 import type { Run } from '../game/run';
-import { rhythmAtk } from './resource';
+import { powerOn, rhythmAtk } from './resource';
 
 /** Statystyki broni po uwzględnieniu statystyk gracza (moc, obszar, szybkość ataku, ilość…). */
 export interface EffWeapon extends WeaponStats {
@@ -326,7 +326,9 @@ const BEHAVIORS: Record<WeaponKind, Behavior> = {
     const side0 = run.player.fx < 0 ? -1 : 1, n = Math.min(2 * BAL.lash.rows, Math.max(1, Math.round(s.amount))), row = 15 * s.area;
     for (let k = 0; k < n; k++) {
       const side = k % 2 ? -side0 : side0, r = Math.floor(k / 2), dy = r === 0 ? 0 : (r % 2 ? -1 : 1) * Math.ceil(r / 2) * row;
-      run.schedule(k * 0.07, () => lashCut(run, w, s, side, dy));
+      run.schedule(k * 0.07, () => lashCut(run, w, s, side, dy, false));
+      // Pełnia mocy Takezo: w Przepływie te same cięcia także w górę i w dół.
+      if (powerOn(run)) run.schedule(k * 0.07 + 0.03, () => lashCut(run, w, s, side, dy, true));
     }
     sfx.play(weaponSound(w));
   },
@@ -362,15 +364,16 @@ const BEHAVIORS: Record<WeaponKind, Behavior> = {
   },
 };
 
-/** Jedno cięcie bicza: poziomy pas od bohatera w stronę `side` (±1), przesunięty w pionie o `dy`. */
-function lashCut(run: Run, w: WeaponInst, s: EffWeapon, side: number, dy: number): void {
-  const p = run.player, L = Math.min(BAL.lash.len, 58 * s.area), h = 7 * s.area, cx = p.x + side * L / 2, cy = p.y + dy;
+/** Jedno cięcie bicza: pas od bohatera w stronę `side` (±1), przesunięty w bok o `off`; `up`: pionowo (góra / dół) zamiast poziomo. */
+function lashCut(run: Run, w: WeaponInst, s: EffWeapon, side: number, off: number, up: boolean): void {
+  const p = run.player, L = Math.min(BAL.lash.len, 58 * s.area), h = 7 * s.area, reach = side * L / 2;
+  const cx = p.x + (up ? off : reach), cy = p.y + (up ? reach : off), hw = up ? h : L / 2, hh = up ? L / 2 : h, dmg = up ? s.damage * BAL.fullPower.rhythm.dmg : s.damage;
   run.enemiesInCircle(cx, cy, L / 2 + h + 8, (e) => {
-    if (Math.abs(e.x - cx) > L / 2 + e.radius || Math.abs(e.y - cy) > h + e.radius) return;
-    run.damageEnemy(e, s.damage, w.def.name, { kx: side, ky: 0, knock: s.knock });
+    if (Math.abs(e.x - cx) > hw + e.radius || Math.abs(e.y - cy) > hh + e.radius) return;
+    run.damageEnemy(e, dmg, w.def.name, { kx: up ? 0 : side, ky: up ? side : 0, knock: s.knock });
   });
-  const f = run.addFx('slash', p.x + side * 4, cy, w.def.color, 0.16);
-  if (f) { f.x2 = p.x + side * L; f.y2 = cy; f.w = h; }
+  const f = up ? run.addFx('slash', cx, p.y + side * 4, C.gold, 0.16) : run.addFx('slash', p.x + side * 4, cy, w.def.color, 0.16);
+  if (f) { f.x2 = up ? cx : p.x + side * L; f.y2 = up ? p.y + side * L : cy; f.w = h; }
 }
 
 export function updateWeapons(run: Run, dt: number): void {

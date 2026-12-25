@@ -91,6 +91,14 @@ function judgeWave(run: Run, a: AbilityInst, P: (k: string) => number, n: number
   });
 }
 
+/** Darmowy Sąd z Łaski (Pełnia mocy Aurela): bez zużycia wiary, także z drugim ultimate (wtedy w podstawowej wersji); `extra` dodatkowych celów. */
+export function castJudgment(run: Run, mul: number, extra: number): void {
+  const ult = run.abilities.ult, def = ult.def.kind === 'judgment' ? ult.def : run.hero.abilities.find((d) => d.kind === 'judgment')!;
+  const P = (k: string) => abilityParam(def, ult.level, k) + run.flag(`${def.id}.${k}`);
+  judgeWave(run, { ...ult, def }, P, Math.round(P('count')) + extra, mul, 0.15);
+  run.addShake(2);
+}
+
 /** Wrogowie w pasie szerokości `w` wzdłuż odcinka (każdy raz): cięcie Iai Takezo. */
 function alongPath(run: Run, x0: number, y0: number, x1: number, y1: number, w: number, fn: (e: Enemy) => void): void {
   const L = Math.hypot(x1 - x0, y1 - y0), seen = new Set<number>();

@@ -1,5 +1,15 @@
-## Stan (wersja 0.74.1)
+## Stan (wersja 0.75.0)
 
+- 0.75.0: **Pełnia mocy** (Full Power), cel autora „mamy do czegoś dążyć”. Jedna wielka moc na stałe dla każdego z 7 bohaterów za pierwsze pokonanie
+  bossa aktu 2 tym bohaterem. Tylko Ekspedycja, od następnej wyprawy (`ExpeditionState.power` ustawiane przy starcie).
+  - Dane i teksty: `data/fullpower.ts`, liczby `BAL.fullPower`. Zdobycie: `POWERS` w `data/unlocks.ts` (`full:<bohater>`, rekord co najmniej 14 map,
+    więc dawne przejścia aktu 2 też się liczą). `POWERS` nie należy do `ALL_UNLOCKS`.
+  - Działanie w `systems/resource.ts` (`powerOn` = moc właśnie działa) i cięcia Takezo w `systems/weapons.ts`. Moc trwa, dopóki zasób bohatera jest
+    pełny, i sama używa jego umiejętności; trafienie ją przerywa. Nie daje życia ani tarcz.
+  - Szybki akt 1 (`quickAct`, Zwykła i Magiczna, bez Udręki): cele × 0,6, wrogowie nie gonią siły zestawu, boss ma 40% mniej życia, za to na
+    zwykłych walkach, mapach elit i Zasadzkach sufit obrażeń wrogów jest o 60% wyższy.
+  - Cel widać na wyborze bohatera (zakładka i gwiazdka), pod mapą aktów 1-2, przy bossie aktu 2, na ekranie nagrody i na ekranie końca (`ui/fullpower.ts`).
+  - Zwykłe mapy i mapy elit aktu 2: +25% życia i obrażeń wrogów (`BAL.expedition.fightHp`, `fightDmg`). Pomiary w BALANCE.md.
 - 0.74.1 (z dwóch dzienników autora): zapowiedź skoku Ropuchy i Matrony ma pełną linię z konturem, ciemniejsze obwódki wszystkich zapowiedzi,
   łagodniejsza Zasadzka i słabszy strażnik aren (Skarbiec, Loch) w akcie 1 (pomiar w BALANCE.md).
 - 0.74.0: oprawa „Komiks” jako jedyny wygląd gry (wybór autora z trzech opraw). Bez zmian zasad, hitboksów i liczb balansu.

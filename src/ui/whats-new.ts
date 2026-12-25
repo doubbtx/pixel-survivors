@@ -18,6 +18,16 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.75',
+    lines: [
+      "Every hero has a new goal: Full Power. Defeat the act 2 boss with a hero, and from the next Expedition they fight in a completely different way.",
+      "It gives attack, not health. It works as long as you fight well, and a careless hit takes it away.",
+      "With Full Power, act 1 on Common and Magic is much faster and its enemies are weaker, but their hits hurt more.",
+      "You can always see how far you are: in hero select, on the map and after a defeat. Heroes who already beat act 2 have it right away.",
+      "Regular and elite maps of act 2 are harder: enemies have 25% more HP and deal 25% more damage.",
+    ],
+  },
+  {
     version: '0.74',
     lines: [
       "New look: the whole game is now drawn like a comic, with thick ink outlines, flat bright colors and rounder windows.",

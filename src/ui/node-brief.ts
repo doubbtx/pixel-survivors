@@ -7,6 +7,7 @@ import { ELEMENTS } from '../data/elements';
 import { SCRIPT_BY_ID } from '../data/scripts';
 import { objectiveLabel } from '../data/levels';
 import { NODE_INFO, MAP_RARITY, MAP_MOD_BY_ID, MAP_BONUS_BY_ID, isCombat, levelAt, mapReward, type MapNode, type NodeKind } from '../data/expedition';
+import { FULL_POWERS } from '../data/fullpower';
 import type { Run } from '../game/run';
 
 /** Jedna rzecz do pokazania przy mapie: krótka nazwa, pełny opis i kolor (czerwony = gorzej, zielony = lepiej). */
@@ -46,11 +47,11 @@ const KIND_GAIN: Partial<Record<NodeKind, string>> = {
   hunt: 'Boss chest and a card', vault: 'Treasure, a chance for a unique', boss: 'Boss chest, card and boss power',
 };
 
-/** `hidden`: podgląd z daleka, w którym Rozdarcie pozostaje tajemnicą. */
-export function nodeBrief(run: Run, row: number, m: MapNode, hidden = false): NodeBrief {
+/** `hidden`: podgląd z daleka, w którym Rozdarcie pozostaje tajemnicą; `goal`: bohater nie ma jeszcze Pełni mocy (nagroda bossa aktu 2). */
+export function nodeBrief(run: Run, row: number, m: MapNode, hidden = false, goal = false): NodeBrief {
   const kind = NODE_INFO[m.kind], X = BAL.expedition, ex = run.expedition!;
   if (!isCombat(m.kind) || (m.kind === 'secret' && hidden)) return { icon: kind.icon, title: kind.name, col: kind.color, tier: '', goal: kind.desc, risks: [], gains: [], foes: [] };
-  const lv = levelAt(ex.act, row, m, ex.torment ?? 0), rar = MAP_RARITY[m.rarity ?? 0], boss = m.kind === 'boss';
+  const lv = levelAt(ex.act, row, m, ex.torment ?? 0, ex.power), rar = MAP_RARITY[m.rarity ?? 0], boss = m.kind === 'boss';
   const risks: BriefLine[] = [], gains: BriefLine[] = [];
   const kr = KIND_RISK[m.kind];
   if (kr) risks.push({ name: kr[0], desc: kr[1], col: C.orange });
@@ -65,6 +66,7 @@ export function nodeBrief(run: Run, row: number, m: MapNode, hidden = false): No
   if (sc) risks.push({ name: sc.name, desc: sc.desc, col: C.yellow });
   const kg = KIND_GAIN[m.kind], rew = mapReward(m);
   if (kg) gains.unshift({ name: kg, desc: '', col: C.gold });
+  if (goal && boss && ex.act === 2) gains.unshift({ name: 'Full Power', desc: FULL_POWERS[run.hero.id].name, col: C.yellow });
   if (rew > 0) gains.push({ name: `+${rew}% loot, +${Math.round(rew * X.rewardEssence)}% essence`, desc: '', col: C.gold });
   if (m.bonus) gains.push({ name: MAP_BONUS_BY_ID[m.bonus].name, desc: MAP_BONUS_BY_ID[m.bonus].desc, col: C.lime });
   const ids = boss ? [] : [...new Set((BIOME_WAVES[lv.biome] ?? []).flatMap((w) => w.mix.map(([id]) => id)))];

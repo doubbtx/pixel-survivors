@@ -194,3 +194,9 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 ### Nowa oprawa zostawiła za cienkie zapowiedzi ataków (0.74.1)
 - **Przyczyna:** `Renderer.ellipse` rysował linię pół piksela, a `circle` cały piksel. Na ciemnym tle uchodziło, na jasnym krąg skoku Ropuchy znikał.
 - **Zasada:** po zmianie kolorów podłoża obejrzyj zapowiedzi każdego wroga na każdym biomie, nie tylko same modele.
+
+### Pomiar mocy bohatera nie widział zmian (0.75)
+- **Objaw:** Takezo z cięciem x1 i x1,6 dawał identyczny wynik, a wcześniej wypadał najsłabiej z siódemki.
+- **Przyczyna:** manekiny miały 40 HP i ginęły od jednego ciosu, a po edycji `src` Vite trzymał dwie kopie `balance.ts` i podmiana liczby trafiała w nieużywaną.
+- **Zasada:** identyczny wynik dwóch różnych ustawień to błąd pomiaru. Przed podmianą liczb w działającej grze zrestartuj serwer i użyj wrogów, którzy
+  przeżywają kilka ciosów.

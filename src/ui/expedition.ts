@@ -14,6 +14,7 @@ import { fmt, hpText } from '../util/format';
 import { panel, inside, hovered, button, ember, namedLines, drawTip, Scroll } from './widgets';
 import { hintHeight, type HintBox } from './hints';
 import { nodeBrief, type BriefLine, type NodeBrief } from './node-brief';
+import { drawPowerGoal } from './fullpower';
 import { CHUNK, cellRand, groundChunk, groundBase, groundFrame } from '../gfx/ground';
 import { PROP_KINDS } from '../gfx/world';
 import { tr } from '../core/i18n';
@@ -69,7 +70,9 @@ export class ExpeditionMapView {
    * `onTier`: gracz zmienił poziom trudności (zapamiętanie na następne wyprawy).
    * `onChosen`: wybrano bonus obozu albo kapliczki (komunikat, zapis).
    */
-  constructor(private readonly run: Run, private readonly onTier: (tier: number) => void, private readonly onTorment: (n: number) => void, private readonly onChosen: (text: string) => void) {}
+  constructor(private readonly run: Run, private readonly onTier: (tier: number) => void, private readonly onTorment: (n: number) => void, private readonly onChosen: (text: string) => void,
+    /** Bohater nie ma jeszcze Pełni mocy: mapa pokazuje ją jako cel. */
+    private readonly goal = false) {}
 
   /** Udręka: zmiana tylko przed pierwszą walką wyprawy (akt 1, pusta ścieżka). */
   /** Chwila ostatniej zmiany Udręki (okienko zasad przy wyborze klawiaturą). */
@@ -115,8 +118,14 @@ export class ExpeditionMapView {
   }
 
   /** Środek węzła (rząd, kolumna) na ekranie: rzędy od dołu w górę, boss na górze. */
+  /** Pasek celu Pełni mocy pod mapą: akty 1-2, dopóki bohater jej nie ma (miejsce dzieli z Udręką, która ma pierwszeństwo). */
+  private powerGoal(): boolean {
+    const ex = this.run.expedition!;
+    return this.goal && ex.act <= 2 && !this.tormentOpen();
+  }
+
   private pos(row: number, lane: number): [number, number] {
-    const X = BAL.expedition, bottom = this.tormentOpen() ? H - 38 : H - 18;
+    const X = BAL.expedition, bottom = this.tormentOpen() || this.powerGoal() ? H - 38 : H - 18;
     return [MAP_X + 24 + (lane * (MAP_W - 48)) / (X.lanes - 1), bottom - (row * (bottom - 40)) / (X.rows - 1)];
   }
 
@@ -256,6 +265,7 @@ export class ExpeditionMapView {
     this.renderHeader(r);
     this.renderDetails(r);
     this.renderTormentTip(r);
+    if (this.powerGoal()) drawPowerGoal(r, this.run, TOR_X, TOR_Y, TOR_W, TOR_H);
   }
 
   /** Nagłówek: gdzie jestem (akt, biom), z czym idę (HP, złoto, premie) i dwa przyciski. */
@@ -344,7 +354,8 @@ export class ExpeditionMapView {
       r.circle(x, y, rad, ring, true);
       r.circle(x, y, rad - 1.6, fill, true);
     };
-    const t = performance.now() / 1000;
+    // Boss aktu 2 z gwiazdą, gdy czeka za nim Pełnia mocy.
+    const t = performance.now() / 1000, prize = ex.act === 2 && this.powerGoal();
     ex.map.forEach((cells, row) => cells.forEach((m, lane) => {
       if (!m) return;
       const [x, y] = this.pos(row, lane), info = NODE_INFO[m.kind], visited = ex.path[row] === lane;
@@ -361,11 +372,13 @@ export class ExpeditionMapView {
       if (!next) {
         token(x, y, m.kind === 'boss' ? 10 : 8.4, peeked ? C.white : m.kind === 'boss' ? info.color : C.dgray, C.black);
         drawSprite(g, info.icon, x, y);
+        if (prize && m.kind === 'boss') drawSprite(g, 'ui_power', x + 13, y - 5);
         return;
       }
       // Węzeł do wyboru: większy; kolejność od lewej jak wiersze listy.
       token(x, y, picked ? 12 + Math.sin(t * 6) * 0.5 : 11, picked ? C.white : nodeColor(m), picked ? C.slate : C.black);
       drawSprite(g, info.icon, x, y);
+      if (prize && m.kind === 'boss') drawSprite(g, 'ui_power', x + 15, y - 7);
     }));
   }
 
@@ -384,7 +397,7 @@ export class ExpeditionMapView {
     const rows = this.peek ? [this.peek] : lanes.map((l): [number, number] => [next, l]);
     const key = `${ex.act}:${rows.join(';')}:${this.sel}:${m.rarity ?? 0}`;
     if (key !== this.modKey) { this.modKey = key; this.modScroll.reset(); }
-    rows.forEach(([row, l], i) => this.renderRow(r, i, nodeBrief(run, row, ex.map[row][l]!, !!this.peek), !!this.peek || i === this.sel));
+    rows.forEach(([row, l], i) => this.renderRow(r, i, nodeBrief(run, row, ex.map[row][l]!, !!this.peek, this.powerGoal()), !!this.peek || i === this.sel));
   }
 
   /** Wiersz listy: ikona, nazwa i cel; niżej ryzyko i nagroda (zwinięty: same nazwy, rozwinięty: pełne opisy). */

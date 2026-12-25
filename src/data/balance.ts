@@ -80,6 +80,26 @@ export const BAL = {
   dpsEvery: 5,
   /** Bestiariusz (data/bestiary.ts): bonus obrażeń przeciw wrogowi po progach `master` i `legend` zabójstw. */
   bestiary: { master: 0.05, legend: 0.1 },
+  /**
+   * Pełnia mocy (0.75, data/fullpower.ts, Ekspedycja): wielka moc bohatera za bossa aktu 2, od następnej wyprawy. Trwa, dopóki gracz gra
+   * dobrze, i daje tylko atak: bez HP i tarcz, żeby nieuwaga dalej zabijała. `quick`: akt 1 na poziomach map do `tier` (bez Udręki):
+   * cel mapy × goal, doświadczenie +xp (wyrównuje krótszy cel), wrogowie nie gonią siły zestawu, boss ma +bossHp życia, a sufit obrażeń
+   * wrogów × cap obejmuje tylko zwykłe walki, mapy elit i Zasadzki (z bossem włącznie Niedzielny ginął na nim w 8 z 12 prób zamiast w 3).
+   * focus: darmowa Salwa co `every` s przy pełnej Celności; fury: zabójstwo w Szale +kill s, trafienie -hurt s, co `slam` zabójstw darmowy
+   * Wstrząs (najwyżej co `gap` s); heat: Kula ognia co `every` s powyżej burnFrom, Q i E grzeją × gain, unik zostawia `keep` żaru (zrzucany do zera nigdy nie dochodził do progu); souls: duch z każdego zabitego w pobliżu, najwyżej `cap`
+   * sług naraz; streak: Egzekucja co `every` s przy pełnym kombo; faith: Łaska wzywa Sąd jak za pełną wiarę (najwyżej co `gap` s), trafienie -hurt wiary;
+   * rhythm: w Przepływie także cięcia w górę i w dół × dmg. `range`: darmowe użycie tylko z wrogiem w tej odległości.
+   */
+  fullPower: {
+    quick: { tier: 1, goal: 0.6, xp: 0.6, cap: 1.6, bossHp: -0.4 },
+    focus: { every: 1, range: 180 },
+    fury: { kill: 0.5, hurt: 1.5, slam: 12, gap: 1 },
+    heat: { every: 0.7, range: 160, keep: 0.5, gain: 2 },
+    souls: { cap: 16 },
+    streak: { every: 2, range: 45 },
+    faith: { hurt: 15, gap: 2 },
+    rhythm: { dmg: 1.6 },
+  },
   resource: {
     focus: { max: 40, range: 70, gap: 0.15, crit: 0.005, keep: 0.25, hurtLoss: 0.5, shield: 0.06, shieldCap: 0.18 },
     fury: { max: 100, meleeR: 52, hit: 1, gap: 0.12, hurt: 1.5, kill: 1, might: 0.15, dr: 0.2, idle: 3, decay: 15, rage: 6, rageHold: 1.5, rageMight: 0.4, rageAtk: 0.3, rageLeech: 0.03 },
@@ -645,6 +665,9 @@ export const BAL = {
      */
     actHp: [0, 0.15, 1.6, 0.4] as number[],
     actDmg: [0, 0, 0.6] as number[],
+    /** To samo tylko na zwykłych walkach i mapach elit (0.75, autor: cztery mapy aktu 2 ze 100% HP); boss, areny i wydarzenia bez zmian. */
+    fightHp: [0, 0.25, 0] as number[],
+    fightDmg: [0, 0.25, 0] as number[],
     /** Dodatkowy tłum wrogów na mapach Ekspedycji (flaga enemyCount) w akcie. */
     crowd: (act: number) => 0.6 + 0.3 * act,
     /** Pierwszy węzeł wyprawy (playtest 0.43.2: gracze i boty ginęli tu w 50-100 s): cel zabójstw, mniej wrogów (enemyCount), cisza bez sytuacji, zadań i wydarzeń (s), pierwsza elita (s). */

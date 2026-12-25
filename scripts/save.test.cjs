@@ -315,3 +315,27 @@ test('angielskie nazwy biomów i bossów także w kolejnych cyklach Endless', as
   }
   assert.equal(tr('Królowa Bagien II'), 'Swamp Queen II');
 });
+
+test('Pełnia mocy: przyznana za bossa aktu 2 tym bohaterem, poza zwykłymi odblokowaniami, zostaje w zapisie wyprawy', async () => {
+  const { grantUnlocks, ALL_UNLOCKS, POWERS } = await server.ssrLoadModule('/src/data/unlocks.ts');
+  const { POWER_MAPS, hasPower } = await server.ssrLoadModule('/src/data/fullpower.ts');
+  const { levelAt } = await server.ssrLoadModule('/src/data/expedition.ts');
+  const none = { boss: false, acts: 0, won: false, tier: 0 }, data = save.loadSave();
+  save.heroRecord(data, 'kestra').bestExpedition = POWER_MAPS - 1;
+  save.heroRecord(data, 'borgun').bestExpedition = POWER_MAPS;
+  grantUnlocks(data, none);
+  assert.deepEqual([hasPower(data, 'kestra'), hasPower(data, 'borgun')], [false, true]);
+  assert.ok(POWERS.length === 7 && !POWERS.some((u) => ALL_UNLOCKS.includes(u.id)));
+  const run = new Run('borgun', 'expedition');
+  run.expedition = newExpedition();
+  run.expedition.power = true;
+  run.expedition.path = [run.expedition.map[0].findIndex(Boolean)];
+  const again = Run.fromSnapshot(JSON.parse(JSON.stringify(run.toSnapshot(1, true))));
+  assert.equal(again.expedition.power, true);
+  // Szybki akt 1 skraca każdą mapę, także pierwszą, i nie dotyczy aktu 2 ani wyższych trudności.
+  const goal = (l) => l.objective.count ?? l.objective.time ?? 0;
+  const node = { kind: 'fight', rarity: 0, mods: [], name: 'x' };
+  assert.ok(goal(levelAt(1, 0, node, 0, true)) < goal(levelAt(1, 0, node, 0, false)));
+  assert.deepEqual(levelAt(2, 1, node, 0, true), levelAt(2, 1, node, 0, false));
+  assert.deepEqual(levelAt(1, 2, { ...node, rarity: 2 }, 0, true), levelAt(1, 2, { ...node, rarity: 2 }, 0, false));
+});
