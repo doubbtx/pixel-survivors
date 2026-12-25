@@ -3,17 +3,18 @@ import { C, PAL } from '../core/palette';
 import { drawLabel } from '../core/font';
 import { rng } from '../core/rng';
 import { drawSprite, drawShadow, getSprite, queueWarm, warmStep, STREAKS } from '../gfx/sprites';
-import { ANIM, DEATH_STYLE } from '../gfx/actors';
-import { ENEMIES, ELITE_MODS } from '../data/enemies';
+import { ANIM, DEATH_STYLE, animFrame, biomeLook } from '../gfx/actors';
+import { BIOME_MINIBOSS, ENEMIES, ELITE_MODS } from '../data/enemies';
+import { BIOME_WAVES } from '../data/waves';
 import { LANDMARK_KINDS } from '../gfx/landmarks';
-import { CHUNK, groundChunk, groundBase, groundFrame, groundReady } from '../gfx/ground';
+import { CACHE_MAX, CHUNK, groundChunk, groundBase, groundFrame, groundReady } from '../gfx/ground';
 import { drawScenery } from './scenery';
-import { animFrame } from '../gfx/actors';
 import { FX_FRAMES, ARROW_DIRS, PROP_KINDS } from '../gfx/world';
 import { effectiveStats, orbitRadius, auraRadius } from '../systems/weapons';
 import { itemColor } from '../data/items';
 import { BAL } from '../data/balance';
-import { BIOMES } from '../data/levels';
+import { BIOMES, VOID_BIOME } from '../data/levels';
+import { actBiome, depthAt, isArena, isCombat, nextLanes } from '../data/expedition';
 import type { Run } from './run';
 import type { Enemy } from '../entities/types';
 import { taskTarget } from '../systems/tasks';
@@ -30,8 +31,15 @@ const MARGIN = 40;
 const GRADE = 0.35;
 /** Czas (ms) na budowanie podłoża w jednej klatce (gfx/ground.ts). */
 const GROUND_BUDGET = 3;
-/** Czas (ms) na wstępne budowanie sprite'ów w jednej klatce. */
-const WARM_BUDGET = 2;
+/**
+ * Czas (ms) na wstępne budowanie sprite'ów w jednej klatce i przy zmianie biomu (okno po akcie albo wejście, gdy na ekranie mapy
+ * zabrakło czasu).
+ */
+const WARM_BUDGET = 2, WARM_ENTER = 250;
+/** Czas (ms) na budowanie w jednej klatce między mapami, sprite'y i podłoże razem (pojedynczy sprite może go przekroczyć). */
+const AHEAD_BUDGET = 6;
+/** Przesunięcie areny lochu względem startu mapy (systems/events.ts enterDungeon). */
+const ARENA_DX = 100000;
 /** Przezroczystość bohatera w zgaszonej fazie migania nietykalności (wcześniej znikał całkiem). */
 const HERO_BLINK_A = 0.35;
 /** Ostatnio widziane życie gracza i czas ostatniego trafienia (pasek pod bohaterem). */
@@ -233,27 +241,66 @@ function getVignette(): HTMLCanvasElement {
  * w powiększeniu ZOOM: sx = x·ZOOM − kamera. Kolejność warstw: podłoże → strefy → cienie →
  * znajdźki → wrogowie → ataki gracza → efekty → bohater → pogoda → liczby obrażeń → zapowiedzi ataków wrogów → pociski wrogów → znaczniki.
  */
-/** Buduje z góry klatki efektów wybuchów, żeby pierwszy wybuch w runie nie przycinał gry. */
-
 /** Kolor kropli przy rozprysku (śmierć 'splat'). */
-const SPLAT_COL: Record<string, number> = { goldslime: C.gold, lurker: C.cyan, toad: C.green, toadqueen: C.green };
+const SPLAT_COL: Record<string, number> = { goldslime: C.gold, lurker: C.cyan, toad: C.green, toadqueen: C.green, 'slime.1': C.clay, 'slime.2': C.lavender, 'slime.3': C.salmon, 'slime.4': C.lavender };
 
+/** Buduje z góry klatki efektów wybuchów, żeby pierwszy wybuch w runie nie przycinał gry. */
 export function warmFx(): void {
   for (const [kind, n] of Object.entries(FX_FRAMES)) for (let f = 0; f < n; f++) getSprite(`${kind}@${f}`);
 }
 
-/** Biom, dla którego zlecono już wstępne budowanie grafik. */
-let warmedBiome = -1;
+/** Zlecone już zestawy grafik (biom i bohater; gotowe sprite'y zostają w pamięci) i ostatni biom, w którym toczyła się walka. */
+const warmed = new Set<string>();
+let enteredBiome = -1;
 
-/** Zleca zbudowanie z wyprzedzeniem dekoracji i kompozycji biomu oraz wszystkich klatek wrogów i bohatera. */
-function queueBiomeWarm(run: Run, biome: number): void {
+const groundSeed = (depth: number, biome: number) => depth * 7919 + biome * 101 + 17;
+
+/**
+ * Miejsca startu map, które gracz może teraz wybrać na mapie Ekspedycji: biom i x (loch zaczyna się w swojej arenie). Ziarno
+ * podłoża zależy tylko od aktu, rzędu i biomu, więc zmiana wybranego węzła niczego nie unieważnia.
+ */
+function startsAhead(run: Run): { biome: number; x: number }[] {
+  const ex = run.expedition!, out: { biome: number; x: number }[] = [];
+  for (const lane of nextLanes(ex)) {
+    const kind = ex.map[ex.path.length][lane]!.kind;
+    if (!isCombat(kind)) continue;
+    const biome = kind === 'secret' ? VOID_BIOME : actBiome(ex.act), x = isArena(kind) ? ARENA_DX * ZOOM : 0;
+    if (!out.some((s) => s.biome === biome && s.x === x)) out.push({ biome, x });
+  }
+  return out;
+}
+
+/** Buduje (w budżecie klatki) podłoże wokół startu następnych map: najpierw widok, potem pierścień tuż za nim; najwyżej `max` kawałków. */
+function groundAhead(run: Run, starts: { biome: number; x: number }[], res: number, max: number): void {
+  const ex = run.expedition!, depth = depthAt(ex.act, ex.path.length), y0 = -Math.round(VH / 2);
+  for (const ring of [0, 1]) for (const s of starts) {
+    const x0 = s.x - Math.round(VW / 2), c0 = Math.floor(x0 / CHUNK), c1 = Math.floor((x0 + VW) / CHUNK), r0 = Math.floor(y0 / CHUNK), r1 = Math.floor((y0 + VH) / CHUNK);
+    for (let cy = r0 - ring; cy <= r1 + ring; cy++) for (let cx = c0 - ring; cx <= c1 + ring; cx++) {
+      if (ring && cy >= r0 && cy <= r1 && cx >= c0 && cx <= c1) continue;
+      if (max-- <= 0) return;
+      groundChunk(BIOMES[s.biome], groundSeed(depth, s.biome), cx, cy, res);
+    }
+  }
+}
+
+/** Zleca zbudowanie z wyprzedzeniem dekoracji i kompozycji biomu oraz wszystkich klatek wrogów, bossa i bohatera; false = już zlecone. */
+function queueBiomeWarm(run: Run, biome: number): boolean {
+  const key = `${biome}|${run.heroSprite}`;
+  if (warmed.has(key)) return false;
+  warmed.add(key);
+  // Najpierw ciężkie (kompozycje i boss, do 60 ms na słabym telefonie): mieszczą się w klatce zmiany biomu, reszta idzie po trochu.
   const names: string[] = [];
-  for (let k = 0; k < PROP_KINDS; k++) names.push(`prop${biome}@${k}`);
   for (let k = 0; k < LANDMARK_KINDS; k++) names.push(`lm${biome}@${k}`);
-  for (const sprite of new Set([...Object.values(ENEMIES).map((e) => e.sprite), run.heroSprite.split('~')[0]])) {
-    for (const f of new Set(ANIM[sprite]?.seq ?? [0])) names.push(`${sprite}@${f}`);
+  for (const f of ANIM.boss.seq) names.push(`boss${biome}@${f}`);
+  for (let k = 0; k < PROP_KINDS; k++) names.push(`prop${biome}@${k}`);
+  // Bez wrogów i minibossów innych biomów (gdy wyjątkowo się pojawią, powstaną przy pierwszym rysowaniu).
+  const local = (b: number) => [BIOME_MINIBOSS[b], ...(BIOME_WAVES[b] ?? []).flatMap((w) => w.mix.map(([id]) => id))];
+  const own = local(biome), foreign = new Set(BIOMES.flatMap((_, b) => local(b)).filter((id) => !own.includes(id)));
+  for (const sprite of new Set([...Object.values(ENEMIES).filter((e) => e.sprite !== 'boss' && !foreign.has(e.id)).map((e) => e.sprite), run.heroSprite.split('~')[0]])) {
+    for (const f of new Set(ANIM[sprite]?.seq ?? [0])) names.push(`${biomeLook(sprite, biome)}@${f}`);
   }
   queueWarm(names);
+  return true;
 }
 
 /** live: symulacja biegnie (stan gry 'play'); pod oknami (awans, pauza, łup...) świat stoi bez trzęsienia. */
@@ -285,13 +332,13 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   const px = X(p.x), py = Y(p.y);
 
   // Podłoże: kompozycja trawy, ziemi, ścieżek i posadzek ruin (gfx/ground.ts) w kawałkach z pamięci podręcznej.
-  const biome = run.levelInfo.biome, B = BIOMES[biome], seed = run.depth * 7919 + biome * 101 + 17;
+  const biome = run.levelInfo.biome, B = BIOMES[biome], seed = groundSeed(run.depth, biome);
   const res = r.worldDensity();
   const c0 = Math.floor(ox / CHUNK), c1 = Math.floor((ox + VW) / CHUNK), r0 = Math.floor(oy / CHUNK), r1 = Math.floor((oy + VH) / CHUNK);
-  // Budżet budowania: kilka ms na klatkę; na starcie poziomu (nic gotowego na ekranie) budujemy od razu wszystko widoczne.
+  // Budżet budowania: kilka ms na klatkę; na starcie poziomu albo gdy na ekranie nie ma nic gotowego, od razu wszystko widoczne.
   let ready = false;
   for (let cy = r0; cy <= r1 && !ready; cy++) for (let cx = c0; cx <= c1; cx++) if (groundReady(seed, cx, cy, res)) { ready = true; break; }
-  groundFrame(ready ? GROUND_BUDGET : 1000);
+  groundFrame(ready && run.time > 0 ? GROUND_BUDGET : 1000);
   for (let cy = r0; cy <= r1; cy++) {
     for (let cx = c0; cx <= c1; cx++) {
       const chunk = groundChunk(B, seed, cx, cy, res);
@@ -299,12 +346,24 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
       else { g.fillStyle = groundBase(B); g.fillRect(cx * CHUNK - ox, cy * CHUNK - oy, CHUNK, CHUNK); }
     }
   }
-  // Z wyprzedzeniem: pierścień kawałków tuż poza ekranem (z resztą budżetu), żeby przy chodzeniu były już gotowe.
-  for (let cy = r0 - 1; cy <= r1 + 1; cy++) for (let cx = c0 - 1; cx <= c1 + 1; cx++) {
-    if (cy < r0 || cy > r1 || cx < c0 || cx > c1) groundChunk(B, seed, cx, cy, res, true);
+  // Między mapami Ekspedycji (okna po walce i ekran mapy): grafiki i podłoże tego, co można teraz wybrać.
+  const starts = !live && run.expedition && (run.outcome === 'victory' || run.time === 0) ? startsAhead(run) : [];
+  let change = false;
+  for (const b of starts.length ? starts.map((s) => s.biome) : [biome]) change = queueBiomeWarm(run, b) || change;
+  if (starts.length) {
+    const t = performance.now();
+    warmStep(change ? WARM_ENTER : WARM_BUDGET);
+    groundFrame(AHEAD_BUDGET - (performance.now() - t));
+    groundAhead(run, starts, res, CACHE_MAX - (c1 - c0 + 1) * (r1 - r0 + 1));
+  } else {
+    // Z wyprzedzeniem: pierścień kawałków tuż poza ekranem (z resztą budżetu), żeby przy chodzeniu były już gotowe.
+    for (let cy = r0 - 1; cy <= r1 + 1; cy++) for (let cx = c0 - 1; cx <= c1 + 1; cx++) {
+      if (cy < r0 || cy > r1 || cx < c0 || cx > c1) groundChunk(B, seed, cx, cy, res, true);
+    }
+    // Czego nie zdążył ekran mapy, powstaje na wejściu, a nie w środku walki. Endless zmienia biom bez przerwy w grze.
+    warmStep(live && run.expedition && enteredBiome !== biome ? WARM_ENTER : WARM_BUDGET);
   }
-  if (warmedBiome !== biome) { warmedBiome = biome; queueBiomeWarm(run, biome); }
-  warmStep(WARM_BUDGET);
+  if (live) enteredBiome = biome;
   drawScenery(g, ox, oy, biome, seed);
 
   // Teren: kałuże bagna i lodu (pod wszystkim, co stoi na ziemi).
@@ -503,9 +562,12 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   const seen = (e: Enemy) => !e.dead && (e.dashT > 0 || (e.boss && e.actT > 0 && e.actT < BOSS_TELL)
     || vis(e.x, e.y, e.elite?.includes('commander') ? BAL.eliteTraits.auraR * ZOOM : 0));
   // Obszary trafienia zapowiadanych ataków leżą na ziemi, pod wszystkimi postaciami (0.69: rysowane nad nimi zakrywały bohatera).
-  tellQ.length = 0;
+  // Najpierw tania widoczność: w tłumie większość wrogów jest poza ekranem i dalej nic ich nie dotyczy.
+  tellQ.length = seenQ.length = 0;
   for (const e of run.enemies.items) {
-    if ((e.boss || TELL_KINDS.has(e.def.behavior) || (e.dashT > 0 && !e.hidden) || firesSoon(run, e)) && seen(e)) tellQ.push(e);
+    if (!seen(e)) continue;
+    seenQ.push(e);
+    if (e.boss || TELL_KINDS.has(e.def.behavior) || (e.dashT > 0 && !e.hidden) || firesSoon(run, e)) tellQ.push(e);
   }
   const areas = new TellAreas();
   for (const e of tellQ) {
@@ -679,8 +741,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   const crowdK = Math.max(run.fxDim, Math.min(1, Math.max(0, run.enemies.count / RD.markerCrowd * 2 - 1)));
   const stateA = run.playerFx === 'visible' ? 1 : 1 - (1 - STATE_CROWD_A) * crowdK;
   // Wrogowie (zapowiedzi ich ataków: wypełnienia narysowane wyżej, na ziemi, obrysy i linie niżej, nad efektami gracza).
-  for (const e of run.enemies.items) {
-    if (!seen(e)) continue;
+  for (const e of seenQ) {
     const ex = X(e.x), ey = Y(e.y);
     if (e.elite) r.circle(ex, ey + e.radius * ZOOM, e.radius * ZOOM * 1.2, run.blink(30, 15) ? C.yellow : C.orange);
     // Dowódca (R3): złoty pierścień aury.
@@ -689,7 +750,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
     if (e.hidden) {
       // Cień (R3): półprzezroczysta sylwetka i znacznik miejsca, w którym się pojawi.
       if (e.elite?.includes('phase')) {
-        r.withAlpha(0.3, () => drawSprite(g, `${e.sprite}@0`, ex, ey, { scale: e.scale, flipX: e.x > p.x }));
+        r.withAlpha(0.3, () => drawSprite(g, `${biomeLook(e.sprite, biome)}@0`, ex, ey, { scale: e.scale, flipX: e.x > p.x }));
         r.withAlpha(0.7, () => r.circle(X(e.tx), Y(e.ty), e.radius * e.scale * ZOOM, C.lavender));
       }
       continue;
@@ -709,7 +770,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
       r.rect(ex - 1, by - bs, 2, bs * 2, C.gold);
       r.rect(ex - 1, by - 1, 2, 2, C.white);
     }
-    drawSprite(g, `${e.sprite}@${animFrame(e.sprite, run.step, e.uid * 7)}`, ex, ey - e.z * ZOOM, { hit: e.flash > 0, scale: e.scale, flipX: e.x > p.x });
+    drawSprite(g, `${biomeLook(e.sprite, biome)}@${animFrame(e.sprite, run.step, e.uid * 7)}`, ex, ey - e.z * ZOOM, { hit: e.flash > 0, scale: e.scale, flipX: e.x > p.x });
     // Tarczownik: łuk tarczy w kierunku, w którym patrzy.
     if (e.def.behavior === 'shield') {
       const R = (e.radius + 4) * ZOOM * e.scale, arc = BAL.newEnemies.shieldArc;
@@ -900,13 +961,14 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
         case 'fade': {
           // Znikający wróg według materiału (DEATH_STYLE): rozprysk, bryły spadające, odłamki na boki; reszta blednie i unosi się.
           const sc = f.r, flash = k > 0.7 && !run.reduceFlash, flipX = f.a0 === 1, t = 1 - k;
-          const style = DEATH_STYLE[f.sprite.slice(0, f.sprite.indexOf('@'))] ?? 'fade', x = X(f.x), y = Y(f.y);
+          const id = f.sprite.slice(0, f.sprite.indexOf('@')), look = biomeLook(id, biome), body = `${look}@0`;
+          const style = DEATH_STYLE[id] ?? 'fade', x = X(f.x), y = Y(f.y);
           if (style === 'splat') {
             // Spłaszcza się i rozlewa, kilka kropli w bok.
-            r.withAlpha(k, () => drawSprite(g, f.sprite, x, y, { hit: flash, scale: sc, flipX, squash: [1 + t * 0.9, Math.max(0.15, 1 - t * 1.1)] }));
+            r.withAlpha(k, () => drawSprite(g, body, x, y, { hit: flash, scale: sc, flipX, squash: [1 + t * 0.9, Math.max(0.15, 1 - t * 1.1)] }));
             for (let i = 0; i < 4; i++) {
               const a = Math.PI + (i + 0.5) * (Math.PI / 4), d = t * 10 * sc;
-              r.withAlpha(k, () => r.rect(x + Math.cos(a) * d * (i % 2 ? 1 : -1), y + 4 * sc - Math.sin(a) * d * 0.6 + t * t * 8, 2, 2, SPLAT_COL[f.sprite.slice(0, f.sprite.indexOf('@'))] ?? C.lime));
+              r.withAlpha(k, () => r.rect(x + Math.cos(a) * d * (i % 2 ? 1 : -1), y + 4 * sc - Math.sin(a) * d * 0.6 + t * t * 8, 2, 2, SPLAT_COL[look] ?? C.lime));
             }
           } else if (style !== 'fade') {
             // Cztery ćwiartki sprite'a: bryły rozjeżdżają się lekko i spadają, odłamki rozlatują się szybko na boki.
@@ -917,7 +979,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
               g.beginPath();
               g.rect(x + ox + (qx < 0 ? -R : 0), y + oy + (qy < 0 ? -R : 0), R, R);
               g.clip();
-              r.withAlpha(shatter ? k : Math.min(1, k * 1.6), () => drawSprite(g, f.sprite, x + ox, y + oy, { hit: flash, scale: sc, flipX }));
+              r.withAlpha(shatter ? k : Math.min(1, k * 1.6), () => drawSprite(g, body, x + ox, y + oy, { hit: flash, scale: sc, flipX }));
               g.restore();
             }
             if (shatter) for (let i = 0; i < 6; i++) {
@@ -926,7 +988,7 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
             }
           } else {
             const up = t * 4;
-            r.withAlpha(k * 0.8, () => drawSprite(g, f.sprite, x, y - up, { hit: flash, scale: sc, flipX }));
+            r.withAlpha(k * 0.8, () => drawSprite(g, body, x, y - up, { hit: flash, scale: sc, flipX }));
           }
           break;
         }
@@ -1157,8 +1219,8 @@ function firesSoon(run: Run, e: Enemy): boolean {
 
 /** Zachowania wrogów z zapowiedzią ataku w drawTell (bossowie mają własną w drawBossTell). */
 const TELL_KINDS = new Set(['charger', 'orbiter', 'warden', 'leaper', 'burrow', 'flamer', 'sniper']);
-/** Wrogowie z możliwą zapowiedzią w tej klatce (zbierani w pętli wrogów, rysowani w warstwie zapowiedzi). */
-const tellQ: Enemy[] = [];
+/** Wrogowie do narysowania w tej klatce i ci z nich, którzy mogą mieć zapowiedź ataku. */
+const seenQ: Enemy[] = [], tellQ: Enemy[] = [];
 
 /** Krycie wypełnień zapowiedzi: duży obszar, odliczanie, zaraz trafi. */
 const FILL_FAINT = 0.12, FILL_WAIT = 0.25, FILL_SOON = 0.45;

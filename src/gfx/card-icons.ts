@@ -8,6 +8,18 @@ import { netIcon, arrowHi } from './icons';
  */
 const TAU = Math.PI * 2;
 
+/** Bagno dusz (E Morwena i ewolucja): czaszka i koścista dłoń wynurzają się z topieli; `ramp` = toń od cienia do brzegu, `glow` = oczy i bąble. */
+export function bog(p: Painter, ramp: readonly number[], glow: number): void {
+  p.sphere(8, 11.6, 7.6, 3.8, [ramp[2], ramp[2], ramp[3], ramp[3]]).sphere(8, 11.8, 6.6, 3, [ramp[0], ramp[1], ramp[1], ramp[2]]);
+  p.sphere(6, 6.8, 3.9, 3.7, RAMP.bone).rect(4, 9, 4.2, 2.4, C.lgray);
+  for (const x of [4.6, 7.4]) p.disc(x, 7.2, 1.1, C.black).dot(x - 0.2, 7, glow);
+  p.rect(5.7, 8.6, 0.7, 0.8, C.black).thin(5.2, 10, 5.2, 11, C.dgray).thin(6.8, 10, 6.8, 11, C.dgray);
+  p.stroke(12.4, 11.6, 12.2, 8, C.cream).disc(12.2, 7.6, 1.1, C.lgray);
+  for (const [x, y] of [[10.4, 5], [12, 4.2], [13.6, 5]] as const) p.stroke(12.2 + (x - 12) * 0.5, 7, x, y, C.cream).dot(x, y, C.white);
+  p.sphere(6, 11.6, 3.6, 0.9, [ramp[1], ramp[1], ramp[2], ramp[2]]).sphere(12.4, 11.8, 1.4, 0.6, [ramp[2], ramp[2], ramp[2], ramp[2]]);
+  for (const [x, y] of [[3, 13], [9.6, 13.4], [14, 10.6]] as const) p.spot(x, y, glow);
+}
+
 export const CARD_ICONS_GFX: Record<string, (p: Painter) => void> = {
   // ---------------- karty ----------------
   cd_echo: (p) => {
@@ -31,8 +43,16 @@ export const CARD_ICONS_GFX: Record<string, (p: Painter) => void> = {
     p.px(8, 0, C.white).px(8, 15, C.white).px(0, 8, C.white).px(15, 8, C.white);
   },
   cd_phoenix: (p) => {
-    p.polyShade([[8, 3], [15, 1], [12, 7], [14, 9], [9, 10], [8, 15], [7, 10], [2, 9], [4, 7], [1, 1]], RAMP.fire);
-    p.sphere(8, 6, 2, 2, [C.gold, C.yellow, C.white, C.white]).px(8, 4, C.dred);
+    // Feniks: ptak z ognia z rozłożonymi skrzydłami, trzy pióra ogona.
+    for (const d of [-1, 1]) {
+      const m = (pts: readonly (readonly [number, number])[]): [number, number][] => pts.map(([x, y]) => [8 + d * x, y]);
+      p.poly(m([[0.8, 8.8], [2, 5], [5, 2.6], [7.6, 0.8], [7, 3.8], [7.8, 5.2], [6.2, 6.6], [6.4, 8.4], [4.4, 8.8], [3.6, 10.4]]), d < 0 ? C.red : C.dred);
+      p.poly(m([[0.8, 8.4], [2.2, 5.6], [5, 3.6], [6.4, 2.8], [5.6, 5], [5.8, 6], [4.4, 6.8], [4.2, 8], [2.6, 9.2]]), C.orange).poly(m([[0.8, 7.8], [2.4, 6], [4.4, 4.8], [3.4, 6.8]]), C.gold);
+      p.poly(m([[0.2, 10], [1.4, 11], [3.6, 15], [1.4, 13.4]]), C.orange);
+    }
+    p.poly([[7, 10], [9, 10], [8.6, 13], [8, 15.8], [7.4, 13]], C.gold);
+    p.poly([[6.4, 5], [9.6, 5], [10, 8.6], [8, 11.6], [6, 8.6]], C.orange).poly([[7, 5], [8.8, 5], [9, 8.4], [8, 10], [7, 8.4]], C.yellow);
+    p.sphere(8, 3.8, 1.8, 1.8, [C.orange, C.gold, C.yellow, C.yellow]).poly([[7, 2.4], [8, 0.2], [9, 2.4]], C.red).spot(7, 3.4, C.black).spot(8.6, 3.4, C.black).poly([[7.4, 4.4], [8.6, 4.4], [8, 5.8]], C.dbrown);
   },
   cd_shrapnel: (p) => {
     // Odłamki: osiem równych klinów-ostrzy wokół kuli (symetrycznie względem środka 8,8).
@@ -72,19 +92,25 @@ export const CARD_ICONS_GFX: Record<string, (p: Painter) => void> = {
     p.px(12, 3, C.orange).px(13, 6, C.orange).px(3, 5, C.orange);
   },
   cd_gold: (p) => {
-    p.sphere(6, 10, 4, 3, RAMP.gold).sphere(11, 9, 4, 3, RAMP.gold).sphere(8.5, 6, 4, 3, RAMP.gold);
-    p.px(7, 5, C.white).px(5, 9, C.white);
-    p.rect(11, 1, 3, 3, C.plum).px(12, 2, C.hotpink);
+    // Chciwość: słupki złotych monet i jedna oparta o nie, z wybitym rombem.
+    const pile = (x: number, y: number, n: number): void => {
+      for (let k = 0; k < n; k++) p.sphere(x, y - k * 1.7, 3.3, 1.3, [C.dbrown, C.orange, C.orange, C.gold]).sphere(x, y - k * 1.7 - 0.6, 3.3, 1.2, [C.orange, C.gold, C.yellow, C.yellow]);
+      p.sphere(x, y - (n - 1) * 1.7 - 0.6, 2, 0.6, [C.orange, C.orange, C.gold, C.gold]);
+    };
+    pile(5, 12, 6);
+    pile(11.4, 12.4, 3);
+    pile(7.4, 14.4, 1);
+    p.sphere(12.4, 11.4, 3, 3.2, RAMP.gold).ring(12.4, 11.4, 2.6, 0.5, C.yellow).poly([[12.4, 9.8], [13.6, 11.4], [12.4, 13], [11.2, 11.4]], C.orange);
+    p.thin(11, 3, 13.4, 3, C.white).thin(12.2, 1.8, 12.2, 4.2, C.white);
   },
 
   // ---------------- ewolucje umiejętności ----------------
   ab_k_volley_evo: (p) => {
-    // Grad strzał: cztery strzały rozchodzących się wachlarzem z jednego punktu (równe kąty), złoty krąg u nasady.
-    for (let k = 0; k < 4; k++) {
-      const a = -Math.PI / 2 + 0.15 + (k / 3) * (Math.PI / 2 - 0.3);
-      arrowHi(p, 2 + Math.cos(a) * 3.5, 14 + Math.sin(a) * 3.5, 2 + Math.cos(a) * 13.3, 14 + Math.sin(a) * 13.3, 0.7);
+    // Burza strzał: pięć strzał wachlarzem z jednego punktu (równe kąty).
+    for (let k = 0; k < 5; k++) {
+      const a = -Math.PI / 2 + 0.1 + (k / 4) * (Math.PI / 2 - 0.2);
+      arrowHi(p, 1.6 + Math.cos(a) * 5, 14.4 + Math.sin(a) * 5, 1.6 + Math.cos(a) * 13.6, 14.4 + Math.sin(a) * 13.6, 0.6);
     }
-    p.ring(2.6, 13.4, 2.2, 0.8, C.yellow);
   },
   ab_k_net_evo: (p) => {
     // Lodowa sieć: ta sama sieć w kolorach lodu, w środku kryształ.
@@ -96,8 +122,11 @@ export const CARD_ICONS_GFX: Record<string, (p: Painter) => void> = {
     for (const x of [3, 6, 9, 12]) p.line(x, 6, x - 2, 14, C.yellow).px(x - 2, 14, C.white);
   },
   ab_b_charge_evo: (p) => {
-    p.polyShade([[1, 6], [9, 6], [9, 3], [15, 8], [9, 13], [9, 10], [1, 10]], RAMP.fire);
-    p.ring(13, 8, 3, 1, C.yellow).line(2, 7, 8, 7, C.white);
+    // Taran tytana: rogaty hełm w ogniu pędu, przed nim dwie fale uderzeniowe.
+    p.poly([[0.4, 3], [7, 3.6], [7, 14], [0.4, 14.6], [3, 12.4], [0.2, 10.4], [3, 8.6], [0.2, 6.6], [3, 5]], C.rust).poly([[2.4, 4.6], [7, 5], [7, 12.6], [2.4, 13], [4.4, 10.8], [2.6, 8.8], [4.4, 6.8]], C.gold);
+    p.sphere(8.4, 9, 4.6, 4.8, RAMP.stone).poly([[6.4, 8.6], [12.8, 8.6], [12.6, 10], [10.8, 10], [10.6, 13], [9.4, 13], [9.2, 10], [6.6, 10]], C.black).spot(8, 9, C.orange).spot(11.4, 9, C.orange);
+    p.polyShade([[4.6, 7], [2.6, 3.4], [3.6, 0.6], [5, 3.4], [7.2, 5]], RAMP.gold).polyShade([[9.8, 4.6], [11.4, 2.8], [11.4, 0.4], [13, 3], [12, 6.4]], RAMP.gold).thin(5.4, 6, 8, 4.6, C.white);
+    for (const [r, c] of [[4.8, C.white], [6.6, C.yellow]] as const) for (let a = -0.8; a <= 0.8; a += 0.06) p.spot(8.8 + Math.cos(a) * r, 9 + Math.sin(a) * r * 1.1, c);
   },
   ab_b_slam_evo: (p) => {
     p.ring(8, 9, 7.5, 1, C.brown).ring(8, 9, 5, 1, C.orange).ring(8, 9, 2.5, 1, C.yellow);
@@ -121,10 +150,12 @@ export const CARD_ICONS_GFX: Record<string, (p: Painter) => void> = {
     p.polyShade([[5, 4], [11, 4], [11, 8], [8, 12], [5, 8]], RAMP.blue).px(7, 5, C.white);
   },
   ab_i_inferno_evo: (p) => {
-    p.rect(0, 12, 16, 4, C.dred).rect(0, 12, 16, 1, C.orange);
-    for (const [x, y] of [[3, 3], [8, 6], [13, 2], [5, 9], [11, 9]] as const) {
-      p.line(x - 2, y - 3, x, y, C.gold);
-      p.sphere(x, y, 1.8, 1.8, RAMP.fire).px(x, y, C.yellow);
+    // Kataklizm: trzy meteory z ognistymi ogonami, pod nimi rozlana lawa.
+    p.sphere(8, 14, 7.8, 2, [C.dred, C.rust, C.rust, C.orange]).sphere(7, 13.8, 4.4, 0.9, [C.orange, C.gold, C.gold, C.yellow]);
+    for (const [x, y, r] of [[13, 4.4, 1.7], [4, 5.4, 1.7], [9.4, 9.4, 2.6]] as const) {
+      const u = 0.6, v = -0.8, at = (k: number, s: number): [number, number] => [x - u * k * r - v * s * r, y + v * k * r + u * s * r];
+      p.poly([at(0, 1), at(1.6, 1.2), at(3.8, 0.4), at(2.4, 0.1), at(3.2, -0.8), at(1.6, -1.1), at(0, -1)], C.orange).poly([at(0, 0.6), at(1.4, 0.6), at(2.6, 0.1), at(1.4, -0.6), at(0, -0.6)], C.yellow);
+      p.sphere(x, y, r, r, [C.black, C.ddbrown, C.dbrown, C.brown]).spot(x - 0.3 * r, y + 0.3 * r, C.orange).spot(x + 0.3 * r, y - 0.2 * r, C.gold);
     }
   },
   ab_m_raise_evo: (p) => {
@@ -134,9 +165,9 @@ export const CARD_ICONS_GFX: Record<string, (p: Painter) => void> = {
     p.ring(8, 9, 7.5, 1, C.pink);
   },
   ab_m_curse_evo: (p) => {
-    p.sphere(8, 11, 7.5, 4, [C.black, C.plum, C.dgreen, C.lime]);
-    p.line(4, 3, 7, 8, C.yellow).line(7, 8, 6, 9, C.yellow).line(6, 9, 9, 13, C.white);
-    p.sphere(11, 5, 2.4, 2.4, RAMP.bone).px(10, 5, C.black).px(12, 5, C.black);
+    // Przeklęta ziemia: to samo bagno zatrute fioletem, w środek uderza piorun.
+    bog(p, [C.black, C.navy, C.plum, C.pink], C.lime);
+    p.poly([[10.6, 0.4], [14, 0.4], [12, 4], [14.4, 4], [9.4, 11.4], [10.8, 6], [8.6, 6]], C.gold).poly([[11.2, 0.4], [12.6, 0.4], [10.8, 4.8], [12.8, 4.8], [10.2, 9], [11.4, 5.4], [9.6, 5.4]], C.yellow);
   },
   ab_m_legion_evo: (p) => {
     // Legion: sześć klinów (złote i różowe) symetrycznie wokół czaszki z koroną, oczy po obu stronach osi.

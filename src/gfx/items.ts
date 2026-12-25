@@ -21,10 +21,12 @@ export const ITEM_ICONS: Record<string, (p: Painter) => void> = {
     p.line(4, 12, 2, 14, C.brown).px(1, 15, GOLD[2]);
   },
   it_axe: (p) => {
-    p.line(4, 14, 11, 3, C.brown).line(5, 14, 12, 3, C.dbrown);
-    p.polyShade([[9, 1], [15, 3], [14.5, 9], [11, 6]], STEEL);
-    p.line(14, 3, 14, 8, C.white);
-    p.polyShade([[9, 2], [6, 2.5], [8, 6]], STEEL);
+    // Topór bojowy: dwa ostrza, stalowy szpic i trzonek owinięty skórą.
+    p.poly([[2.4, 15.6], [0.8, 14.2], [10.6, 2.4], [12.2, 3.6]], C.brown).thin(1.8, 14, 11, 3, C.clay).thin(3, 15, 12, 4, C.dbrown);
+    for (const [x, y] of [[2.6, 13], [3.8, 11.6], [5, 10.2]] as const) p.thin(x - 0.5, y - 0.4, x + 1.2, y + 1, C.ddbrown);
+    p.poly([[9.6, 4.6], [7.4, 6.4], [4, 5.8], [3.6, 1.8], [6.8, 0.6], [9.2, 2]], STEEL[2]).poly([[4, 5.8], [3.6, 1.8], [6.8, 0.6], [5.6, 2.6]], C.white).thin(7.4, 6.2, 9.4, 4.4, STEEL[0]);
+    p.poly([[11, 5.4], [9.8, 8], [11, 11.6], [15, 11], [15.6, 7], [13, 4.6]], STEEL[1]).poly([[11, 11.6], [15, 11], [15.6, 7], [13.4, 9.4]], C.lgray).thin(11.2, 11.4, 14.9, 10.8, C.white).thin(14.9, 10.8, 15.5, 7.2, C.white);
+    p.poly([[11, 3.4], [15.4, 0.4], [12.4, 4.6]], C.lgray).thin(11.4, 3.2, 15, 0.7, C.white).disc(11, 4.4, 1.1, GOLD[2]).dot(10.7, 4, GOLD[3]);
   },
   it_staff: (p) => {
     p.line(4, 15, 10, 5, C.brown).line(5, 15, 11, 5, C.dbrown);
@@ -148,9 +150,12 @@ export const ITEM_ICONS: Record<string, (p: Painter) => void> = {
     p.sphere(8, 11.6, 2.3, 2.3, RAMP.green).px(7.3, 10.8, C.white);
   },
   it_talisman: (p) => {
-    p.line(8, 0, 8, 3, C.brown);
-    p.disc(8, 9, 6, C.dbrown).disc(8, 9, 5, C.clay).disc(8, 9, 3.5, C.tan);
-    p.line(8, 6, 8, 12, C.dred).line(5, 9, 11, 9, C.dred).px(8, 9, C.red);
+    // Talizman: rzeźbiona kość na rzemieniu z wyrytą runą, po bokach koraliki i dwa pióra.
+    p.stroke(3, 0.4, 6.6, 4.4, C.dbrown).stroke(13, 0.4, 9.4, 4.4, C.dbrown).thin(3, 0.4, 6.4, 4, C.brown);
+    for (const [x, c] of [[5, C.red], [10.2, C.blue]] as const) p.rect(x, 2.4, 1.4, 1.4, c).dot(x, 2.4, C.white);
+    for (const [x, d, c, e] of [[4, -1.6, C.dred, C.red], [12, 1.6, C.dblue, C.blue]] as const) p.poly([[x, 9.4], [x + d * 0.5 + 1.2, 12.6], [x + d, 15.8], [x + d * 0.5 - 1.2, 12.6]], c).thin(x, 9.8, x + d * 0.9, 15, e);
+    p.polyShade([[8, 3.4], [11.6, 5.6], [12, 9.6], [8, 14.8], [4, 9.6], [4.4, 5.6]], RAMP.bone).thin(8, 4, 4.8, 6, C.white);
+    p.stroke(8, 5.6, 8, 12.4, C.dred).stroke(8, 9, 5.8, 6.8, C.dred).stroke(8, 9, 10.2, 6.8, C.dred).stroke(8, 11.4, 6.4, 9.8, C.dred).stroke(8, 11.4, 9.6, 9.8, C.dred);
   },
   // ---------------- dodatkowe typy (więcej różnorodności łupu) ----------------
   it_mace: (p) => {
@@ -190,9 +195,13 @@ export const ITEM_ICONS: Record<string, (p: Painter) => void> = {
     p.thin(2, 12, 6, 9, C.clay).spot(4.5, 12, GOLD[2]);
   },
   it_greaves: (p) => {
-    p.block(3, 1, 4, 11, STEEL).block(9, 1, 4, 11, STEEL);
-    p.block(2, 11, 6, 4, RAMP.wood).block(8, 11, 6, 4, RAMP.wood);
-    p.px(4, 3, C.white).px(10, 3, C.white).rect(3, 6, 4, 1, GOLD[2]).rect(9, 6, 4, 1, GOLD[2]);
+    // Nagolenniki: wyprofilowana stal z osłoną kolana, paski i stalowe trzewiki.
+    for (const x of [1, 8.4]) {
+      p.polyShade([[x + 0.6, 4], [x + 5.8, 4], [x + 5.4, 8], [x + 4.8, 12.4], [x + 1.4, 12.4], [x + 0.6, 8]], STEEL).thin(x + 2.8, 5, x + 2.6, 12, C.white).thin(x + 3.3, 5, x + 3.1, 12, STEEL[1]);
+      p.sphere(x + 3.2, 3, 2.9, 2.4, STEEL).disc(x + 3, 2.8, 0.8, GOLD[2]).dot(x + 2.7, 2.4, GOLD[3]);
+      p.rect(x + 0.6, 7, 5, 1, C.dbrown).rect(x + 1, 10.4, 4.2, 1, C.dbrown).spot(x + 4.2, 7.1, GOLD[2]).spot(x + 4, 10.5, GOLD[2]);
+      p.polyShade([[x + 1, 12.4], [x + 5, 12.4], [x + 6.6, 14], [x + 6.6, 15.4], [x + 0.8, 15.4]], STEEL).thin(x + 3, 12.8, x + 3.4, 15, STEEL[0]);
+    }
   },
   it_band: (p) => {
     // Obrączka: gładki złoty krąg na środku, jasny łuk z lewej-góry, cień z prawej-dołu.
