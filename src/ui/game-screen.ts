@@ -1163,7 +1163,7 @@ export class GameScreen implements Screen {
     const area = this.pauseArea(), oy = this.pauseScroll.begin(r, ...area);
     let y = drawSkills(r, slots.map((sl) => {
       const a = run.abilities[sl];
-      const cd = sl === 'ult' ? `ładunek ${Math.min(run.ultCharge, run.ultNeed())}/${run.ultNeed()}` : `odnowienie ${abilityMaxCd(run, sl).toFixed(1)} s`;
+      const cd = sl === 'ult' ? `ładunek ${Math.floor(Math.min(run.ultCharge, run.ultNeed()))}/${run.ultNeed()}` : `odnowienie ${abilityMaxCd(run, sl).toFixed(1)} s`;
       return { def: a.def, level: a.level, cd, evo: true };
     }), x0, area[1] + 4 - oy, pw - 22);
     const tw = (pw - 22) / descS();

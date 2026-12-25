@@ -90,7 +90,7 @@ const GAME = [
   { js: `(()=>{${R}r.relics=['warhorn','turncoat','pilgrim'];s.rewardTotal=14;s.rewardDone=3;})()` }, { k: 'Digit1', w: 600, chk: 'relic_swap', on: 'relic' }, { k: 'Escape', w: 500 },
   { k: 'KeyI', w: 700, chk: 'inventory', on: 'inventory' }, { k: 'ArrowRight ArrowRight', w: 300, chk: 'inventory2' }, { k: 'Escape', w: 600 },
   { k: 'KeyC', w: 700, chk: 'build', on: 'build' }, { k: 'ArrowDown', w: 300, chk: 'build2' }, { k: 'Tab', w: 500, chk: 'build_elements' }, { k: 'Escape', w: 600 }, { k: 'Escape', w: 600 },
-  { js: `(()=>{${R}s.openPause&&s.openPause();})()`, wait: 600, chk: 'pause1', on: 'pause' }, { k: 'ArrowRight', w: 400, chk: 'pause2' }, { k: 'ArrowRight', w: 400, chk: 'pause3' },
+  { js: `(()=>{${R}r.ultCharge=34.54999999999996;s.openPause&&s.openPause();})()`, wait: 600, chk: 'pause1', on: 'pause' }, { k: 'ArrowRight', w: 400, chk: 'pause2' }, { k: 'ArrowRight', w: 400, chk: 'pause3' },
   // Pauza z długim runem: komplet Paktów, 16 kart i komplet pasywek, góra i dół listy.
   { js: `(async()=>{${R}const C=(await import('/src/data/cards.ts')).CARDS,P=(await import('/src/data/passives.ts')).PASSIVES;const K=(await import('/src/data/pacts.ts')).PACTS;s._keep=[r.cards,r.passives,r.pacts,r.totalTime];r.cards=[...C].sort((a,b)=>b.desc.length-a.desc.length).slice(0,16).map((c,i)=>({id:c.id,stacks:1+i%3}));r.passives=P.slice(0,6).map((p,i)=>({...r.passives[0],id:p.id,level:5,evo:i%2>0}));r.pacts=Object.fromEntries(K.map((k)=>[k.id,k.max]));r.totalTime=5999;})()`, wait: 300, k: 'ArrowLeft', chk: 'pause_full' },
   { js: `window.__screen().pauseScroll.y=9999`, wait: 200, chk: 'pause_full_end' }, { js: `(()=>{${R}[r.cards,r.passives,r.pacts,r.totalTime]=s._keep;})()` },
@@ -180,6 +180,8 @@ async function run(lang, name, steps, report, errs, misses) {
       // Napis, który musi być (`has`) albo nie może się pojawić (`no`).
       if (st.has && !texts.some((t) => new RegExp(st.has).test(t.s))) issues.push(`MISSING /${st.has}/`);
       for (const t of texts) if (st.no && new RegExp(st.no).test(t.s)) issues.push(`UNWANTED "${t.s}"`);
+      // Liczba bez zaokrąglenia („34.54999999999996/120”).
+      for (const t of new Set(texts.map((t) => t.s))) if (/\d\.\d{3}/.test(t)) issues.push(`RAW NUMBER "${t}"`);
       const E = 0.6;
       // unikalne napisy (cień/obrys = ten sam napis przesunięty)
       const uniq = [];
