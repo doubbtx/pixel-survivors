@@ -151,6 +151,8 @@ export class GameScreen implements Screen {
 
   /** Samouczek (game/tutorial.ts): bez zapisu, rekordów, esencji i odblokowań; gracz nie może zginąć. */
   private readonly tut: Tutorial | null;
+  /** Przycisk podsumowania samouczka (ustawiany przy rysowaniu). */
+  private tutBtn: [number, number, number, number] = [-99, -99, 0, 0];
 
   constructor(private readonly app: App, private readonly heroId: string, private readonly mode: Mode, snapshot?: RunSnapshot, tutorial = false) {
     this.run = snapshot ? Run.fromSnapshot(snapshot) : new Run(heroId, mode, 1, true, !!app.save.altUlt?.[heroId]);
@@ -440,12 +442,13 @@ export class GameScreen implements Screen {
     if (ex) { ex.maxTier = maxTier(s); ex.noForge = !unlocked(s, 'forge'); ex.tormentMax = s.tormentMax ?? 0; }
   }
 
-  /** Samouczek: krok po kroku; gracz nie ginie (wskrzeszenie z pełnym życiem); na końcu Enter / klik → pierwsza Ekspedycja. */
+  /** Samouczek: krok po kroku; gracz nie ginie (wskrzeszenie z pełnym życiem); na końcu Enter / przycisk → pierwsza Ekspedycja. */
   private updateTutorial(dt: number): void {
     const run = this.run, tut = this.tut!, inp = this.app.input;
     if (run.outcome === 'dead') { run.outcome = 'none'; run.player.hp = run.stats.maxHp; run.player.iframes = 2; }
     tut.update(run, dt);
-    if (tut.summary && tut.t > 2 && (inp.pressed('confirm') || inp.pressed('click'))) this.endTutorial();
+    // Kliknięcie tylko w przycisk i dopiero po chwili: kciuk, który jeszcze steruje, zamykał podsumowanie nieprzeczytane.
+    if (tut.summary && tut.t > 2 && (inp.pressed('confirm') || (inp.pressed('click') && inside(inp.mouse.x, inp.mouse.y, ...this.tutBtn)))) this.endTutorial();
   }
 
   /** Panel samouczka pod licznikiem czasu: krok, tytuł, opis dla urządzenia gracza; na końcu przejście dalej. */
@@ -457,15 +460,16 @@ export class GameScreen implements Screen {
     let w = 220, x = W / 2 - w / 2, y = 44;
     const [gl, gr] = hudGap(y), fit = Math.min(w, gr - gl - 2 * UI.gap), big = hudScale() > 1;
     if (big && fit >= 160) { w = fit; x = Math.max(gl + UI.gap, Math.min(W / 2 - w / 2, gr - UI.gap - w)); }
-    const lines = wrapText(body, w - 16), h = 22 + lines.length * 11 + (tut.finished ? 12 : 0);
+    const lines = wrapText(body, w - 16), h = 22 + lines.length * 11 + (tut.finished ? 30 : 0);
     if (big && fit < 160) y = belowHud(x, x + w, y, h + 10);
     panel(r, x, y, w, h);
     drawText(g, title, x + 8, y + 5, C.yellow, { shadow: C.black });
     drawText(g, tut.finished ? '' : `${Math.min(tut.step + 1, tut.total)}/${tut.total}`, x + w - 8, y + 6, C.lavender, { align: 'right', scale: smallS() });
     lines.forEach((l, i) => drawText(g, l, x + 8, y + 18 + i * 11, C.white));
-    const next = this.app.save.slots.expedition ? (touch ? 'Tap to continue' : 'Enter: continue') : touch ? 'Tap to choose a hero' : 'Enter: choose a hero';
-    if (tut.finished) drawText(g, next, x + w / 2, y + h - 11, C.lime, { align: 'center', scale: smallS() });
-    else drawText(g, touch ? 'Pause (top right): skip tutorial' : 'Esc: pause (skip tutorial)', x + w - 8, y + h + 2, C.lavender, { align: 'right', scale: smallS() });
+    if (tut.finished) {
+      this.tutBtn = [x + 16, y + h - 30, w - 32, 24];
+      button(r, ...this.tutBtn, this.app.save.slots.expedition ? 'Continue [Enter]' : 'Choose a hero [Enter]', { active: true });
+    } else drawText(g, touch ? 'Pause (top right): skip tutorial' : 'Esc: pause (skip tutorial)', x + w - 8, y + h + 2, C.lavender, { align: 'right', scale: smallS() });
   }
 
   /**
@@ -744,7 +748,7 @@ export class GameScreen implements Screen {
     const set = this.app.save.settings;
     this.syncCollection();
     // Dotyk: joystick i przyciski tylko w trakcie rozgrywki (w nakładkach dotyk = klik).
-    // Koniec samouczka: dotyk wszędzie = klik („Tap to choose a hero” także w lewej połowie ekranu).
+    // Koniec samouczka: bez joysticka, dotyk = klik w przycisk podsumowania.
     inp.touchControls = this.state === 'play' && !this.tut?.finished;
     if (!inp.touchControls) inp.stick = null;
     run.shakeEnabled = set.shake;

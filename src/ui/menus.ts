@@ -428,6 +428,8 @@ export class HeroSelect implements Screen {
   private moreAt: [number, number, number, number] = [-99, -99, 0, 0];
   /** Górna krawędź siatki umiejętności na stronie ogólnej (klik otwiera stronę umiejętności). */
   private skillsAt = -99;
+  /** Czas (s), przez który ekran pomija kliknięcia: dotyk z poprzedniego ekranu (joystick) nie wybiera bohatera. */
+  private lock = 0.4;
 
   /** `fromTutorial`: wejście prosto z samouczka, Wstecz prowadzi do menu głównego zamiast na ekran zapisu. */
   constructor(private readonly app: App, private readonly mode: Mode, private readonly fromTutorial = false) {
@@ -447,9 +449,10 @@ export class HeroSelect implements Screen {
     this.app.go(new GameScreen(this.app, HEROES[this.sel].id, this.mode));
   }
 
-  update(): void {
+  update(dt: number): void {
     const inp = this.app.input;
     const n = HEROES.length;
+    this.lock -= dt;
     this.scroll.update(inp, ...DET_AREA);
     if (inp.pressed('up')) { this.sel = (this.sel - 1 + n) % n; sfx.play('select'); }
     if (inp.pressed('down')) { this.sel = (this.sel + 1) % n; sfx.play('select'); }
@@ -459,7 +462,7 @@ export class HeroSelect implements Screen {
     if (inp.pressed('inventory') && unlocked(this.app.save, 'pacts')) { this.app.go(new PactScreen(this.app, this)); return; }
     if (inp.pressed('skip')) this.cycleSkin();
     if (inp.pressed('reroll')) this.toggleUlt();
-    if (inp.pressed('click')) {
+    if (inp.pressed('click') && this.lock <= 0) {
       const { x, y } = inp.mouse;
       if (inside(x, y, LIST_X, this.pactY(), LIST_W, 18) && unlocked(this.app.save, 'pacts')) { this.app.go(new PactScreen(this.app, this)); return; }
       for (let i = 0; i < TABS.length; i++) if (inside(x, y, ...tabRect(TAB_X, TAB_Y, TAB_TW, TAB_H, TABS.length, i))) { this.page = i; sfx.play('select'); return; }
