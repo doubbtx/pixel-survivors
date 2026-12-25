@@ -85,6 +85,7 @@ export const EN: Record<string, string> = {
   "broń na maks.": "weapon maxed",
   "broń: poziom {}": "weapon: level {}",
   "masz: {}": "owned: {}",
+  "{} (masz)": "{} (owned)",
   "brak: {}": "missing: {}",
   "Potrzebna do ewolucji": "Evolves these weapons",
   "już ewoluowała": "already evolved",

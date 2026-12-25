@@ -197,7 +197,8 @@ async function run(lang, name, steps, report, errs, misses) {
       for (const t of texts) if (st.no && new RegExp(st.no).test(t.s)) issues.push(`UNWANTED "${t.s}"`);
       // Liczba bez zaokrąglenia („34.54999999999996/120”).
       for (const t of new Set(texts.map((t) => t.s))) if (/\d\.\d{3}/.test(t)) issues.push(`RAW NUMBER "${t}"`);
-      for (const t of new Set(texts.map((t) => t.s))) if (!t.startsWith('Language /') && (t.toLowerCase().match(/[a-ząćęłńóśźż]{3,}/g) ?? []).some((w) => alien.has(w))) issues.push(`LANGUAGE "${t}"`);
+      // Klawisze i przyciski pada w nawiasach („[View]”) są wspólne dla obu języków.
+      for (const t of new Set(texts.map((t) => t.s))) if (!t.startsWith('Language /') && (t.replace(/\[.*?\]/g, '').toLowerCase().match(/[a-ząćęłńóśźż]{3,}/g) ?? []).some((w) => alien.has(w))) issues.push(`LANGUAGE "${t}"`);
       const E = 0.6;
       // unikalne napisy (cień/obrys = ten sam napis przesunięty)
       const uniq = [];
