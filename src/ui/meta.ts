@@ -209,7 +209,7 @@ export class MetaScreen implements Screen {
     screenTabs(r, TAB_X, TAB_Y, TAB_TW, TAB_H, HEROES.map((hero) => hero.name), this.hero);
     // Liczby bohatera w jednym wierszu: esencja po lewej, Paragon, prestiż i premia po prawej.
     const par = paragonLevel(h.total);
-    const bonusPct = Math.round((BAL.meta.paragonPct * par + BAL.meta.prestigePct * h.prestige) * 100);
+    const bonusPct = Math.round((BAL.meta.paragonPct * par + BAL.meta.prestigePct * h.prestige) * 1000) / 10;
     inlineStat(r, 10, 44, 'Essence', fmt(h.essence), C.cyan);
     let sx = W - 10;
     sx -= inlineStat(r, sx, 44, 'Bonus', `+${bonusPct}%`, C.pink, 'right') + 10;

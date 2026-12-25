@@ -1,5 +1,11 @@
-## Stan (wersja 0.68.0)
+## Stan (wersja 0.69.0)
 
+- 0.69.0: więcej dróg do aktu 3 (pomiary i nietrafione cele: BALANCE.md).
+  - Osiem strzelających ewolucji i hybryd ma rolę `single`: najpierw boss i elity, premia 25%. Kestra 180 HP, Borgun 137 HP.
+  - Kwas Ropuchy leci `leapLife` s, elitarny Kamikaze wybucha (`OWN_MOVES`), Paragon daje 2,5% za poziom (`paragonPct`).
+  - Tryb łatwy to mnożnik całości na końcu `indexEffects`, więc ulga jest taka sama w każdym akcie (test w `npm test`).
+  - Zapowiedzi (`game/render.ts`): wypełnienia obszarów pod postaciami, obrysy na wierzchu, kręgi Cierniaka pomarańczowe.
+  - Modele graczy (`dev/players.ts`) widzą ataki po linii i na obszarze (`lanes`).
 - 0.68.0: reszta ekranów w stylu „Duże wiersze”, poprawki telefonu i czytelność walki.
   - Karty, moce bossów i relikwie: wspólna lista `PickList` (`ui/widgets.ts`). Kowadło i Kuźnia: wiersze działań, tabela
     „teraz / po” dla każdej wartości przedmiotu, przyciski zmieniające znaczenie mają krótką blokadę.
@@ -73,7 +79,7 @@
 - Ewolucje umiejętności (`AbilityDef.evo`, `evolveAbility`, `EVO_EXTRA` w systems/abilities.ts, opcja awansu `abilityEvolve`).
 - Ikony kart: `CARD_ICONS` w data/cards.ts + `gfx/card-icons.ts` (cd_*, ab_*_evo); 27 typów przedmiotów.
 - Etap 5: esencja za każdy zakończony run (`runEssence`, ekran końca), drzewko Rozwój (4 gałęzie × 5 węzłów, `META_NODES`),
-  Paragon (poziom z całej esencji, +1% obrażeń/HP), prestiż (reset drzewka za +5% statystyk i +15% esencji), bonusy w runie
+  Paragon (poziom z całej esencji, +2,5% obrażeń/HP), prestiż (reset drzewka za +5% statystyk i +15% esencji), bonusy w runie
   przez `run.applyMeta(metaBonus(save.meta), fresh)`. Tryb Endless (`mode: 'endless'`, boss co `BAL.endlessBossEvery`,
   głębia rośnie, rekord `bestEndless`). Liczby przez `fmt`.
 - Etap 6: dotyk (`Input.touchControls`, joystick `Input.stick`, przyciski = gniazda umiejętności `abilitySlotPos`, `TOUCH_PAUSE`),

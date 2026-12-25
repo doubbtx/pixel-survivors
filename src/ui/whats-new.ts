@@ -18,6 +18,16 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.69',
+    lines: [
+      "More weapons work in the finals: Star Hail, Gale Bow, Phoenix Staff, Shadow Fan and the arrow and staff hybrids now aim at bosses and elites first, with a 25% damage bonus against them (was 15%).",
+      "Easy mode keeps its promise: enemies deal 40% less damage and have 25% less HP in every act. Until now the bonus shrank by act 3.",
+      "You no longer lose sight of your hero: warning areas lie under the characters, and only their outlines stay on top.",
+      "Fairer fights: Bog Toad acid flies a shorter distance, so leaving the landing spot is enough. Elite Kamikaze now really explodes. Kestra starts with a bit more HP, Borgun with a bit less.",
+      "Progress counts for more: each Paragon level gives 2.5% damage and max HP instead of 1%, so upgrades bought between expeditions carry you further.",
+    ],
+  },
+  {
     version: '0.68',
     lines: [
       "Fights are easier to read: elite charges show a red strip, Kamikaze a red blast circle, and a yellow exclamation mark warns of a volley. A dashed line means the Scorpion is still aiming. Enemy bullets stand out more in a crowd.",

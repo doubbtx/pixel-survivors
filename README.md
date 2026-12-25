@@ -135,7 +135,7 @@ src/
 **Etap 5: meta-progresja**:
 - **Esencja**: na końcu każdego runu (śmierć, poddanie, koniec treningu, Endless) — za głębokość, czas, zabójstwa i poziom postaci. Widać ją na ekranie końca.
 - **Rozwój** (menu główne): drzewko 4 gałęzi po 5 węzłów — Siła (obrażenia, krytyk, szybkość ataku, obrażenia krytyczne, +1 pocisk), Przetrwanie (HP, pancerz, regeneracja, leczenie z obrażeń, mniej otrzymywanych obrażeń), Fortuna (złoto i odłamki na start, XP, złoto, lepsze przedmioty), Taktyka (losowania, pominięcia, wygnania, losowania kart, więcej esencji). Węzeł wymaga poprzedniego w gałęzi; koszt rośnie z poziomem.
-- **Paragon**: poziom konta z całej zdobytej esencji (bez limitu): +1% obrażeń i maks. HP za poziom.
+- **Paragon**: poziom konta z całej zdobytej esencji (bez limitu): +2,5% obrażeń i maks. HP za poziom.
 - **Prestiż**: od 1500 wydanej esencji — drzewko i esencja się zerują, w zamian na stałe +5% obrażeń i HP oraz +15% esencji za każdy prestiż.
 - **Endless** (menu główne): jeden poziom bez końca, boss co 5:00; po bossie gra trwa dalej, głębia rośnie (silniejsi wrogowie, kolejny biom). Rekord czasu w Rekordach.
 - **Szybkość ataku**: nowa statystyka przyspieszająca bronie (pasywka Furia, bonus przedmiotów „Furii”, karta Szybkie ręce, Eliksir furii, synergia Szybkość, węzeł Furia). Odnowienie (Zegar, pierścienie) dotyczy teraz tylko umiejętności.

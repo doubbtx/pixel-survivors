@@ -36,6 +36,11 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 - **Zasada:** po zmianie ikon porównaj listę kluczy przed i po. Nowa kombinacja broni i efektu wymaga sprawdzenia nazwy sprite'a.
 - **Sprawdzenie:** bot albo `scripts/full.cjs` (rysuje ekrany w trakcie gry).
 
+### Zapowiedź ataku zasłaniała bohatera (0.68)
+- **Przyczyna:** wypełnienia obszarów rysowały się nad postaciami i sumowały. Pięciu Cierniaków celujących w gracza przykrywało go całkiem.
+- **Zasada:** wypełnienie obszaru ataku rysuj pod postaciami (`areas` w `drawTell`), na wierzchu tylko obrysy i linie.
+- **Sprawdzenie:** klatki z kilkoma wrogami celującymi w to samo miejsce, nie z jednym.
+
 ### Efekt niewidoczny w bloku `fancy`
 - Pełne efekty są wyłączone od 0.30.1. Nowe efekty rysuj poza tym blokiem.
 
@@ -105,6 +110,11 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 - **Przyczyna:** HP bossa było u wszystkich podobne, a obrażenia w jeden cel różniły się 200 razy (20 s albo pół godziny walki).
 - **Zasada:** przy bossie mierz HP / obrażenia w jeden cel, osobno od obrażeń w tłum. Sam czas walki myli: słabe zestawy giną, zanim
   się wydłuży, a z większym Rozwojem dociera ich więcej. Dwie poprawki oparte na czasie walk trzeba było wycofać.
+
+### Tryb łatwy słabł w kolejnych aktach (0.67)
+- **Przyczyna:** odejmował stałą wartość od sumy premii wrogów. Gdy 0.67 dodała premie aktu 3, zamiast -40% obrażeń i -25% HP zostało -25% i -10%.
+- **Zasada:** obietnica „o tyle mniej” to mnożnik całości, liczony na końcu. Nowa premia aktu albo mapy nie może jej osłabić.
+- **Sprawdzenie:** `npm test` („tryb łatwy: w każdym akcie”).
 
 ### Jeden zestaw ziaren udawał poprawę (0.67)
 - **Objaw:** wygrane Eksperta w pierwszej wyprawie „spadły” do 2 z 56, a na innych ziarnach było ich 7 z 24.
