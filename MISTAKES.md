@@ -106,6 +106,11 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 - **Zasada:** przy bossie mierz HP / obrażenia w jeden cel, osobno od obrażeń w tłum. Sam czas walki myli: słabe zestawy giną, zanim
   się wydłuży, a z większym Rozwojem dociera ich więcej. Dwie poprawki oparte na czasie walk trzeba było wycofać.
 
+### Tryb łatwy słabł w kolejnych aktach (0.67)
+- **Przyczyna:** odejmował stałą wartość od sumy premii wrogów. Gdy 0.67 dodała premie aktu 3, zamiast -40% obrażeń i -25% HP zostało -25% i -10%.
+- **Zasada:** obietnica „o tyle mniej” to mnożnik całości, liczony na końcu. Nowa premia aktu albo mapy nie może jej osłabić.
+- **Sprawdzenie:** `npm test` („tryb łatwy: w każdym akcie”).
+
 ### Jeden zestaw ziaren udawał poprawę (0.67)
 - **Objaw:** wygrane Eksperta w pierwszej wyprawie „spadły” do 2 z 56, a na innych ziarnach było ich 7 z 24.
 - **Przyczyna:** ziarno daje podobne szczęście wszystkim bohaterom (wygrane skupiały się w 2 ziarnach z 4), więc 7 bohaterów × 8 ziaren
