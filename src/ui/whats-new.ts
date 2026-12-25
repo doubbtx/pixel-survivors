@@ -18,6 +18,15 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.71',
+    lines: [
+      "New art: three bosses and 18 other enemies are drawn from scratch, from the Swamp Queen to the Scorpion.",
+      "Slimes, bats, eyes and golems now look different in every biome.",
+      "Every biome has new plants, rocks and ruins, including two large landmarks you won't find anywhere else.",
+      "Explosions, chests and many weapon, passive and skill icons are redrawn. Meadow bushes and the Void no longer have small red dots that looked like enemy bullets.",
+    ],
+  },
+  {
     version: '0.70',
     lines: [
       "After a defeat you see what the enemy that killed you does and how to avoid it. The offer to turn on Easy mode no longer covers the run score.",

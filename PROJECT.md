@@ -1,5 +1,10 @@
-## Stan (wersja 0.70.0)
+## Stan (wersja 0.71.0)
 
+- 0.71.0: grafika narysowana od nowa (tylko `src/gfx/*` i `game/render.ts`, bez zmian zasad gry).
+  - 3 bossowie (`boss1`, `boss2`, `boss4`), 5 minibossów i 13 wrogów; rozmiary, liczba klatek i zwrot postaci bez zmian.
+  - Odmiany pospolitych wrogów na biom: `LOOKS` i `biomeLook` w `gfx/actors.ts`, sprite `<wróg>.<biom>@<klatka>` (Szlam, Nietoperz, Oko, Golem).
+  - Dekoracje i ruiny: `prop<biom>@<0-5>`, `lm<biom>@<0-6>`; 5 i 6 to duże kompozycje własne biomu, bez kolizji.
+  - Dekoracje nie używają drobnych, jaskrawoczerwonych kropek, bo wyglądają jak wrogie pociski.
 - 0.70.0: pierwsze 10 minut nowego gracza (audyt) oraz pauza, menu i Kolekcja w stylu „Duże wiersze”.
   - Ekran śmierci: obrazek zabójcy i jego opis z bestiariusza (`BESTIARY`, bez odsłaniania wpisu; bossowie i zabójcy bez wpisu: nic).
     Informacje płyną po kilka w wierszu (`infoRows`), niski panel podsumowania ma dwie kolumny.
