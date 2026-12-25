@@ -32,7 +32,7 @@ import { AnvilView } from './anvil';
 import { rollShop } from '../data/shop';
 import { metaBonus, runEssence, heroMeta, heroTree } from '../data/meta';
 import { rollItem } from '../data/items';
-import { advanceAct, currentMap, currentNode, isCombat, mapReward, newExpedition, nodeDepth, rollOffer, MAP_RARITY } from '../data/expedition';
+import { advanceAct, currentMap, currentNode, isCombat, mapReward, newExpedition, nodeDepth, rollOffer, tierOpen, MAP_RARITY } from '../data/expedition';
 import { music } from '../core/music';
 import { ExpeditionMapView } from './expedition';
 import { Hints, type HintBox } from './hints';
@@ -50,7 +50,8 @@ import { grantUnlocks, grantDiscovery, discoveryCost, discoveryLeft, maxTier, un
 import { heroSkins } from '../data/pacts';
 import { FEAT_BY_ID } from '../data/feats';
 import { featsOnWin } from '../systems/feats';
-import { BESTIARY_BY_ID, loreBonus, loreMuls } from '../data/bestiary';
+import { BESTIARY, BESTIARY_BY_ID, loreBonus, loreMuls } from '../data/bestiary';
+import { ENEMIES } from '../data/enemies';
 import { BOSS_POWER_BY_ID } from '../data/enemies';
 import { WEAPON_BY_ID, WEAPONS, ROLE_BY_SRC, maxLevel } from '../data/weapons';
 import { SECRET_BY_ID } from '../data/secrets';
@@ -99,11 +100,8 @@ export class GameScreen implements Screen {
   private synReturn: State = 'pause';
   /** Statystyki diagnostyczne w HUD (F3 / `), nie zapisywane. */
   private diag = false;
-  /** Prawa kolumna pauzy: 0 postać (statystyki, bronie, karty), 1 umiejętności z opisami. */
+  /** Prawa kolumna pauzy: 0 postać (statystyki, bronie), 1 build (pasywki, ekwipunek, karty), 2 umiejętności z opisami. */
   private pausePage = 0;
-  /** Pauza, zakładka Build: karta przypięta kliknięciem (opis w okienku; -1 = brak) i prostokąty kart z ostatniej klatki. */
-  private pauseCard = -1;
-  private cardRects: [number, number, number, number][] = [];
   private anvil: AnvilView | null = null;
   private map: ExpeditionMapView | null = null;
   /** Stan, do którego wraca kowadło (ekran ukończenia, sklep albo mapa). */
@@ -153,6 +151,8 @@ export class GameScreen implements Screen {
 
   /** Samouczek (game/tutorial.ts): bez zapisu, rekordów, esencji i odblokowań; gracz nie może zginąć. */
   private readonly tut: Tutorial | null;
+  /** Przycisk podsumowania samouczka (ustawiany przy rysowaniu). */
+  private tutBtn: [number, number, number, number] = [-99, -99, 0, 0];
 
   constructor(private readonly app: App, private readonly heroId: string, private readonly mode: Mode, snapshot?: RunSnapshot, tutorial = false) {
     this.run = snapshot ? Run.fromSnapshot(snapshot) : new Run(heroId, mode, 1, true, !!app.save.altUlt?.[heroId]);
@@ -178,7 +178,7 @@ export class GameScreen implements Screen {
       { label: () => 'Wznów', act: () => (this.state = this.overlayReturn) },
       { label: () => 'Ustawienia', act: () => app.go(new SettingsScreen(app, this)) },
       { label: () => 'Skip tutorial', act: () => this.endTutorial(true) },
-    ], PL + PLW / 2, 60, PLW - 14) : new Menu([
+    ], PL + PLW / 2, 51, PLW - 16, 20) : new Menu([
       { label: () => 'Wznów', act: () => (this.state = this.overlayReturn) },
       { label: () => 'Ekwipunek', act: () => this.openInventory('pause') },
       { label: () => 'Bronie i pasywki [C]', act: () => this.openBuild('pause') },
@@ -195,7 +195,7 @@ export class GameScreen implements Screen {
           this.onRunOver();
         },
       },
-    ], PL + PLW / 2, 52, PLW - 16, 17);
+    ], PL + PLW / 2, 51, PLW - 16, 20);
     // Każda inna pozycja pauzy (też „Wznów”) rozbraja potwierdzenie poddania.
     for (const it of this.pauseMenu.items.slice(0, -1)) {
       const act = it.act;
@@ -442,43 +442,46 @@ export class GameScreen implements Screen {
     if (ex) { ex.maxTier = maxTier(s); ex.noForge = !unlocked(s, 'forge'); ex.tormentMax = s.tormentMax ?? 0; }
   }
 
-  /** Samouczek: krok po kroku; gracz nie ginie (wskrzeszenie z pełnym życiem); na końcu Enter / klik → pierwsza Ekspedycja. */
+  /** Samouczek: krok po kroku; gracz nie ginie (wskrzeszenie z pełnym życiem); na końcu Enter / przycisk → pierwsza Ekspedycja. */
   private updateTutorial(dt: number): void {
     const run = this.run, tut = this.tut!, inp = this.app.input;
     if (run.outcome === 'dead') { run.outcome = 'none'; run.player.hp = run.stats.maxHp; run.player.iframes = 2; }
     tut.update(run, dt);
-    if (tut.finished && tut.t > 1 && (inp.pressed('confirm') || inp.pressed('click'))) this.endTutorial();
-    if (tut.finished) tut.t += dt;
+    // Kliknięcie tylko w przycisk i dopiero po chwili: kciuk, który jeszcze steruje, zamykał podsumowanie nieprzeczytane.
+    if (tut.summary && tut.t > 2 && (inp.pressed('confirm') || (inp.pressed('click') && inside(inp.mouse.x, inp.mouse.y, ...this.tutBtn)))) this.endTutorial();
   }
 
   /** Panel samouczka pod licznikiem czasu: krok, tytuł, opis dla urządzenia gracza; na końcu przejście dalej. */
   private renderTutorial(): void {
-    const r = this.app.r, g = r.g, tut = this.tut!, { title, body } = tut.text(this.app.input);
+    const r = this.app.r, g = r.g, tut = this.tut!, { title, body } = tut.text(this.app.input), touch = this.app.input.lastDevice === 'touch';
+    if (tut.finished && !tut.summary) return;
     // Większy HUD: panel w wolnym pasie między blokami w górnych rogach (karta bohatera, kolumna przycisków dotykowych);
     // gdy pas jest za wąski, pod blokami (ui/hud.ts hudGap, belowHud).
     let w = 220, x = W / 2 - w / 2, y = 44;
     const [gl, gr] = hudGap(y), fit = Math.min(w, gr - gl - 2 * UI.gap), big = hudScale() > 1;
     if (big && fit >= 160) { w = fit; x = Math.max(gl + UI.gap, Math.min(W / 2 - w / 2, gr - UI.gap - w)); }
-    const lines = wrapText(body, w - 16), h = 22 + lines.length * 11 + (tut.finished ? 12 : 0);
+    const lines = wrapText(body, w - 16), h = 22 + lines.length * 11 + (tut.finished ? 30 : 0);
     if (big && fit < 160) y = belowHud(x, x + w, y, h + 10);
     panel(r, x, y, w, h);
     drawText(g, title, x + 8, y + 5, C.yellow, { shadow: C.black });
     drawText(g, tut.finished ? '' : `${Math.min(tut.step + 1, tut.total)}/${tut.total}`, x + w - 8, y + 6, C.lavender, { align: 'right', scale: smallS() });
     lines.forEach((l, i) => drawText(g, l, x + 8, y + 18 + i * 11, C.white));
-    if (tut.finished) drawText(g, this.app.input.lastDevice === 'touch' ? 'Tap to continue' : 'Enter: continue', x + w / 2, y + h - 11, C.lime, { align: 'center', scale: smallS() });
-    else drawText(g, this.app.input.lastDevice === 'touch' ? 'Pause (top right): skip tutorial' : 'Esc: pause (skip tutorial)', x + w - 8, y + h + 2, C.lavender, { align: 'right', scale: smallS() });
+    if (tut.finished) {
+      this.tutBtn = [x + 16, y + h - 30, w - 32, 24];
+      button(r, ...this.tutBtn, this.app.save.slots.expedition ? 'Continue [Enter]' : 'Choose a hero [Enter]', { active: true });
+    } else drawText(g, touch ? 'Pause (top right): skip tutorial' : 'Esc: pause (skip tutorial)', x + w - 8, y + h + 2, C.lavender, { align: 'right', scale: smallS() });
   }
 
   /**
-   * Koniec albo pominięcie samouczka: zapis i menu główne (Ekspedycja polecana). Ukończony: bez komunikatu w menu, bo ostatni
-   * panel samouczka mówi to samo (0.62.1, playtest: koniec samouczka wymagał dwóch Enterów). Pominięty: komunikat z informacją,
-   * gdzie wyłączyć podpowiedzi.
+   * Koniec albo pominięcie samouczka. Ukończony: od razu wybór bohatera pierwszej Ekspedycji; gdy gracz ma już zapisaną wyprawę
+   * (samouczek powtarzany z menu), menu główne, żeby jej nie nadpisał. Pominięty: menu z informacją, gdzie wyłączyć podpowiedzi.
    */
   private endTutorial(skipped = false): void {
-    this.app.save.tutorialDone = true;
-    if (skipped) this.app.save.notice ||= 'Tutorial skipped. Start an Expedition. Hints for new mechanics can be turned off in Settings > General.';
-    this.app.persist();
-    this.app.go(new MainMenu(this.app));
+    const { app } = this;
+    app.save.tutorialDone = true;
+    if (skipped) app.save.notice ||= 'Tutorial skipped. Start an Expedition. Hints for new mechanics can be turned off in Settings > General.';
+    app.persist();
+    app.go(skipped || app.save.slots.expedition ? new MainMenu(app) : new HeroSelect(app, 'expedition', true));
   }
 
   /** Kolejny baner odblokowania, gdy poprzedni komunikat zniknął. */
@@ -493,6 +496,8 @@ export class GameScreen implements Screen {
   /** Mapa Ekspedycji między węzłami (zapis pozycji). */
   private openMap(): void {
     this.hints.show('map');
+    // Trudność: dopiero gdy jest co wybrać (drugi poziom odblokowany), bo na pierwszej wyprawie trzy z czterech są zamknięte.
+    if (tierOpen(this.run.expedition!) && (this.run.expedition!.maxTier ?? 3) > 0) this.hints.show('tiers');
     this.map ??= new ExpeditionMapView(this.run, (t) => { this.app.save.exTier = t; this.app.persist(); }, (n) => { this.app.save.exTorment = n; this.app.persist(); }, (text) => { this.showToast(text); this.saveSlot(false); });
     this.overlayReturn = 'map';
     this.state = 'map';
@@ -601,7 +606,6 @@ export class GameScreen implements Screen {
 
   private openPause(): void {
     this.state = 'pause';
-    this.pauseCard = -1;
     this.pauseMenu.sel = 0;
     this.confirmQuit.reset();
   }
@@ -744,7 +748,7 @@ export class GameScreen implements Screen {
     const set = this.app.save.settings;
     this.syncCollection();
     // Dotyk: joystick i przyciski tylko w trakcie rozgrywki (w nakładkach dotyk = klik).
-    // Koniec samouczka: dotyk wszędzie = klik („Tap to continue” także w lewej połowie ekranu).
+    // Koniec samouczka: bez joysticka, dotyk = klik w przycisk podsumowania.
     inp.touchControls = this.state === 'play' && !this.tut?.finished;
     if (!inp.touchControls) inp.stick = null;
     run.shakeEnabled = set.shake;
@@ -817,7 +821,7 @@ export class GameScreen implements Screen {
           if (run.outcomeT <= 0) this.onRunOver();
         } else if (run.outcome === 'victory' && run.outcomeT > 0) {
           // chwila na "Boss pokonany!" zanim pojawią się nagrody
-        } else if (this.openPending()) {
+        } else if (!(this.tut && run.bossKills > 0) && this.openPending()) {
           // Nagroda w środku walki: unik (Spacja / A) i ult (R) nie wybierają karty ani nie zużywają losowania.
           inp.guardCombat(REWARD_GUARD);
         } else if (run.outcome === 'victory') {
@@ -918,11 +922,6 @@ export class GameScreen implements Screen {
         // Build i Umiejętności przewijane (wszystkie karty i pełne opisy).
         if (this.pausePage > 0) this.pauseScroll.update(inp, ...this.pauseArea());
         PAUSE_TABS.forEach((_, i) => { if (inp.pressed('click') && inside(inp.mouse.x, inp.mouse.y, ...this.pauseTab(i)) && this.pausePage !== i) { this.pausePage = i; this.pauseScroll.reset(); sfx.play('select'); } });
-        // Build: klik w kartę pokazuje / chowa jej opis (tylko w widocznej części listy).
-        if (this.pausePage === 1 && inp.pressed('click') && inside(inp.mouse.x, inp.mouse.y, ...this.pauseArea())) {
-          const hit = this.cardRects.findIndex((rc) => inside(inp.mouse.x, inp.mouse.y, ...rc));
-          if (hit >= 0) { this.pauseCard = this.pauseCard === hit ? -1 : hit; sfx.play('select'); }
-        }
         this.pauseMenu.update(inp);
         break;
       case 'end': {
@@ -1048,8 +1047,9 @@ export class GameScreen implements Screen {
     panel(r, PL, 8, PLW, H - 16);
     drawText(g, 'Pauza', PL + PLW / 2, 15, C.yellow, { align: 'center', scale: 2, outline: C.black });
     const where = [this.tut ? 'Tutorial' : ex ? `Akt ${ex.act}, głębia ${run.depth}` : this.mode === 'endless' ? `Endless, głębia ${run.depth}` : `Etap ${run.depth}`, fmtTime(run.totalTime)].join('   ');
-    drawText(g, where, PL + PLW / 2, 36, C.lgray, { align: 'center' });
-    if (run.pactLevel) drawText(g, `Pakt ${run.pactLevel}`, PL + PLW / 2, 47, C.red, { align: 'center' });
+    const pact = run.pactLevel ? tr(`Pakt ${run.pactLevel}`) : '', pw0 = pact ? textWidth(pact) + 8 : 0, ws = Math.min(1, (PLW - 12 - pw0) / textWidth(where)), wx = PL + (PLW - textWidth(where) * ws - pw0) / 2;
+    drawText(g, where, wx, 36, C.lgray, { scale: ws });
+    if (pact) drawText(g, pact, wx + textWidth(where) * ws + 8, 36, C.red);
     this.pauseMenu.render(r);
     {
       const warn = this.tut ? 'Tutorial: giving up ends the tutorial' : `${this.mode === 'expedition' ? 'Ekspedycja' : 'Endless'}: giving up ends the run (essence stays)`;
@@ -1122,53 +1122,39 @@ export class GameScreen implements Screen {
   }
 
   /**
-   * Pauza, zakładka Build: pasywki z poziomami, ekwipunek i wszystkie karty (przewijane). Opis karty, przedmiotu
-   * i pasywki w okienku pod myszą / dotknięciem; kliknięcie w kartę przypina jej opis.
+   * Pauza, zakładka Build: pasywki, ekwipunek i wszystkie karty (przewijane). Pasywka i karta to wiersz z pełnym opisem,
+   * czytelny bez myszy; przedmiot pokazuje opis w okienku pod myszą / dotknięciem.
    */
   private renderPauseBuild(x0: number, colW: number, head: (t: string, y: number) => void): void {
-    const r = this.app.r, g = r.g, run = this.run, area = this.pauseArea(), oy = this.pauseScroll.begin(r, ...area);
-    const tips: [Tip, number, number, number, number][] = [];
+    const r = this.app.r, g = r.g, run = this.run, area = this.pauseArea(), oy = this.pauseScroll.begin(r, ...area), w = colW * 2 + 6;
     let y = 47 - oy;
+    const row = (icon: string, t: Tip) => {
+      const lines = (t.lines ?? []).flatMap(([text, col]) => wrapText(text, (w - 30) / descS()).map((l): [string, number] => [l, col]));
+      const h = Math.max(22, 14 + lines.length * descLH() + 2), tagW = Math.min(110, textWidth(t.tag ?? '') * smallS());
+      r.withAlpha(0.35, () => r.roundRect(x0 - 3, y, w, h, 3, C.black));
+      slot(r, x0, y + 2, 18, t.col);
+      drawSprite(g, icon, x0 + 9, y + 11);
+      drawText(g, t.title, x0 + 23, y + 1, t.col, { scale: Math.min(1, (w - 36 - tagW) / textWidth(t.title)) });
+      if (t.tag) drawText(g, t.tag, x0 + w - 8, y + 2, C.lavender, { align: 'right', scale: tagW / textWidth(t.tag) });
+      lines.forEach(([l, col], i) => drawText(g, l, x0 + 23, y + 13 + i * descLH(), col, DESC));
+      y += h + 3;
+    };
     head('Pasywki', y);
-    if (!run.passives.length) drawText(g, 'No passives yet', x0, y + 12, C.lavender);
-    run.passives.forEach((p, i) => {
-      const cx = x0 + (i % 2) * (colW + 8), py = y + 13 + Math.floor(i / 2) * 22;
-      slot(r, cx, py, 18, p.evo ? C.gold : C.slate);
-      drawSprite(g, passiveIcon(p), cx + 9, py + 9);
-      drawText(g, PASSIVE_BY_ID[p.id].name, cx + 22, py - 1, C.white);
-      drawText(g, `poz. ${p.level}`, cx + 22, py + 9, C.lavender);
-      tips.push([passiveTip(p), cx, py, colW, 20]);
-    });
-    y += 13 + Math.ceil(Math.max(1, run.passives.length) / 2) * 22 + 1;
+    y += 13;
+    for (const p of run.passives) row(passiveIcon(p), passiveTip(p));
+    if (!run.passives.length) { drawText(g, 'No passives yet', x0, y - 1, C.lavender); y += 12; }
     head('Ekwipunek', y);
-    SLOTS.forEach((sl, i) => {
-      const it = run.equipment[sl.id];
-      drawItemSlot(r, it, x0 + i * 22, y + 12, 20, false);
-      if (it) tips.push([itemTip(it), x0 + i * 22, y + 12, 20, 20]);
-    });
-    // Karty: wszystkie, nazwy w dwóch kolumnach (lista przewija się razem z zakładką).
-    y += 38;
+    y += 13;
+    const items = SLOTS.map((sl, i): [Item | null, number, number, number, number] => [run.equipment[sl.id], x0 + i * 22, y, 20, 20]);
+    for (const [it, ix, iy, size] of items) drawItemSlot(r, it, ix, iy, size, false);
+    y += 25;
     head(`Karty (${run.cards.reduce((n, c) => n + c.stacks, 0)})`, y);
-    y += 12;
-    this.cardRects = [];
-    const m = this.app.input.mouse, inArea = inside(m.x, m.y, ...area);
-    let hover = -1;
-    run.cards.forEach((c, i) => {
-      const def = CARD_BY_ID[c.id], cx = x0 + (i % 2) * (colW + 8), cy = y + Math.floor(i / 2) * 11;
-      this.cardRects.push([cx - 1, cy - 1, colW, 11]);
-      if (inArea && hover < 0 && inside(m.x, m.y, cx - 1, cy - 1, colW, 11)) hover = i;
-      if (this.pauseCard === i || (this.pauseCard < 0 && hover === i)) r.withAlpha(0.25, () => r.rect(cx - 2, cy - 1, colW, 11, C.lavender));
-      drawText(g, `${def.name}${c.stacks > 1 ? ' x' + c.stacks : ''}`, cx, cy, def.cursed ? C.hotpink : rarityColor(def.rarity, 0));
-    });
-    y += Math.ceil(run.cards.length / 2) * 11;
-    if (!run.cards.length) { drawText(g, 'Brak kart', x0, y, C.lavender); y += 11; }
-    else { drawText(g, 'Click or point at a card: description', x0, y + 1, C.lavender, { scale: smallS() }); y += 11; }
-    this.pauseScroll.end(r, y + oy - area[1] + 2, ...area);
-    // Opis: karta przypięta kliknięciem albo wskazana; inaczej przedmiot lub pasywka pod kursorem.
-    const idx = this.pauseCard >= 0 && this.pauseCard < run.cards.length ? this.pauseCard : hover;
-    if (idx >= 0) { const rc = this.cardRects[idx]; drawTip(r, cardTip(run.cards[idx]), x0, rc[1], colW * 2 + 8, rc[3], colW * 2 + 8); return; }
-    const t = inArea ? tips.find(([, tx, ty, tw, th]) => inside(m.x, m.y, tx, ty, tw, th)) : undefined;
-    if (t) drawTip(r, t[0], t[1], t[2], t[3], t[4], colW + 40);
+    y += 13;
+    for (const c of run.cards) row(CARD_BY_ID[c.id].icon!, cardTip(c));
+    if (!run.cards.length) { drawText(g, 'Brak kart', x0, y - 1, C.lavender); y += 12; }
+    this.pauseScroll.end(r, y + oy - area[1], ...area);
+    const m = this.app.input.mouse, at = inside(m.x, m.y, ...area) ? items.find(([it, ...box]) => it && inside(m.x, m.y, ...box)) : undefined;
+    if (at) drawTip(r, itemTip(at[0]!), at[1], at[2], at[3], at[4], colW + 40);
   }
 
   /** Zakładka `i` prawej kolumny pauzy: [x, y, szerokość, wysokość]. */
@@ -1184,7 +1170,7 @@ export class GameScreen implements Screen {
     const area = this.pauseArea(), oy = this.pauseScroll.begin(r, ...area);
     let y = drawSkills(r, slots.map((sl) => {
       const a = run.abilities[sl];
-      const cd = sl === 'ult' ? `ładunek ${Math.min(run.ultCharge, run.ultNeed())}/${run.ultNeed()}` : `odnowienie ${abilityMaxCd(run, sl).toFixed(1)} s`;
+      const cd = sl === 'ult' ? `ładunek ${Math.floor(Math.min(run.ultCharge, run.ultNeed()))}/${run.ultNeed()}` : `odnowienie ${abilityMaxCd(run, sl).toFixed(1)} s`;
       return { def: a.def, level: a.level, cd, evo: true };
     }), x0, area[1] + 4 - oy, pw - 22);
     const tw = (pw - 22) / descS();
@@ -1239,25 +1225,36 @@ export class GameScreen implements Screen {
     tiles.forEach(([k, v, col], i) => statTile(r, 12 + i * (tw + 4), 38, tw, 26, k, v, col));
     const modeLine = this.mode === 'endless' ? `Endless: rekord ${fmtTime(heroRecord(this.app.save, this.heroId).bestEndless)}`
       : `Ekspedycja: ukończone węzły ${ex!.cleared}${won ? `, esencja x${BAL.expedition.winEssenceMul}` : ''}`;
-    // Esencja za run (oba tryby) i wyczyny runu (jeśli są).
+    // Linie informacji: przyczyna śmierci, krótkie fakty (po kilka w linii, żeby zostało miejsce na panel) i odblokowania.
+    const facts: InfoSeg[] = [[modeLine, C.lgray], [`+${fmt(this.essence)} essence for: ${run.hero.name}`, C.cyan]];
+    // Odkrycia (0.61): ile punktów do następnej zablokowanej zawartości (data/unlocks.ts grantDiscovery).
+    if (!this.tut && discoveryLeft(this.app.save)) facts.push([`Next discovery: ${this.app.save.discovery ?? 0}/${discoveryCost(this.app.save)}`, C.cyan]);
+    // Odrodzenia (Feniks, Niezłomny, Popiół feniksa): ile zużyto na tej mapie — 0.59, gracz nie zauważył, że Feniks zadziałał wcześniej.
+    if (run.flag('revive') > 0) facts.push([`${tr('Revives used on this map')}: ${run.revivesUsed}/${run.flag('revive')}`, C.orange]);
     const feats = [...new Set(run.featsRun)].map((id) => FEAT_BY_ID[id].name).join(', ');
-    const essence = `+${fmt(this.essence)} essence for: ${run.hero.name}`;
-    const info: [string, number][] = [[modeLine, C.lgray], [essence, C.cyan]];
+    if (feats) facts.push([`Wyczyny: ${feats}`, C.gold]);
+    const info = infoRows(facts);
     // Przyczyna śmierci (0.62, playtest: „nie wiem, co mnie zabiło”): główne źródło z ostatnich HIT_LOG s i śmiertelny cios.
     const k = run.outcome === 'dead' ? run.killedBy : null;
     if (k) {
       const pct = Math.round((100 * k.share) / Math.max(1, k.recent));
-      info.unshift([tr(`Killed by: ${tr(k.src)} (${pct}% of the damage in the last ${HIT_LOG} s, ${k.hits} hits), last hit: ${tr(k.last)} -${fmt(Math.ceil(k.dmg))} HP`), C.salmon]);
+      info.unshift([[tr(`Killed by: ${tr(k.src)} (${pct}% of the damage in the last ${HIT_LOG} s, ${k.hits} hits), last hit: ${tr(k.last)} -${fmt(Math.ceil(k.dmg))} HP`), C.salmon]]);
     }
-    if (feats) info.push([`Wyczyny: ${feats}`, C.gold]);
-    // Odrodzenia (Feniks, Niezłomny, Popiół feniksa): ile zużyto na tej mapie — 0.59, gracz nie zauważył, że Feniks zadziałał wcześniej.
-    if (run.flag('revive') > 0) info.push([`${tr('Revives used on this map')}: ${run.revivesUsed}/${run.flag('revive')}`, C.orange]);
-    for (const t of this.unlockedLines()) info.push([t, C.lime]);
-    // Odkrycia (0.61): ile punktów do następnej zablokowanej zawartości (data/unlocks.ts grantDiscovery).
-    if (!this.tut && discoveryLeft(this.app.save)) info.push([tr(`Next discovery: ${this.app.save.discovery ?? 0}/${discoveryCost(this.app.save)}`), C.cyan]);
-    info.forEach(([t, col], i) => drawText(g, t, W / 2, 69 + i * 10, col, { align: 'center', shadow: C.black }));
+    // Rada pod przyczyną śmierci: wygląd i opis wroga z bestiariusza (tylko wrogowie z wpisem; wpis bossów nie mówi, jak ich unikać).
+    const foe = k && BESTIARY.find((b) => b.id !== 'boss' && ENEMIES[b.id].name === k.src);
+    if (foe) info.splice(1, 0, [[foe.lore, C.white]]);
+    // Rada i propozycja trybu łatwego naraz: odblokowania w jednej linii, żeby panel nie zrobił się za niski.
+    for (const t of this.unlockedLines(foe && this.endMenu.items.length > 3 ? 1 : END_UNLOCK_LINES)) info.push([[t, C.lime]]);
+    let y = 69;
+    info.forEach((row, i) => {
+      // Wiersz z radą jest wyższy, bo stoi w nim obrazek wroga.
+      const tip = foe && i === 1;
+      if (tip) { y += 4; drawSprite(g, `${foe.sprite}@0`, W / 2 - textWidth(foe.lore) / 2 - 13, y + 5); }
+      drawInfoRow(r, row, y);
+      y += tip ? 14 : 10;
+    });
     // Panel zakładek zaczyna się tuż pod liniami informacji (bez pustego pasa, gdy ich nie ma).
-    this.endY = 88 + info.length * 10;
+    this.endY = y + 19;
     // Panel kończy się nad menu (propozycja trybu łatwego przesuwa menu w górę).
     this.endH = Math.min(END_BOTTOM, this.endMenu.y - 4) - this.endY;
     // Zakładki: obrażenia, wykres DPS, karta buildu (Tab / strzałki / klik).
@@ -1280,15 +1277,15 @@ export class GameScreen implements Screen {
   }
 
   /**
-   * Odblokowania runu na ekranie końca: najwyżej END_UNLOCK_LINES linie po całych nazwach, reszta jako „+N more”
+   * Odblokowania runu na ekranie końca: najwyżej `max` linii po całych nazwach, reszta jako „+N more”
    * (pełna lista w zakładce Highlights). Wcześniej jedna linia wychodziła poza ekran z obu stron (playtest 0.62).
    */
-  private unlockedLines(): string[] {
+  private unlockedLines(max: number): string[] {
     if (!this.unlockedRun.length) return [];
     const names = this.unlockedRun.map((u) => tr(u.name)), maxW = W - 24;
     const lines = [`${tr('Unlocked')}:`];
     for (let i = 0; i < names.length; i++) {
-      const last = lines.length === END_UNLOCK_LINES, rest = names.length - i - 1;
+      const last = lines.length === max, rest = names.length - i - 1;
       const cand = `${lines[lines.length - 1]} ${names[i]}${i < names.length - 1 ? ',' : ''}`;
       // W ostatniej linii zostaje miejsce na „+N more” (chyba że to ostatnia nazwa).
       const fits = textWidth(cand) + (last && rest ? textWidth(` ${tr(`+${rest} more`)}`) : 0) <= maxW;
@@ -1392,18 +1389,22 @@ export class GameScreen implements Screen {
    */
   private renderSummary(): void {
     const r = this.app.r, g = r.g, run = this.run, top = this.endY + 4, h = this.endH - 8;
+    // Niski panel (dużo linii informacji, propozycja trybu łatwego): punkty w dwóch kolumnach, wynik obok nagłówka
+    // i pierścienie na tyle małe, żeby kolumny zmieściły się między nimi.
+    const low = h < END_SUMMARY_FULL, pitch = low ? Math.min(10, (h - 14) / 3) : 10, ringR = low ? Math.min(18, h / 2 - 2) : Math.min(32, h / 2 - 5);
     // Lewa część: ocena w pierścieniu (wypełnienie = punkty / 100) i rozbicie punktów.
-    const gr = this.runGrade(), R = Math.max(12, Math.min(32, h / 2 - 5)), gx = END_X + 16 + R, gy = top + h / 2;
-    ring(r, gx, gy, R, 5, gr.score / 100, gr.col);
-    drawText(g, gr.letter, gx, gy - 11, gr.col, { align: 'center', scale: 2, outline: C.black });
-    drawText(g, `${gr.score}/100`, gx, gy + 8, C.lgray, { align: 'center', scale: smallS() });
-    const bx = gx + R + 12, bw = 128;
+    const gr = this.runGrade(), R = ringR, gx = END_X + 16 + R, gy = top + h / 2;
+    ring(r, gx, gy, R, low ? 4 : 5, gr.score / 100, gr.col);
+    drawText(g, gr.letter, gx, gy - (low ? 10 : 11), gr.col, { align: 'center', scale: 2, outline: C.black });
+    const bx = gx + R + 12, bw = low ? 102 : 128, score = `${gr.score}/100`;
+    if (!low) drawText(g, score, gx, gy + 8, C.lgray, { align: 'center', scale: smallS() });
+    else drawText(g, score, bx + textWidth('Run grade') + 6, top + 2, C.white);
     drawText(g, 'Run grade', bx, top + 2, C.lavender);
     gr.parts.forEach(([k, v, max], i) => {
-      const y = top + 14 + i * 10;
-      drawText(g, k, bx, y, C.lgray, { scale: smallS() });
-      bar(r, bx + 52, y + 2, bw - 82, 4, v / max, RAMP.gold);
-      drawText(g, `${v}/${max}`, bx + bw, y, v >= max ? C.yellow : C.white, { align: 'right', scale: smallS() });
+      const x = bx + (low ? Math.floor(i / 3) * (bw + 8) : 0), y = top + 14 + (low ? i % 3 : i) * pitch;
+      drawText(g, k, x, y, C.lgray, { scale: smallS() });
+      bar(r, x + 52, y + 2, bw - 82, 4, v / max, RAMP.gold);
+      drawText(g, `${v}/${max}`, x + bw, y, v >= max ? C.yellow : C.white, { align: 'right', scale: smallS() });
     });
     // Prawa część: trzy koncentryczne pierścienie udziału obrażeń z legendą.
     const ab = run.abilities, names = new Set([ab.q, ab.e, ab.dash, ab.ult].map((a) => a.def.name));
@@ -1412,12 +1413,12 @@ export class GameScreen implements Screen {
     for (const [src, v] of run.dmgBySource) { total += v; if (ROLE_BY_SRC[src]) wpn += v; else if (names.has(src)) abl += v; }
     total ||= 1;
     const groups: [string, number, number][] = [['Weapons', wpn / total, C.gold], ['Abilities and minions', abl / total, C.cyan], ['Effects and reactions', (total - wpn - abl) / total, C.pink]];
-    const Rr = Math.max(14, Math.min(32, h / 2 - 5)), rx = END_X + END_W - 132 - Rr, ry = top + h / 2;
-    groups.forEach(([, f, col], i) => ring(r, rx, ry, Rr - i * 7, 5, f, col));
+    const Rr = ringR, rx = END_X + END_W - 132 - Rr, ry = top + h / 2;
+    groups.forEach(([, f, col], i) => ring(r, rx, ry, Rr - i * (low ? 5 : 7), low ? 4 : 5, f, col));
     const lx = rx + Rr + 10;
     drawText(g, 'Damage share', lx, top + 2, C.lavender);
     groups.forEach(([k, f, col], i) => {
-      const y = top + 16 + i * 12;
+      const y = low ? top + 14 + i * pitch : top + 16 + i * 12;
       r.rect(lx, y + 2, 4, 4, col);
       drawText(g, `${Math.round(f * 100)}%`, lx + 8, y, C.white, { scale: smallS() });
       drawText(g, k, lx + 30, y, C.lgray, { scale: Math.min(smallS(), (END_X + END_W - 8 - lx - 30) / Math.max(1, textWidth(k))) });
@@ -1590,7 +1591,7 @@ const HINT_BOX: Partial<Record<string, HintBox>> = {
   levelup: { x: 118, y: -1, w: 298 },
   cards: { x: 160, y: -1, w: 256 },
   power: { x: 118, y: -1, w: 298 },
-  loot: { x: 3, y: 204, w: 135 },
+  loot: { x: 8, y: 206, w: 300 },
   shop: { x: 6, y: 232, w: 266, up: true },
   anvil: { x: 180, y: 247, w: 296, up: true }, // pasek opisu pod działaniami (ui/anvil.ts INFO_Y)
 };
@@ -1608,6 +1609,26 @@ const END_X = 12, END_W = W - 24, END_BOTTOM = 210;
 /** Ekran końca: najwięcej linii listy odblokowań nad panelem i wysokość panelu, od której kafelki Highlights mają ikony. */
 const END_UNLOCK_LINES = 2;
 const END_TILE_FULL = 64;
+/** Od tej wysokości wnętrza panelu zakładka Summary mieści pięć wierszy oceny jeden pod drugim. */
+const END_SUMMARY_FULL = 63;
+
+/** Fakty ekranu końca: napisy w swoich kolorach obok siebie, wyśrodkowane; kolejna linia dopiero, gdy brakuje miejsca. */
+type InfoSeg = [string, number];
+const INFO_W = W - 24, INFO_GAP = 14;
+function infoRows(segs: InfoSeg[]): InfoSeg[][] {
+  const rows: InfoSeg[][] = [];
+  let w = Infinity;
+  for (const seg of segs) {
+    const sw = textWidth(seg[0]);
+    if (w + INFO_GAP + sw > INFO_W) { rows.push([seg]); w = sw; } else { rows[rows.length - 1].push(seg); w += INFO_GAP + sw; }
+  }
+  return rows;
+}
+function drawInfoRow(r: Renderer, row: InfoSeg[], y: number): void {
+  const total = row.reduce((sum, [t]) => sum + textWidth(t), 0) + (row.length - 1) * INFO_GAP, scale = Math.min(1, INFO_W / total);
+  let x = W / 2 - (total * scale) / 2;
+  for (const [t, col] of row) { drawText(r.g, t, x, y, col, { shadow: C.black, scale }); x += (textWidth(t) + INFO_GAP) * scale; }
+}
 /** Ekran końca przyjmuje wejście po chwili: gracz zwykle jeszcze wciska unik (Spacja / A = też potwierdzenie). */
 const END_DELAY = 0.6;
 /**

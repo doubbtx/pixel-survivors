@@ -476,6 +476,8 @@ export class Menu {
   previewOnTouch = false;
   /** Długa lista: na dotyku wiersze po `TOUCH_ROW` w przewijanym oknie tej wysokości (0 = zwykła lista). */
   viewH = 0;
+  /** Każdy wiersz jako osobny przycisk z ramką (okna z decyzją, których wiersze mają trafić pod palec). */
+  boxed = false;
   private scroll = new Scroll();
   /** Droga palca od dotknięcia przewijanej listy (-1 = palec w górze). */
   private drag = -1;
@@ -569,6 +571,7 @@ export class Menu {
       if (this.tall && (y + h <= this.y || y >= this.y + this.height)) return;
       const on = i === this.sel;
       hovered(x, y, w, h);
+      if (this.boxed) { r.withAlpha(0.9, () => r.roundRect(x, y, w, h, 3, C.navy)); r.roundFrame(x, y, w, h, 3, on ? C.white : UI.border, UI.line * 1.5); }
       if (on) {
         // Podświetlenie co najmniej na wysokość litery z ogonkiem (ę, g, j), też przy gęstych listach.
         const hb = Math.max(h, LINE_H + 2), yb = y - (hb - h) / 2;
@@ -583,7 +586,7 @@ export class Menu {
         return;
       }
       const label = it.left ? `< ${it.label()} >` : it.label();
-      drawText(r.g, label, this.cx, ty, on ? C.white : C.lgray, { align: 'center', shadow: C.black });
+      drawText(r.g, label, this.cx, ty, on ? C.white : C.lgray, { align: 'center', shadow: C.black, scale: Math.min(1, (w - 14) / textWidth(label)) });
     });
   }
 }

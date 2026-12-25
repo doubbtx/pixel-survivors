@@ -120,3 +120,30 @@ Wnioski:
 - Ziarno daje podobne szczęście wszystkim bohaterom, więc jeden zestaw ziaren nie wystarcza do porównania (MISTAKES.md).
 - Powyżej 2500 esencji Rozwój nie zwiększa już szansy na finał w sposób widoczny na 56 próbach.
 - Akt 4 sprawdzał tylko nietykalny bot (czas walk), więc jego trudność dla gracza jest niezmierzona.
+
+# Ekspedycja 0.69: więcej dróg do aktu 3
+
+**Tych liczb nie porównuj z tabelami 0.67 i starszymi.** Od 0.69 modele graczy widzą też ataki po linii i na obszarze (`lanes` w
+`src/dev/players.ts`), więc 0.68 zmierzono od nowa. 7 bohaterów, ziarna 100-107 (Ekspert także 200-207), jedna wyprawa na zapis:
+
+| 0.68 → 0.69 | Wypraw | Przechodzi akt 1 | Przechodzi akt 2 | Kończy akt 3 |
+|---|---:|---:|---:|---:|
+| Ekspert bez Rozwoju | 112 | 82 → 86 | 44 → 56 | 15 → 16 |
+| Ekspert, 2500 esencji | 112 | 107 → 109 | 72 → 82 | 27 → 31 |
+| Niedzielny, 2500 esencji | 56 | 32 → 33 | 4 → 6 | 1 → 0 |
+| Niedzielny, 2500 esencji, w 0.69 z trybem łatwym | 56 | 32 → 51 | 4 → 27 | 1 → 3 |
+
+Wiersze Niedzielnego mierzono przy `actDmg` aktu 3 = 1.0 (zwykły) i 1.4 (łatwy) zamiast 0.6, więc w wydanej wersji akt 3 jest dla niego łagodniejszy.
+Pewny jest wzrost przejść aktu 2 (różnica na 112 parach, 95%: 1 do 22 bez Rozwoju, 1 do 19 z Rozwojem). Różnice w akcie 3 mieszczą się w przypadku.
+
+- **Start:** boss aktu 1 w pierwszej wyprawie, 336 wypraw na wersję (ziarna 300-311, cztery typy graczy): rozstęp między bohaterami spadł
+  z 31 do 17 punktów (Kestra 23% → 38%, Borgun 42%, Takezo 38%, Morwen 54%). Cel to 15 punktów: blisko, nietrafiony.
+- **Kwas Ropuchy** (`leapLife`) trafia o ok. 45% rzadziej i Ropucha wypadła z czołówki zabójców Niedzielnego. Topielec bez zmian: Ekspert obrywa
+  od niego kilka razy rzadziej niż Początkujący, czyli nagradza uniki.
+- **Tryb łatwy** to dla Niedzielnego właściwa droga przez akt 2. Gra proponuje go po dwóch wczesnych porażkach.
+- **Pierwsza wyprawa Eksperta** kończy akt 3 za często: 16 ze 112, cel to najwyżej 2%. Obrażenia aktu 3 tym nie sterują: 0.6, 1.0, 1.4 i 2.0 dały
+  9, 10, 6 i 8 wygranych z 56. Trafienie ma limit 40% maks. HP (`hitCap`). Mocniejszy akt 3 szkodził za to Borgunowi, więc zostało 0.6.
+  Skuteczne ograniczenie wymaga zmiany zasad (np. akt 3 otwierany po pierwszym bossie aktu 2). To decyzja o produkcie.
+- **Kestra nie kończy aktu 3:** wygrane / wejścia w obu próbach Eksperta: Kestra 1/18, Borgun 10/26, Ignara 3/16, Morwen 7/19, Vesper 16/27, Aurel 5/12, Takezo 5/20.
+  Jako jedyna nie ma tarczy, leczenia ani sług.
+- **Akt 4** na śmiertelnych graczach (pierwszy pomiar, przy `actDmg` 1.4): z 10 wejść Eksperta 7 ukończonych, boss 13-70 s.

@@ -26,6 +26,13 @@ const B = ',new M.MainMenu(s.app)';
 const R = 'const s=window.__screen(),r=s.run;';
 /** Rozwój wszystkich bohaterów: poziomy kolejnych wierszy każdej gałęzi i esencja. */
 const META = (levels, essence) => `(async()=>{const T=await import('/src/data/meta.ts'),m=window.__screen().app.save.meta;for(const id in T.HERO_TREES){const h=T.heroMeta(m,id),at={};h.essence=${essence};h.total=54321;h.nodes={};for(const n of T.HERO_TREES[id]){const i=at[n.branch]=(at[n.branch]??-1)+1;h.nodes[n.id]=Math.min(n.max,${levels}[i]);}}})()`;
+/** Kolekcja: co siódma karta i część reszty nieodkryte, komplet banów, zabójstwa i wyczyny na różnych progach. */
+const COLL = `(async()=>{const I=(m)=>import('/src/data/'+m+'.ts'),s=window.__screen().app.save,ids=(l,f)=>l.filter(f).map((x)=>x.id);
+const C=(await I('cards')).CARDS,U=(await I('items')).UNIQUES,X=(await I('secrets')).SECRETS,E=(await I('bestiary')).BESTIARY,A=(await I('achievements')).ACHIEVEMENTS,F=(await I('feats')).FEATS,{BAL}=await I('balance');
+s.collection.seen=ids(C,(_,i)=>i%7);s.collection.banned=s.collection.seen.slice(-BAL.cardBanSlots);s.collection.picks=Object.fromEntries(s.collection.seen.map((id)=>[id,1234]));s.collection.uniques=ids(U,(_,i)=>i%3);s.collection.secrets=ids(X,(_,i)=>i%3);
+s.achievements=ids(A,(_,i)=>i%3);s.bestiary=Object.fromEntries(E.map((b,i)=>[b.id,i%5?b.legend:3]));s.feats=Object.fromEntries(ids(F,(_,i)=>i%2).map((id)=>[id,123]));})()`;
+/** Kolekcja: zaznacza kartę z danym polem (bohatera, z osiągnięcia, przeklętą) - pod kartą jest wtedy najwięcej dopisków. */
+const CARD = (field) => `(async()=>{const s=window.__screen(),C=(await import('/src/data/cards.ts')).CARDS,O={silver:0,gold:1,prism:2},L=[...C].sort((a,b)=>O[a.rarity]-O[b.rarity]||Number(!!a.hero)-Number(!!b.hero));s.sel=L.findIndex((c)=>c['${field}']);})()`;
 const right = (prefix, n) => Array.from({ length: n }, (_, i) => ({ k: 'ArrowRight', w: 300, chk: `${prefix}${i + 2}` }));
 
 const MENU = [
@@ -38,7 +45,11 @@ const MENU = [
   go('meta', 'MetaScreen', B), { chk: 'meta_new' }, { js: META('[0,0,0,0,0]', 25), chk: 'meta_first' }, { js: META('[5,3,2,1,0]', 100) },
   ...Array.from({ length: 7 }, (_, h) => [...(h ? [{ k: 'KeyE', w: 100 }] : []), ...Array.from({ length: 5 }, (_, b) => ({ k: 'ArrowRight', w: 100, chk: `meta${h + 1}_${b + 1}` }))]).flat(),
   { js: META('[5,5,5,5,1]', 123456) }, { k: 'ArrowDown', w: 100, chk: 'meta_full' },
+  // Kolekcja: nowy gracz, potem wszystkie zakładki z prawie pełnym zapisem (część rzeczy nieodkryta) i najdłuższe opisy pod kartą.
   go('collection', 'CollectionScreen', B), { chk: 'collection' }, { k: 'Tab', w: 400, chk: 'arsenal' },
+  { js: COLL }, go('collection', 'CollectionScreen', B), { chk: 'coll_cards' }, { k: 'KeyB', w: 100, chk: 'coll_limit' },
+  ...['arsenal', 'uniques', 'secrets', 'bestiary', 'achievements', 'feats'].map((t) => ({ k: 'Tab', w: 300, chk: `coll_${t}` })), { k: 'Tab', w: 200 },
+  ...['hero', 'unlock', 'cursed'].map((f) => ({ js: CARD(f), wait: 200, chk: `coll_card_${f}` })),
   go('codex', 'CodexScreen', B), { chk: 'codex1' }, ...right('codex', 4),
   go('menus', 'RecordsScreen'), { chk: 'records' },
   go('help', 'HelpScreen', B), { chk: 'help1' }, ...right('help', 8),
@@ -57,14 +68,16 @@ const GAME = [
   { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 }, { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 }, { k: 'F6', w: 500 }, { k: 'Digit1', w: 300 },
   // Od tego miejsca bez przypadkowych awansów i łupu (przesuwały kolejność okien); "on" pilnuje, że sprawdzany jest właściwy ekran.
   { js: `(()=>{${R}r.xp=0;r.xpNext=1e12;r.pendingLevels=0;r.pendingLoot.length=0;s.state='play';r.pendingLoot.push(r.rollLoot('boss'));})()` }, { k: 'KeyD', w: 900, chk: 'loot', on: 'loot' }, { k: 'Enter', w: 500 },
-  { js: `(()=>{${R}for(let i=0;i<4;i++)r.pendingLoot.push(r.rollLoot('boss'));})()` }, { k: 'KeyD', w: 900, chk: 'loot2', on: 'loot' },
+  { js: `(()=>{${R}for(let i=0;i<4;i++){let l;do l=r.rollLoot('boss');while(l.item.unique||l.item.super||l.item.rarity>3);r.pendingLoot.push(l);}})()` }, { k: 'KeyD', w: 900, chk: 'loot2', on: 'loot', ok: 's.loot.menu.lineH>=24&&s.loot.menu.items.length>3' },
   { k: 'ArrowDown', w: 150 }, { k: 'Enter', w: 500, chk: 'loot3' }, { k: 'ArrowDown', w: 150 }, { k: 'Enter', w: 500, chk: 'loot4' }, { k: 'Enter', w: 500 }, { k: 'Enter', w: 500 },
   // Seria łupu przy auto-ekwipunku: zwykłe i magiczne przedmioty od razu do plecaka, jeden komunikat (game-screen batchLoot).
   { js: `(()=>{${R}s.app.save.settings.autoEquip=true;for(let i=0;i<3;i++){const l=r.rollLoot('elite');l.item.rarity=1;delete l.item.super;delete l.item.unique;r.pendingLoot.push(l);}})()`, wait: 400, chk: 'loot_batch' },
   // Najdłuższy komunikat w grze: dwie linie obok „Nowy przedmiot” (losowe nazwy trafiały na to raz na kilkanaście testów).
   { js: `(()=>{${R}s.showToast(s.toast+', '+s.toast,1.2);})()`, wait: 200, chk: 'loot_batch2' },
-  // Mniejsze maks. HP po zmianie ekwipunku ucina nadmiar życia: to nie oberwanie, więc bez „-N” pod paskiem (wchodziło na wiersz „Kombo”).
-  { js: `(()=>{${R}s._hp=r.stats.maxHp;r.player.hp=r.stats.maxHp=9999;})()`, wait: 300 }, { js: `(()=>{${R}r.combo=234;r.player.hp=r.stats.maxHp=s._hp;})()`, wait: 150, chk: 'less_max_hp', on: 'play' },
+  // Trafienie w trakcie kombo: „-N” pod wierszem „Kombo”.
+  { js: `(()=>{${R}s._hp=r.stats.maxHp;r.player.hp=r.stats.maxHp=9999;})()`, wait: 300 }, { js: `(()=>{${R}r.combo=234;r.player.hp=9000;})()`, wait: 60, chk: 'hit_combo', on: 'play', has: '^-[\\d.,]+K?$' },
+  // Mniejsze maks. HP po zmianie ekwipunku ucina nadmiar życia: to nie oberwanie, więc bez „-N” (wrogowie i pociski znikają, żeby nikt nie trafił naprawdę).
+  { js: `(()=>{${R}for(const e of r.enemies.items)e.dead=true;r.player.hp=r.stats.maxHp=9999;})()`, wait: 1200 }, { js: `(()=>{${R}for(const e of r.enemies.items)e.dead=true;r.combo=234;r.player.hp=r.stats.maxHp=s._hp;})()`, wait: 80, chk: 'less_max_hp', on: 'play', no: '^-[\\d.,]+K?$' },
   { js: `(()=>{${R}s.app.save.settings.autoEquip=false;})()` },
   { js: `(()=>{${R}r.pendingLoot.length=0;s.state='play';r.pendingCards.push('boss');})()` }, { k: 'KeyD', w: 1200, chk: 'cards', on: 'cards' },
   // Najdłuższe treści: przeklęta karta, posiadane kopie i nowe progi synergii z długimi premiami.
@@ -77,7 +90,10 @@ const GAME = [
   { js: `(()=>{${R}r.relics=['warhorn','turncoat','pilgrim'];s.rewardTotal=14;s.rewardDone=3;})()` }, { k: 'Digit1', w: 600, chk: 'relic_swap', on: 'relic' }, { k: 'Escape', w: 500 },
   { k: 'KeyI', w: 700, chk: 'inventory', on: 'inventory' }, { k: 'ArrowRight ArrowRight', w: 300, chk: 'inventory2' }, { k: 'Escape', w: 600 },
   { k: 'KeyC', w: 700, chk: 'build', on: 'build' }, { k: 'ArrowDown', w: 300, chk: 'build2' }, { k: 'Tab', w: 500, chk: 'build_elements' }, { k: 'Escape', w: 600 }, { k: 'Escape', w: 600 },
-  { js: `(()=>{${R}s.openPause&&s.openPause();})()`, wait: 600, chk: 'pause1', on: 'pause' }, { k: 'ArrowRight', w: 400, chk: 'pause2' }, { k: 'ArrowRight', w: 400, chk: 'pause3' },
+  { js: `(()=>{${R}r.ultCharge=34.54999999999996;s.openPause&&s.openPause();})()`, wait: 600, chk: 'pause1', on: 'pause' }, { k: 'ArrowRight', w: 400, chk: 'pause2' }, { k: 'ArrowRight', w: 400, chk: 'pause3' },
+  // Pauza z długim runem: komplet Paktów, 16 kart i komplet pasywek, góra i dół listy.
+  { js: `(async()=>{${R}const C=(await import('/src/data/cards.ts')).CARDS,P=(await import('/src/data/passives.ts')).PASSIVES;const K=(await import('/src/data/pacts.ts')).PACTS;s._keep=[r.cards,r.passives,r.pacts,r.totalTime];r.cards=[...C].sort((a,b)=>b.desc.length-a.desc.length).slice(0,16).map((c,i)=>({id:c.id,stacks:1+i%3}));r.passives=P.slice(0,6).map((p,i)=>({...r.passives[0],id:p.id,level:5,evo:i%2>0}));r.pacts=Object.fromEntries(K.map((k)=>[k.id,k.max]));r.totalTime=5999;})()`, wait: 300, k: 'ArrowLeft', chk: 'pause_full' },
+  { js: `window.__screen().pauseScroll.y=9999`, wait: 200, chk: 'pause_full_end' }, { js: `(()=>{${R}[r.cards,r.passives,r.pacts,r.totalTime]=s._keep;})()` },
   { k: 'ArrowDown ArrowDown ArrowDown', w: 200 }, { k: 'Enter', w: 700, chk: 'synergies', on: 'synergies' }, { k: 'Escape', w: 600 },
   { js: `(async()=>{${R}const m=await import('/src/data/shop.ts');r.gold=5000;r.shop=m.rollShop(r,r.depth);s.openShop('map');})()`, wait: 900, chk: 'shop', on: 'shop' },
   { k: 'ArrowRight', w: 300, chk: 'shop2' }, { k: 'ArrowDown ArrowDown', w: 300, chk: 'shop3' },
@@ -90,6 +106,17 @@ const GAME = [
   { k: 'ArrowDown Enter', w: 450, chk: 'anvil_move' }, { k: 'ArrowDown', w: 400, chk: 'anvil_move_to' }, { k: 'Escape Escape', w: 450 },
   { js: `(()=>{${R}s.anvil.reveal(1);})()`, wait: 300, chk: 'anvil_cracked' }, { k: 'KeyB', w: 500, chk: 'anvil_workshop' },
   { js: `(()=>{${R}s.state='play';for(const h of Object.values(s.app.save.meta.heroes))h.essence=99999;r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Strażnik skarbca',share:2679,last:'Strażnik skarbca',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Strażnik skarbca',4321],['Shattered Knight',900],['Kultysta',500],['Bombardment',300],['Kolce',12]]);})()`, wait: 2500, chk: 'end1', on: 'end' }, ...right('end', 5),
+  // Druga wczesna porażka z rzędu w Ekspedycji: propozycja trybu łatwego skraca panel, a linii informacji jest
+  // najwięcej (najdłuższa rada z bestiariusza, odrodzenia, wyczyny, odblokowania).
+  { js: `(async()=>{const {GameScreen:G}=await import('/src/ui/game-screen.ts'),a=window.__screen().app;a.save.earlyDeaths=1;a.save.unlocks=[];a.save.seenHints=[];a.go(new G(a,'morwen','expedition'));})()`, wait: 900 },
+  // Pierwsza mapa nowego gracza (trudność zablokowana): z podpowiedzią (hints=1) opis zaznaczonej mapy razem z nagrodą mieści się bez przewijania.
+  { js: `(async()=>{${R}const {MAP_BONUSES:B}=await import('/src/data/expedition.ts'),row=r.expedition.map[0],n=row.find((x)=>x);for(let i=0;i<4;i++)row[i]??={...n};n.bonus=B.reduce((a,b)=>b.desc.length>a.desc.length?b:a).id;s.map.sel=0;})()`, wait: 300, chk: 'map_first', on: 'map', ok: 's.map.modScroll.max<=0' },
+  { js: `(()=>{${R}s.state='play';r.addCard('p_phoenix');r.featsRun=['massacre','combo','speedboss'];r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Shattered Knight',share:2679,last:'Shattered Knight',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Shattered Knight',4321],['Kolce',12]]);r.dmgBySource=new Map([['Strzała',900],['Salwa',300],['Burza',100]]);})()`, wait: 2500 },
+  { js: `(async()=>{${R}s.unlockedRun=(await import('/src/data/unlocks.ts')).UNLOCKS.slice(0,30);})()`, wait: 200, chk: 'end_easy1', on: 'end', has: 'Easy mode|tryb łatwy' }, { js: '0', chk: 'end_easy_tip', has: 'broken mirror|pękniętym lustrze' }, ...right('end_easy', 5),
+  // Samouczek: najdłuższe kroki (unik, łup) i podsumowanie po bossie.
+  { js: `(async()=>{const {GameScreen:G}=await import('/src/ui/game-screen.ts'),a=window.__screen().app;a.go(new G(a,'kestra','endless',undefined,true));})()`, wait: 900 },
+  { js: `(()=>{${R}s.tut.step=3;s.tut.next(r);})()`, wait: 300, chk: 'tut_dodge', on: 'play' }, { js: `(()=>{${R}s.tut.step=5;s.tut.next(r);})()`, wait: 300, chk: 'tut_loot', on: 'play' },
+  { js: `(()=>{${R}for(const p of r.pickups.items)p.dead=true;r.pendingLoot.length=0;s.state='play';s.tut.step=7;s.tut.next(r);})()`, wait: 2200, chk: 'tut_end', on: 'play', has: 'Tutorial complete|Samouczek ukończony' },
 ];
 
 const PATCH = () => {
@@ -141,6 +168,14 @@ async function run(lang, name, steps, report, errs, misses) {
     }));
   }, { lang, ...args });
   await p.reload(); await p.waitForTimeout(1500);
+  // Słowa, które słowniki znają tylko z drugiego języka. `trMisses` widzi polski po polskich literach, więc „Wyrusz” przechodziło.
+  const alien = new Set(await p.evaluate(async (lang) => {
+    const big = (m) => Object.values(m).find((x) => x && typeof x === 'object' && Object.keys(x).length > 100);
+    const pl = big(await import('/src/core/i18n-pl.ts')), en = big(await import('/src/core/i18n-en.ts'));
+    const words = (...a) => new Set(a.flat().join(' ').toLowerCase().match(/[a-ząćęłńóśźż]{3,}/g));
+    const P = words(Object.values(pl), Object.keys(en)), E = words(Object.keys(pl), Object.values(en));
+    return lang === 'en' ? [...P].filter((w) => !E.has(w)) : [...E].filter((w) => !P.has(w));
+  }, lang));
   const tag = ['hints', 'small', 'wide', 'touch', 'pad', 'hud'].filter((k) => args[k]).join('-'), dir = `/tmp/layout-shots/${tag ? tag + '-' : ''}${lang}`, ox = args.wide ? (1800 / 3 - 480) / 2 : 0;
   fs.mkdirSync(dir, { recursive: true });
   for (const st of steps) {
@@ -156,6 +191,14 @@ async function run(lang, name, steps, report, errs, misses) {
       const texts = items.filter((x) => x.k === 't'), rects = items.filter((x) => x.k === 'r');
       const issues = [];
       if (st.on) { const at = await p.evaluate(() => window.__screen().state); if (at !== st.on) issues.push(`WRONG SCREEN "${at}" zamiast "${st.on}"`); }
+      // Napis, który musi być (`has`) albo nie może się pojawić (`no`).
+      if (st.ok && !(await p.evaluate(`(()=>{${R}return !!(${st.ok});})()`))) issues.push(`NOT TRUE ${st.ok}`);
+      if (st.has && !texts.some((t) => new RegExp(st.has).test(t.s))) issues.push(`MISSING /${st.has}/`);
+      for (const t of texts) if (st.no && new RegExp(st.no).test(t.s)) issues.push(`UNWANTED "${t.s}"`);
+      // Liczba bez zaokrąglenia („34.54999999999996/120”).
+      for (const t of new Set(texts.map((t) => t.s))) if (/\d\.\d{3}/.test(t)) issues.push(`RAW NUMBER "${t}"`);
+      // Klawisze i przyciski pada w nawiasach („[View]”) są wspólne dla obu języków.
+      for (const t of new Set(texts.map((t) => t.s))) if (!t.startsWith('Language /') && (t.replace(/\[.*?\]/g, '').toLowerCase().match(/[a-ząćęłńóśźż]{3,}/g) ?? []).some((w) => alien.has(w))) issues.push(`LANGUAGE "${t}"`);
       const E = 0.6;
       // unikalne napisy (cień/obrys = ten sam napis przesunięty)
       const uniq = [];

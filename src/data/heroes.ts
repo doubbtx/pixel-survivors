@@ -136,7 +136,7 @@ export function describeAbilityLevel(def: AbilityDef): string {
 export const HEROES: HeroDef[] = [
   {
     id: 'kestra', name: 'Kestra', role: 'Strzelec', sprite: 'kestra', color: C.lime,
-    base: { maxHp: 165, speed: 65, might: 1.18, crit: 0.08, armor: 5, regen: 0.2 },
+    base: { maxHp: 180, speed: 65, might: 1.18, crit: 0.08, armor: 5, regen: 0.2 },
     weapon: 'arrow',
     tags: ['Pociski', 'Krytyk'],
     passive: { name: 'Sokole oko', desc: 'Co 4. strzał z łuku wypuszcza 2 dodatkowe strzały, zawsze krytyczne.', kind: 'nthVolley', value: 4 },
@@ -173,7 +173,7 @@ export const HEROES: HeroDef[] = [
   },
   {
     id: 'borgun', name: 'Borgun', role: 'Wojownik', sprite: 'borgun', color: C.red,
-    base: { maxHp: 145, speed: 52, armor: 3, regen: 0.2 },
+    base: { maxHp: 137, speed: 52, armor: 3, regen: 0.2 },
     weapon: 'axe',
     tags: ['Tarcze', 'Obszar'],
     passive: { name: 'Żelazna wola', desc: 'Kills grant a shield (0.5% HP each, up to 3% HP per second, max 10% HP). It stops growing for 2 s after you get hit.', kind: 'killShield', value: 0.1 },

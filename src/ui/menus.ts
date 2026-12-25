@@ -33,10 +33,9 @@ import { PactScreen } from './pacts';
 
 const PARADE = ['slime', 'boar', 'bat', 'shieldbearer', 'golem', 'kamikaze', 'eye', 'wisp'];
 
-/** Tło menu (eksport: scripts/store.cjs rysuje z niego kapsuły sklepu): nocne niebo z gradientem, gwiazdy, księżyc, dwa pasma wzgórz, przewijany pas łąki i defilada potworów goniących bohaterów. */
-export function menuBackdrop(app: App, t: number): void {
+/** Tło menu (eksport: scripts/store.cjs rysuje z niego kapsuły sklepu): nocne niebo z gradientem, gwiazdy, księżyc, dwa pasma wzgórz, przewijany pas łąki od `groundY` i defilada potworów goniących bohaterów. */
+export function menuBackdrop(app: App, t: number, groundY = H - 58): void {
   const r = app.r, g = r.g;
-  const groundY = H - 58;
   // Szeroki ekran: tło od lewej do prawej krawędzi okna (L..R), interfejs zostaje na środku.
   const L = -OX, R = W + OX;
   const sky = g.createLinearGradient(0, 0, 0, groundY);
@@ -161,7 +160,7 @@ export class MainMenu implements Screen {
       { label: () => 'Rekordy', act: () => app.go(new RecordsScreen(app)) },
       { label: () => 'Pomoc', act: () => app.go(new HelpScreen(app, this)) },
       { label: () => 'Ustawienia', act: () => app.go(new SettingsScreen(app, this)) },
-    ], MENU_X + MENU_W / 2, 66, MENU_W - 12, 15, { 2: 10, 6: 10 });
+    ], MENU_X + MENU_W / 2, 64, MENU_W - 12, 18, { 2: 9, 6: 9 });
     music.setMood(MENU_MOOD);
   }
 
@@ -177,7 +176,7 @@ export class MainMenu implements Screen {
   }
 
   render(): void {
-    menuBackdrop(this.app, this.t);
+    menuBackdrop(this.app, this.t, 48 + MENU_H + 1);
     const r = this.app.r, g = r.g, m = this.menu;
     // Logo: ciepła poświata, cień, obrys i pionowy gradient (żółty → złoty → pomarańczowy) przez przycinanie pasami.
     const lw = textWidth('Pixel Survivors') * 3;
@@ -276,7 +275,7 @@ export class MainMenu implements Screen {
 }
 
 /** Menu główne: lewy panel z pozycjami (grupy: od indeksu) i ikony pozycji w panelu opisu. */
-const MENU_X = 18, MENU_W = 196, MENU_H = 166;
+const MENU_X = 18, MENU_W = 196, MENU_H = 180;
 const MENU_GROUPS: [string, number][] = [['Play', 0], ['Progress', 2], ['Other', 6]];
 const MENU_ICON = ['ex_boss', 'ic_orbit_evo', 'syn_all', 'ex_chest', 'ic_bolt_evo', 'cd_gold', 'tag:Umiejętności', 'ex_anvil'];
 
@@ -330,7 +329,7 @@ export class SlotScreen implements Screen {
     ] : [
       { label: () => SLOT_NEW[mode], act: () => app.go(new HeroSelect(app, mode)) },
       { label: () => 'Wstecz', act: () => app.go(new MainMenu(app)) },
-    ], 124, run ? 196 : this.panelH() + 50, 220);
+    ], 124, run ? 196 : this.panelH() + 50, 220, 22);
   }
 
   /** Wysokość panelu po lewej: zapisany run albo opis zasad (wtedy menu tuż pod nim, bez pustego pola). */
@@ -429,10 +428,17 @@ export class HeroSelect implements Screen {
   private moreAt: [number, number, number, number] = [-99, -99, 0, 0];
   /** Górna krawędź siatki umiejętności na stronie ogólnej (klik otwiera stronę umiejętności). */
   private skillsAt = -99;
+  /** Czas (s), przez który ekran pomija kliknięcia: dotyk z poprzedniego ekranu (joystick) nie wybiera bohatera. */
+  private lock = 0.4;
 
-  constructor(private readonly app: App, private readonly mode: Mode) {
+  /** `fromTutorial`: wejście prosto z samouczka, Wstecz prowadzi do menu głównego zamiast na ekran zapisu. */
+  constructor(private readonly app: App, private readonly mode: Mode, private readonly fromTutorial = false) {
     // Kursor na ostatnio wybranym bohaterze.
     this.sel = Math.max(0, HEROES.findIndex((h) => h.id === app.save.lastHero));
+  }
+
+  private back(): void {
+    this.app.go(this.fromTutorial ? new MainMenu(this.app) : new SlotScreen(this.app, this.mode));
   }
 
   private start(): void {
@@ -443,26 +449,27 @@ export class HeroSelect implements Screen {
     this.app.go(new GameScreen(this.app, HEROES[this.sel].id, this.mode));
   }
 
-  update(): void {
+  update(dt: number): void {
     const inp = this.app.input;
     const n = HEROES.length;
+    this.lock -= dt;
     this.scroll.update(inp, ...DET_AREA);
     if (inp.pressed('up')) { this.sel = (this.sel - 1 + n) % n; sfx.play('select'); }
     if (inp.pressed('down')) { this.sel = (this.sel + 1) % n; sfx.play('select'); }
     if (inp.pressed('left') || inp.pressed('right')) { this.page = (this.page + (inp.pressed('left') ? TABS.length - 1 : 1)) % TABS.length; sfx.play('select'); }
     if (inp.pressed('confirm')) this.start();
-    if (inp.pressed('back')) this.app.go(new SlotScreen(this.app, this.mode));
+    if (inp.pressed('back')) this.back();
     if (inp.pressed('inventory') && unlocked(this.app.save, 'pacts')) { this.app.go(new PactScreen(this.app, this)); return; }
     if (inp.pressed('skip')) this.cycleSkin();
     if (inp.pressed('reroll')) this.toggleUlt();
-    if (inp.pressed('click')) {
+    if (inp.pressed('click') && this.lock <= 0) {
       const { x, y } = inp.mouse;
       if (inside(x, y, LIST_X, this.pactY(), LIST_W, 18) && unlocked(this.app.save, 'pacts')) { this.app.go(new PactScreen(this.app, this)); return; }
       for (let i = 0; i < TABS.length; i++) if (inside(x, y, ...tabRect(TAB_X, TAB_Y, TAB_TW, TAB_H, TABS.length, i))) { this.page = i; sfx.play('select'); return; }
       if (inside(x, y, ...this.moreAt)) { this.page = 2; sfx.play('select'); return; }
       if (this.page === 0 && inside(x, y, DET_X + 8, this.skillsAt, DET_W - 16, 40)) { this.page = 1; sfx.play('select'); return; }
       if (inside(x, y, W - 12 - START_W, BTN_Y, START_W, BTN_H)) { this.start(); return; }
-      if (inside(x, y, LIST_X, BTN_Y, BACK_W, BTN_H)) { this.app.go(new SlotScreen(this.app, this.mode)); return; }
+      if (inside(x, y, LIST_X, BTN_Y, BACK_W, BTN_H)) { this.back(); return; }
       if (HEROES[this.sel].altUlt && inside(x, y, ULT_X, BTN_Y, ULT_W, BTN_H)) { this.toggleUlt(); return; }
       if (this.skinAt && inside(x, y, ...this.skinAt)) { this.cycleSkin(); return; }
       HEROES.forEach((_, i) => {

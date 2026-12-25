@@ -522,7 +522,7 @@ function updateBiomeEnemy(run: Run, e: Enemy, dt: number, dist: number, nx: numb
         e.z = Math.sin(k * Math.PI) * B.leapHeight;
         if (e.dashT <= 0) {
           e.z = 0;
-          fireVolley(run, e.x, e.y, { shape: 'ring', count: B.leapRing, speed: 55, sprite: 'eb_cyan' }, rng.range(0, TAU), dmg);
+          fireVolley(run, e.x, e.y, { shape: 'ring', count: B.leapRing, speed: 55, life: B.leapLife, sprite: 'eb_cyan' }, rng.range(0, TAU), dmg);
           run.burst(e.x, e.y + 3, C.dgreen, 8, 40);
           run.addShake(0.8);
         }
