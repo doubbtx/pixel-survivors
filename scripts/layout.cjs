@@ -58,6 +58,12 @@ const MENU = [
   go('pacts', 'PactScreen', B), { chk: 'pacts' },
   // Nowości dwóch ostatnich wersji (zapis testowy „widział” wszystkie, więc ekran był pusty); klawisz = druga strona, jeśli jest.
   { js: `(()=>{window.__screen().app.save.seenVersion='0.1';})()` }, go('whats-new', 'WhatsNewScreen'), { chk: 'whats_new' }, { k: 'ArrowDown', w: 500, chk: 'whats_new2' },
+  // Nowy gracz: ostrzeżenie o błyskach, menu i wybór bohatera z zablokowanymi bohaterami i trybem (zapis testowy ma odblokowane wszystko).
+  { js: `(()=>{Object.assign(window.__screen().app.save,{unlocks:[],achievements:[],records:{}});})()` },
+  go('flash-warning', 'FlashWarningScreen', ',()=>s'), { chk: 'new_flash', ok: 's.menu.lineH>=22' },
+  go('menus', 'MainMenu'), { chk: 'new_main' }, { k: 'ArrowDown', w: 200, chk: 'new_main_endless' },
+  go('menus', 'HeroSelect', ",'expedition'"), { chk: 'new_hero1', has: 'Locked|Zablokowan' },
+  ...Array.from({ length: 6 }, (_, i) => ({ k: 'ArrowDown', w: 200, chk: `new_hero${i + 2}` })),
 ];
 
 const GAME = [
