@@ -18,6 +18,16 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.76',
+    lines: [
+      "The path you choose now matters: every stop on the map leaves a sign of its road: Battle, Riches, Peace or Trail.",
+      "When the act boss falls, the road with the most signs gives you a bonus for the rest of the Expedition. 3 signs make it stronger.",
+      "The bar under the map shows your signs. Point at a road to see what it gives and which stops lead to it.",
+      "Road bonuses replace the old random map bonuses.",
+      "Dungeons are longer: more enemies, and the faster you clear the waves, the tougher the guard. The first map of act 3 is a bit gentler.",
+    ],
+  },
+  {
     version: '0.75',
     lines: [
       "Every hero has a new goal: Full Power. Defeat the act 2 boss with a hero, and from the next Expedition they fight in a completely different way.",

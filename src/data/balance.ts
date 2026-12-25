@@ -590,6 +590,19 @@ export const BAL = {
    */
   procs: { view: 10, gap: 1, explode: 0.15, explodeR: 18, synFire: 0.15, synFireChance: 0.1, pyre: 0.25, nova: { every: 50, pct: 0.1, boss: 0.03, r: 60 } },
   /** Ekspedycja (data/expedition.ts): 3 akty map z węzłami. */
+  /**
+   * Znaki drogi (0.76, data/road.ts): od `strong` znaków jednej drogi w akcie bonus dostaje dwa poziomy zamiast jednego, najwyżej `max`.
+   * Tablice wg poziomu bonusu. `essence`: w ostatnim akcie tyle więcej esencji za znak najmocniejszej drogi (przy wygranej).
+   * Walka jest na mapie najrzadsza (17% węzłów, Szlak 32%), więc daje najwięcej.
+   */
+  road: {
+    strong: 3, max: 3, essence: 0.05,
+    battle: { time: [6, 8, 10], might: [0.5, 0.75, 1], atkSpeed: [0.25, 0.35, 0.5], elites: [0.25, 0.5, 0.75] },
+    riches: { cut: [0.2, 0.35, 0.5], slimes: [2, 3, 4] },
+    /** `near`: odległość pierwszej kapliczki od gracza, `first`: po tylu sekundach. */
+    peace: { rate: [0.5, 1, 2], time: [30, 40, 50], near: [45, 80] as const, first: 1 },
+    trail: { rerolls: [1, 2, 3] },
+  },
   expedition: {
     acts: 3,
     /** Rzędy mapy aktu (ostatni = boss) i kolumny. */
@@ -635,8 +648,6 @@ export const BAL = {
     eliteChestEvery: 2,
     /** Mapa elit i Zasadzka: karta co N-ta elita (0.62, weteran: ok. 8 ofert kart na jednej mapie elit; plus karta za mapę). */
     eliteCardEvery: 2,
-    /** Szansa, że mapa nie ma bonusu. */
-    noBonusChance: 0.35,
     /** Nagroda modyfikatorów: punkt ilości łupu (%) daje tyle szczęścia przedmiotów (× ułamek) i esencji (× ułamek). */
     rewardLuck: 1,
     rewardEssence: 0.15,

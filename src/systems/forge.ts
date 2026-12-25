@@ -1,6 +1,7 @@
 import { rng } from '../core/rng';
 import { C } from '../core/palette';
 import { BAL } from '../data/balance';
+import { roadPrice } from '../data/road';
 import { FORGE_STEPS, MATERIALS, MAT_BY_ID, SCROLLS, SCROLL_BY_ID, AWAKENINGS, type AwakenDef, type CraftDef, type ForgeStep, type MatId, type ScrollId } from '../data/forge';
 import { upgradeItem, downgradeItem, addForgeAffix, empowerSuper, BASE_BY_ID, type Item } from '../data/items';
 import type { Enemy } from '../entities/types';
@@ -172,7 +173,7 @@ export function craftChance(run: Run, c: CraftDef): number {
 }
 
 export function craftGold(run: Run, c: CraftDef): number {
-  return Math.round(c.gold * BAL.shopScale(run.depth));
+  return Math.round(c.gold * BAL.shopScale(run.depth) * roadPrice(run.expedition));
 }
 
 /** Czego brakuje do przepisu (null = można). */

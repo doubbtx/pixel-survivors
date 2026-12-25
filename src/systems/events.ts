@@ -2,6 +2,7 @@ import { rng } from '../core/rng';
 import { sfx } from '../core/audio';
 import { C } from '../core/palette';
 import { BAL } from '../data/balance';
+import { roadLevel } from '../data/road';
 import { rollItem, rollUnique } from '../data/items';
 import { BIOME_MINIBOSS } from '../data/enemies';
 import type { Stats } from '../entities/types';
@@ -63,7 +64,8 @@ interface Blessing {
 }
 
 const buff = (run: Run, name: string, stats: Partial<Stats>) => {
-  run.buffs.push({ name, stats, t: BAL.events.buffTime });
+  const peace = roadLevel(run.expedition, 'peace');
+  run.buffs.push({ name, stats, t: peace ? BAL.road.peace.time[peace - 1] : BAL.events.buffTime });
   run.recomputeStats();
 };
 
@@ -228,8 +230,10 @@ export function updateEvents(run: Run, dt: number): void {
     updateMapSecrets(run, dt);
     run.shrineT -= dt;
     if (run.shrineT <= 0) {
+      // Droga Spokoju: pierwsza kapliczka mapy stoi blisko gracza.
+      const [lo, hi] = roadLevel(run.expedition, 'peace') && run.time < BAL.road.peace.first + 1 ? BAL.road.peace.near : [120, 220];
       run.shrineT = E.shrineEvery / (1 + run.flag('shrineRate'));
-      if (run.mapObjects.filter((o) => o.kind === 'shrine').length < E.shrineMax) place(run, 'shrine', 120, 220, E.shrineLife);
+      if (run.mapObjects.filter((o) => o.kind === 'shrine').length < E.shrineMax) place(run, 'shrine', lo, hi, E.shrineLife);
     }
     if (!run.swordRolled && run.time >= E.swordAt) {
       run.swordRolled = true;

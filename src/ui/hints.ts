@@ -27,6 +27,7 @@ export const HINTS = {
   augment: 'Augment (turkusowa karta) zmienia działanie broni, nie tylko liczby.',
   reaction: 'Reakcja żywiołów! Dwa różne żywioły na jednym wrogu dają dodatkowy efekt. Szczegóły w Pomocy.',
   map: 'Pick the next map (click or arrows), then Travel (Enter).',
+  road: 'Stops on the map leave signs (bar below the map). The road with the most signs gives a bonus after the act boss.',
   tiers: 'Keys 1-4: difficulty of the act. More modifiers = bigger rewards.',
   shop: 'Sklep: kup przedmioty i usługi. I otwiera ekwipunek (rozłóż zbędne przedmioty na złoto), K kowadło.',
   anvil: 'Kowadło: Kuźnia ulepsza przedmioty do +15 za złoto i materiały, ale może się nie udać. Przekuwanie kosztuje odłamki.',
@@ -55,7 +56,7 @@ export interface HintBox { x: number; y: number; w: number; up?: boolean }
 const CALM = ['levelup', 'cards', 'map'];
 const HINT_SCREEN: Partial<Record<HintId, string[]>> = {
   levelup: ['levelup'], augment: ['levelup'], fusion: ['levelup'], loot: ['loot'], unique: ['loot'], cards: ['cards'],
-  power: ['power'], map: ['map'], tiers: ['map'], shop: ['shop'], anvil: ['anvil'],
+  power: ['power'], map: ['map'], tiers: ['map'], road: ['map'], shop: ['shop'], anvil: ['anvil'],
   gear: ['loot', 'map'], reaction: CALM, synergy: CALM, secret: CALM,
 };
 const onScreen = (id: HintId, screen: string) => (HINT_SCREEN[id] ?? ['play']).includes(screen);

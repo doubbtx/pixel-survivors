@@ -7,6 +7,7 @@ import type { AimMode, PlayerFx } from '../core/save';
 import { VIEW_W, VIEW_H } from '../core/renderer';
 import { C } from '../core/palette';
 import { BAL } from '../data/balance';
+import { roadFlags, roadLevel } from '../data/road';
 import { HERO_BY_ID, evolveAbility, heroAbilities, type HeroDef, type AbilitySlot } from '../data/heroes';
 import { WEAPON_BY_ID, ROLE_BY_SRC } from '../data/weapons';
 import { PASSIVE_BY_ID } from '../data/passives';
@@ -34,6 +35,7 @@ import { updateWeapons } from '../systems/weapons';
 import { updateScript, resetScript } from '../systems/scripts';
 import { updateSpawner, spawnEnemy } from '../systems/spawner';
 import { situationKill, type Spot } from '../systems/situations';
+import { roadOnElite } from '../systems/road';
 import { updateEnemies, eliteDeathBurst } from '../systems/enemies';
 import { updateProjectiles, updateEnemyBullets } from '../systems/projectiles';
 import { updateZones } from '../systems/zones';
@@ -699,7 +701,8 @@ export class Run {
     this.bossMaxHp = 0;
     this.bossElapsed = 0;
     this.resetMushinWindow();
-    this.shrineT = BAL.events.shrineEvery * 0.5;
+    // Droga Spokoju: kapliczka obok gracza zaraz po starcie mapy (wznowiony poziom już jej nie dostaje, niżej w fromSnapshot).
+    this.shrineT = roadLevel(this.expedition, 'peace') ? BAL.road.peace.first : BAL.events.shrineEvery * 0.5;
     this.portalT = BAL.events.portalEvery;
     this.swordRolled = false;
     this.task = null;
@@ -1030,6 +1033,7 @@ export class Run {
     this.flags = { ...this.meta.flags };
     for (const [k, v] of Object.entries(this.levelInfo?.flags ?? {})) this.flags[k] = (this.flags[k] ?? 0) + v;
     for (const [k, v] of Object.entries(eventFlags(this))) this.flags[k] = (this.flags[k] ?? 0) + v;
+    for (const [k, v] of Object.entries(roadFlags(this.expedition))) this.flags[k] = (this.flags[k] ?? 0) + v;
     for (const p of PACTS) {
       const lvl = Math.min(p.max, this.pacts[p.id] ?? 0);
       for (const [k, v] of Object.entries(p.flags)) if (lvl) this.flags[k] = (this.flags[k] ?? 0) + v * lvl;
@@ -2011,6 +2015,7 @@ export class Run {
       if (!escort && (!counted || this.eliteKills % X.eliteChestEvery === 0)) this.dropChest(e.x, e.y, 'elite');
       for (let i = 0; i < 5; i++) this.spawnPickup(e.x + rng.range(-8, 8), e.y + rng.range(-8, 8), 'coin', 1);
       if (!escort && (!counted || this.eliteKills % X.eliteCardEvery === 0)) this.pendingCards.push('elite');
+      roadOnElite(this);
       if (this.relic('mace')) this.cmdBuffT = Math.max(this.cmdBuffT, BAL.relics.maceTime);
       if (this.relic('chalice')) this.heal(this.stats.maxHp * BAL.relics.chaliceHeal);
     } else if (e.boss) {
@@ -2605,6 +2610,7 @@ export class Run {
     // Przerwany poziom: wznowienie od zapisanego postępu (boss, jeśli był, wraca z zapisanym HP).
     if (s.inProgress && s.stage) {
       run.time = s.stage.time;
+      run.shrineT = BAL.events.shrineEvery * 0.5;
       // Arena zaczyna się po wznowieniu od pierwszej fali.
       if (run.dungeon) run.dungeon.start = run.time;
       run.hpLow = s.stage.hpLow ?? 1;

@@ -1,4 +1,5 @@
 import { BAL } from '../data/balance';
+import { roadPrice } from '../data/road';
 import { RARITIES, rerollAffix, raiseRarity, type Item } from '../data/items';
 import type { Run } from '../game/run';
 
@@ -25,14 +26,14 @@ export function anvilCost(run: Run, op: AnvilOp, it: Item): Cost {
   return { gold: Math.round(base.gold * scale * mul), shards: Math.round(base.shards * mul) };
 }
 
-/** Rabat z ulepszenia kowadła (złoto). */
-const anvilDiscount = (run: Run) => 1 - BAL.anvilUpgrade.discount * (run.anvilLevel - 1);
+/** Rabat z ulepszenia kowadła i z drogi Skarbów (złoto). */
+const anvilDiscount = (run: Run) => (1 - BAL.anvilUpgrade.discount * (run.anvilLevel - 1)) * roadPrice(run.expedition);
 /** Ulepszone kowadło losuje bonus kilka razy i bierze najlepszy wynik (poziom 3: 2 rzuty, 5: 3 rzuty). */
 const anvilRolls = (run: Run) => 1 + Math.floor((run.anvilLevel - 1) / 2);
 
 export function anvilUpgradeCost(run: Run): Cost {
   const U = BAL.anvilUpgrade, l = run.anvilLevel;
-  return { gold: Math.round(U.gold * Math.pow(U.growth, l - 1) * BAL.shopScale(run.depth)), shards: U.shards * l };
+  return { gold: Math.round(U.gold * Math.pow(U.growth, l - 1) * BAL.shopScale(run.depth) * roadPrice(run.expedition)), shards: U.shards * l };
 }
 
 /** Ulepszenie kowadła (na cały run): tańsze operacje, lepsze bonusy, większa szansa na super-bonus. */

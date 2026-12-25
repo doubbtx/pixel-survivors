@@ -119,6 +119,7 @@ const PAGES: { title: string; lines: string[] }[] = [
     lines: [
       'Expedition: a journey across 3 acts with a boss at the end of each. Endless: one level without end, a boss every few minutes.',
       'Expedition maps: before entering you pick the map difficulty (1-4): random risk modifiers for better rewards.',
+      'Roads: every stop on the Expedition map leaves a sign (Battle, Riches, Peace, Trail). After the act boss the road with the most signs gives a bonus until the end of the run.',
       'Progression: essence from Expeditions and Endless (less, based on time) buys nodes in the hero tree. Pink keystones change abilities.',
       'Saving: Endless and Expedition save automatically. Quitting the game resumes the run.',
       'Osiągnięcia: odblokowują nowe karty w ofertach. Bestiariusz: zabijaj wrogów, by poznać opis i zdobyć bonus obrażeń.',

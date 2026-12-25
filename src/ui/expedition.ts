@@ -15,6 +15,8 @@ import { panel, inside, hovered, button, ember, namedLines, drawTip, Scroll } fr
 import { hintHeight, type HintBox } from './hints';
 import { nodeBrief, type BriefLine, type NodeBrief } from './node-brief';
 import { drawPowerGoal } from './fullpower';
+import { drawRoadBar } from './road';
+import { ROAD_BY_ID, roadAfter, roman, type RoadId } from '../data/road';
 import { CHUNK, cellRand, groundChunk, groundBase, groundFrame } from '../gfx/ground';
 import { PROP_KINDS } from '../gfx/world';
 import { tr } from '../core/i18n';
@@ -32,6 +34,8 @@ const GO_BTN = [LIST_X, H - 26, LIST_W, 22] as const;
 const BAG_BTN = [W - 120, 4, 56, 16] as const, MENU_BTN = [W - 60, 4, 56, 16] as const;
 /** Wiersz trudności nad listą (tylko przed pierwszą mapą aktu); obok Udręka pod mapą. */
 const TIER_Y = 26, TIER_W = 76, TIER_H = 16, TOR_X = MAP_X, TOR_Y = H - 21, TOR_W = MAP_W, TOR_H = 17;
+/** Pasek znaków drogi pod mapą (nad Udręką albo celem Pełni mocy, gdy któreś jest na dole). */
+const ROAD_H = 15;
 const tierX = (i: number): number => LIST_X + i * (TIER_W + 4);
 /** Same nazwy (zwinięte wiersze); z premii „+x% łupu, +y% esencji” zostaje łup. */
 const shortNames = (list: BriefLine[]): string => list.map((l) => tr(l.name.startsWith('+') ? l.name.split(',')[0] : l.name)).join(', ');
@@ -68,7 +72,7 @@ export class ExpeditionMapView {
 
   /**
    * `onTier`: gracz zmienił poziom trudności (zapamiętanie na następne wyprawy).
-   * `onChosen`: wybrano bonus obozu albo kapliczki (komunikat, zapis).
+   * `onChosen`: wybrano bonus obozu, kapliczki albo drogi (komunikat, zapis; pusty tekst = sam zapis).
    */
   constructor(private readonly run: Run, private readonly onTier: (tier: number) => void, private readonly onTorment: (n: number) => void, private readonly onChosen: (text: string) => void,
     /** Bohater nie ma jeszcze Pełni mocy: mapa pokazuje ją jako cel. */
@@ -106,6 +110,11 @@ export class ExpeditionMapView {
       // Przeklęta karta (noHeal): obóz nie leczy, komunikat tego nie ukrywa (playtest 0.62: „+50% HP” przy 143/570).
       this.onChosen(this.run.flag('noHeal') > 0 ? `Camp: no healing (cursed), +${X.restMaxHp} max HP. Next map: ${c.name} (${c.desc})`
         : `Camp: +${Math.round(X.restHeal * 100)}% HP, +${X.restMaxHp} max HP. Next map: ${c.name} (${c.desc})`);
+    } else if (offer.kind === 'road') {
+      const id = offer.ids[pick] as RoadId, lvl = roadAfter(ex, id, offer.signs ?? 0);
+      ex.road = { ...ex.road, [id]: lvl };
+      // Bez komunikatu: zasłaniałby wybór trudności nowego aktu, a nowy poziom widać na pasku znaków.
+      this.onChosen('');
     } else {
       const b = EX_BLESSINGS.find((x) => x.id === offer.ids[pick])!;
       ex.blessing = { id: b.id, maps: X.blessingMaps };
@@ -124,8 +133,12 @@ export class ExpeditionMapView {
     return this.goal && ex.act <= 2 && !this.tormentOpen();
   }
 
+  private roadY(): number {
+    return this.tormentOpen() || this.powerGoal() ? TOR_Y - ROAD_H - 3 : H - ROAD_H - 4;
+  }
+
   private pos(row: number, lane: number): [number, number] {
-    const X = BAL.expedition, bottom = this.tormentOpen() || this.powerGoal() ? H - 38 : H - 18;
+    const X = BAL.expedition, bottom = this.roadY() - 16;
     return [MAP_X + 24 + (lane * (MAP_W - 48)) / (X.lanes - 1), bottom - (row * (bottom - 40)) / (X.rows - 1)];
   }
 
@@ -266,6 +279,7 @@ export class ExpeditionMapView {
     this.renderDetails(r);
     this.renderTormentTip(r);
     if (this.powerGoal()) drawPowerGoal(r, this.run, TOR_X, TOR_Y, TOR_W, TOR_H);
+    drawRoadBar(r, this.run.expedition!, MAP_X, this.roadY(), MAP_W, ROAD_H);
   }
 
   /** Nagłówek: gdzie jestem (akt, biom), z czym idę (HP, złoto, premie) i dwa przyciski. */
@@ -409,8 +423,10 @@ export class ExpeditionMapView {
     drawSprite(g, b.icon, x + 14, y + 10);
     const title = this.peek ? `${tr(b.title)} (${tr('preview')})` : tr(b.title), ts = Math.min(1.35, 150 / textWidth(title));
     drawText(g, title, x + 28, y + 10 - 6.5 * ts, on ? C.white : b.col, { scale: ts });
+    const signX = x + 38 + textWidth(title) * ts, sw = b.sign ? 18 : 0;
+    if (b.sign) drawSprite(g, b.sign.road.icon, signX, y + 10, { scale: 0.8 });
     const goal = b.tier ? b.goal : 'No fight';
-    drawText(g, goal, x + w - 8, y + 3.5, b.tier ? C.white : C.lime, { align: 'right', scale: Math.min(1.1, (w - 44 - textWidth(title) * ts) / textWidth(goal)) });
+    drawText(g, goal, x + w - 8, y + 3.5, b.tier ? C.white : C.lime, { align: 'right', scale: Math.min(1.1, (w - 44 - sw - textWidth(title) * ts) / textWidth(goal)) });
     // Etykieta w kolorze, treść od stałej kolumny.
     const LX = x + 8, CX = x + 62, cw = w - 72;
     if (!on) {
@@ -443,6 +459,11 @@ export class ExpeditionMapView {
       ly += Math.max(13, namedLines(r, [...b.risks, ...(b.foes.length ? [{ name: 'Enemies', desc: b.foes.map((e) => tr(e.name)).join(', '), col: C.lavender }] : [])], CX, ly, cw, 11, 1)) + 3;
       drawText(g, 'Reward', LX, ly, C.gold);
       ly += namedLines(r, b.gains, CX, ly, cw, 11, 1);
+    }
+    if (b.sign) {
+      ly += 3;
+      drawText(g, 'Sign', LX, ly, C.lavender);
+      ly += namedLines(r, [b.sign.line], CX, ly, cw, 11, 1);
     }
     this.modScroll.end(r, ly + oy - area[1], ...area);
   }
@@ -484,17 +505,33 @@ export class ExpeditionMapView {
     return out;
   }
 
-  /** Wybór obozu / kapliczki w miejscu listy: wiersze z nazwą i opisem. */
+  /** Opcje wyboru na mapie: obóz, kapliczka albo bonus drogi po akcie (nazwa, opis, ikona). */
+  private offerRows(): { name: string; desc: string; icon?: string; col: number }[] {
+    const ex = this.run.expedition!, offer = ex.offer!;
+    if (offer.kind === 'road') {
+      return offer.ids.map((id) => {
+        const d = ROAD_BY_ID[id as RoadId], lvl = roadAfter(ex, d.id, offer.signs ?? 0);
+        return { name: `${tr(d.name)} ${roman(lvl)}`, desc: d.desc(lvl), icon: d.icon, col: d.color };
+      });
+    }
+    const list = offer.kind === 'rest' ? CAMP_BUFFS : EX_BLESSINGS, col = NODE_INFO[offer.kind].color;
+    return offer.ids.map((id) => ({ ...list.find((x) => x.id === id)!, col }));
+  }
+
+  /** Wybór w miejscu listy: wiersze z nazwą i opisem. */
   private renderOffer(r: Renderer): void {
-    const g = r.g, offer = this.run.expedition!.offer!, rest = offer.kind === 'rest', info = NODE_INFO[offer.kind]
-    const note = rest ? 'Camp: pick a bonus for the next map' : `Shrine: pick a blessing for ${BAL.expedition.blessingMaps} maps`;
-    drawText(g, note, LIST_X + 2, LIST_Y + 2, info.color);
-    offer.ids.forEach((id, i) => {
-      const b = (rest ? CAMP_BUFFS : EX_BLESSINGS).find((x) => x.id === id)!, y = offerY(i), on = i === this.offerSel;
+    const g = r.g, offer = this.run.expedition!.offer!, rows = this.offerRows();
+    const note = offer.kind === 'rest' ? 'Camp: pick a bonus for the next map'
+      : offer.kind === 'shrine' ? `Shrine: pick a blessing for ${BAL.expedition.blessingMaps} maps`
+      : rows.length > 1 ? `A tie, ${offer.signs} signs each: pick your bonus for the rest of the run` : `Your road, ${offer.signs} signs: a bonus for the rest of the run`;
+    drawText(g, note, LIST_X + 2, LIST_Y + 2, offer.kind === 'road' ? C.yellow : NODE_INFO[offer.kind].color);
+    rows.forEach((b, i) => {
+      const y = offerY(i), on = i === this.offerSel, tx = LIST_X + (b.icon ? 30 : 10);
       if (on) ember(r, LIST_X, y, LIST_W, OFFER_H, 4);
       r.roundRect(LIST_X, y, LIST_W, OFFER_H, 4, on ? C.slate : C.navy);
       r.roundFrame(LIST_X, y, LIST_W, OFFER_H, 4, on ? C.white : C.slate, on ? 1.5 : 0.75);
-      drawText(g, `${i + 1}. ${b.name}`, LIST_X + 10, y + 5, on ? C.white : info.color, { scale: 1.35 });
+      if (b.icon) drawSprite(g, b.icon, LIST_X + 16, y + 13, { scale: 1.2 });
+      drawText(g, `${i + 1}. ${tr(b.name)}`, tx, y + 5, on ? C.white : b.col, { scale: 1.35 });
       wrapText(b.desc, LIST_W - 20).slice(0, 3).forEach((l, k) => drawText(g, l, LIST_X + 10, y + 24 + k * 11, C.white));
     });
   }

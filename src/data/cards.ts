@@ -66,7 +66,7 @@ import { spawnTurret } from '../systems/turrets';
  *  healCut         leczenie słabsze o ułamek
  *  bossFoeDmg      +obrażenia bossów zadawane graczowi (ułamek; Udręka), nie mylić z bossDmg gracza
  *  mapLoot / mapGold / mapXp   więcej przedmiotów, złota, doświadczenia
- *  shrineRate / goldSlimeRate  częstsze kapliczki i Złote szlamy
+ *  shrineRate / goldSlimeRate  częstsze kapliczki i Złote szlamy (też bonusy dróg, data/road.ts)
  *  cd.q / cd.e / cd.dash        skrócenie odnowienia danej umiejętności
  *  passive.n / passive.extra / passive.shieldCap   modyfikacje pasywki bohatera
  *  <idUmiejętności>.<parametr>  dodatek do parametru umiejętności (np. k_volley.count)

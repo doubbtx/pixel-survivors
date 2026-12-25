@@ -82,6 +82,11 @@ const GAME = [
   // Nagroda za bossa aktu 2 (Pełnia mocy), po kolei dla każdego bohatera.
   ...['kestra', 'borgun', 'ignara', 'morwen', 'vesper', 'aurel', 'takezo'].map((h) => ({ js: `(async()=>{const s=window.__screen(),{HERO_BY_ID:H}=await import('/src/data/heroes.ts'),{FullPowerView:V}=await import('/src/ui/fullpower.ts');s.fullPower=new V(H.${h},H.${h}.sprite);})()`, wait: 1000, chk: `full_power_${h}`, on: 'map', has: 'next Expedition|następnej Ekspedycji' })),
   { k: 'Enter', w: 400, chk: 'map_back', on: 'map', no: 'next Expedition|następnej Ekspedycji' },
+  // Bonus drogi po akcie: remis trzech dróg z najdłuższymi opisami, potem podpowiedź każdej drogi na pasku znaków.
+  ...[['battle', 'riches', 'peace'], ['trail']].map((ids, i) => ({ js: `(()=>{${R}const ex=r.expedition;ex.road={battle:1,riches:1,peace:1,trail:1};ex.offer={kind:'road',ids:${JSON.stringify(ids)},signs:3};})()`, wait: 300, chk: `map_road${i}`, on: 'map', has: 'III' })),
+  { k: 'Enter', w: 300, chk: 'map_road_got', on: 'map', ok: 'r.expedition.road.trail===3&&!r.expedition.offer' },
+  ...[0, 1, 2, 3].map((i) => ({ js: `(()=>{${R}r.expedition.road={battle:2,riches:2,peace:2,trail:2};})()`, m: [22 + i * 37, 239], wait: 200, chk: `map_road_tip${i}`, on: 'map', has: 'You have|Masz' })),
+  { js: `(()=>{${R}delete r.expedition.road;})()`, m: [300, 262], wait: 200 },
   { k: 'Enter', w: 3000, js: `(()=>{${R}r.player.hp=1e6;r.stats.maxHp=1e6;})()`, chk: 'play' },
   { k: 'F6', w: 900, chk: 'levelup', on: 'levelup' }, { k: 'Digit1', w: 500 },
   { js: `(()=>{${R}r.stats.choices=1;r.levelGapT=0;})()` }, { k: 'F6', w: 900, chk: 'levelup4', on: 'levelup' }, { k: 'Digit1', w: 500 },
@@ -130,7 +135,7 @@ const GAME = [
   // najwięcej (najdłuższa rada z bestiariusza, odrodzenia, wyczyny, odblokowania).
   { js: `(async()=>{const {GameScreen:G}=await import('/src/ui/game-screen.ts'),a=window.__screen().app;a.save.earlyDeaths=1;a.save.unlocks=[];a.save.seenHints=[];a.go(new G(a,'morwen','expedition'));})()`, wait: 900 },
   // Pierwsza mapa nowego gracza (trudność zablokowana): z podpowiedzią (hints=1) opis zaznaczonej mapy razem z nagrodą mieści się bez przewijania.
-  { js: `(async()=>{${R}const {MAP_BONUSES:B}=await import('/src/data/expedition.ts'),row=r.expedition.map[0],n=row.find((x)=>x);for(let i=0;i<4;i++)row[i]??={...n};n.bonus=B.reduce((a,b)=>b.desc.length>a.desc.length?b:a).id;s.map.sel=0;})()`, wait: 300, chk: 'map_first', on: 'map', ok: 's.map.modScroll.max<=0' },
+  { js: `(async()=>{${R}const row=r.expedition.map[0],n=row.find((x)=>x);for(let i=0;i<4;i++)row[i]??={...n};s.map.sel=0;})()`, wait: 300, chk: 'map_first', on: 'map', ok: 's.map.modScroll.max<=0' },
   { js: `(()=>{${R}s.state='play';r.addCard('p_phoenix');r.featsRun=['massacre','combo','speedboss'];r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Shattered Knight',share:2679,last:'Shattered Knight',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Shattered Knight',4321],['Kolce',12]]);r.dmgBySource=new Map([['Strzała',900],['Salwa',300],['Burza',100]]);})()`, wait: 2500 },
   { js: `(async()=>{${R}s.unlockedRun=(await import('/src/data/unlocks.ts')).UNLOCKS.slice(0,30);})()`, wait: 200, chk: 'end_easy1', on: 'end', ok: 's.endMenu.lineH>=22&&s.endMenu.items.length>3', has: 'Easy mode|tryb łatwy' }, { js: '0', chk: 'end_easy_tip', has: 'broken mirror|pękniętym lustrze' }, ...right('end_easy', 5),
   // Samouczek: najdłuższe kroki (unik, łup) i podsumowanie po bossie.
@@ -201,6 +206,7 @@ async function run(lang, name, steps, report, errs, misses) {
   for (const st of steps) {
     if (st.k) for (const key of st.k.split(' ')) { await p.keyboard.press(key, { delay: 50 }); await p.waitForTimeout(st.w ?? 250); }
     if (st.js) await p.evaluate(st.js);
+    if (st.m) await p.mouse.move((st.m[0] + ox) * 3, st.m[1] * 3);
     if (st.wait) await p.waitForTimeout(st.wait);
     if (st.on) await p.waitForFunction((on) => window.__screen().state === on, st.on, { timeout: 6000 }).catch(() => {}); // inny ekran zgłasza niżej
     if (!st.chk) continue;

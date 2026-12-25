@@ -7,6 +7,7 @@ import { BIOMES, BIOME_CYCLE, VOID_BIOME, type LevelDef, type Objective } from '
 import { ELITE_MODS, eliteCompatible } from './enemies';
 import type { Element } from './elements';
 import type { MapLog } from '../game/journal';
+import type { RoadId } from './road';
 
 /**
  * Ekspedycja: skończona wyprawa przez BAL.expedition.acts aktów. Każdy akt to mapa rzędów po kilka węzłów —
@@ -14,7 +15,7 @@ import type { MapLog } from '../game/journal';
  *
  * Węzły z walką to „mapy” jak w Path of Exile: nazwa, rzadkość (Zwykła / Magiczna / Rzadka) i modyfikatory ryzyka
  * (silniejsi lub szybsi wrogowie, gęstsze salwy...) — każdy dokłada nagrodę (więcej łupu, lepsza jakość, więcej esencji).
- * Do tego bonus mapy (stała zaleta). Efekty działają przez flagi runu na czas poziomu (`LevelDef.flags`).
+ * Efekty działają przez flagi runu na czas poziomu (`LevelDef.flags`). Każdy węzeł zostawia znak drogi (data/road.ts).
  *
  * Sekret: w aktach 2-3 czasem pojawia się węzeł „?” (Rozdarcie: walka w Pustce). Wygrana daje Klucz Pustki, który po
  * ostatnim akcie otwiera sekretny akt 4 w biomie Pustka.
@@ -53,7 +54,7 @@ export const isArena = (k: NodeKind): boolean => k === 'dungeon' || k === 'vault
 /** Biom aktu: kolejne biomy kampanii, sekretny akt 4 w Pustce. */
 export const actBiome = (act: number): number => (act > BAL.expedition.acts ? VOID_BIOME : (act - 1) % BIOME_CYCLE);
 
-// ============================ modyfikatory i bonusy map ============================
+// ============================ modyfikatory map ============================
 
 /** Modyfikator ryzyka: flagi runu (lista w data/cards.ts) i nagroda w punktach ilości łupu (%). */
 export interface MapMod {
@@ -75,24 +76,6 @@ export const MAP_MODS: MapMod[] = [
   { id: 'crowd', name: 'Tłum', desc: '+30% wrogów naraz', flags: { enemyCount: 0.3 }, reward: 14 },
 ];
 export const MAP_MOD_BY_ID: Record<string, MapMod> = Object.fromEntries(MAP_MODS.map((m) => [m.id, m]));
-
-/** Bonus mapy (zaleta): flagi runu albo nagroda po ukończeniu (obsługa w ui/game-screen.ts). */
-export interface MapBonus {
-  id: string;
-  name: string;
-  desc: string;
-  flags?: Record<string, number>;
-}
-
-export const MAP_BONUSES: MapBonus[] = [
-  { id: 'shrines', name: 'Święta ziemia', desc: 'Kapliczki pojawiają się 2x częściej', flags: { shrineRate: 1 } },
-  { id: 'gold', name: 'Żyła złota', desc: 'Złote szlamy częściej, +50% złota', flags: { goldSlimeRate: 3, mapGold: 0.5 } },
-  { id: 'xp', name: 'Mądrość przodków', desc: '+40% doświadczenia', flags: { mapXp: 0.4 } },
-  { id: 'chest', name: 'Ukryty skarb', desc: 'Po ukończeniu dodatkowa skrzynia jak od bossa' },
-  { id: 'card', name: 'Wróżba', desc: 'Po ukończeniu dodatkowy wybór karty' },
-  { id: 'heal', name: 'Źródło', desc: 'Po ukończeniu leczenie 40% HP' },
-];
-export const MAP_BONUS_BY_ID: Record<string, MapBonus> = Object.fromEntries(MAP_BONUSES.map((b) => [b.id, b]));
 
 /** Rzadkość mapy: liczba modyfikatorów (min-max) i kolor. */
 export const MAP_RARITY = [
@@ -129,7 +112,7 @@ export const CAMP_BUFFS: { id: string; name: string; desc: string; stats: Partia
   { id: 'calm', name: 'Quiet night', desc: '+20% damage and +20% movement speed', stats: { might: 0.2, speedBonus: 0.2 } },
 ];
 
-/** Węzeł mapy wyprawy. Mapy z walką mają nazwę, rzadkość, modyfikatory i bonus. */
+/** Węzeł mapy wyprawy. Mapy z walką mają nazwę, rzadkość i modyfikatory. */
 export interface MapNode {
   kind: NodeKind;
   name?: string;
@@ -137,7 +120,6 @@ export interface MapNode {
   mods?: string[];
   /** Wylosowane modyfikatory dla każdego poziomu trudności (MAP_RARITY); gracz wybiera poziom przed wejściem (chooseTier). */
   tiers?: string[][];
-  bonus?: string;
   /** Powinowactwo żywiołu (0.38): mapa podatna albo odporna na żywioł — decyzja zależna od żywiołów buildu. */
   affinity?: { el: Element; kind: 'weak' | 'resist' };
   /** Stałe cechy elit (Mapa elit, Zasadzka), widoczne na mapie. */
@@ -161,8 +143,13 @@ export interface ExpeditionState {
   blessing: { id: string; maps: number } | null;
   /** Bonus z obozu (CAMP_BUFFS) na następną mapę z walką (poza lochem). */
   camp?: string | null;
-  /** Wybór czekający na mapie (0.35): obóz albo kapliczka proponuje dwie opcje (id z CAMP_BUFFS / EX_BLESSINGS). */
-  offer?: { kind: 'rest' | 'shrine'; ids: string[] } | null;
+  /**
+   * Wybór czekający na mapie (0.35): obóz albo kapliczka proponuje dwie opcje (id z CAMP_BUFFS / EX_BLESSINGS); po bossie aktu
+   * bonus drogi (`road`: id z ROADS, kilka tylko przy remisie) za `signs` znaków.
+   */
+  offer?: { kind: 'rest' | 'shrine' | 'road'; ids: string[]; signs?: number } | null;
+  /** Bonusy dróg z ukończonych aktów (data/road.ts): poziom każdego. */
+  road?: Partial<Record<RoadId, number>>;
   /** Klucz Pustki (wygrane Rozdarcie): po ostatnim akcie otwiera sekretny akt 4. */
   voidKey?: boolean;
   /** Poziom trudności map (MAP_RARITY) wybrany przez gracza na początku aktu (0.35: potem zablokowany do końca aktu). */
@@ -211,9 +198,8 @@ export function tormentFlags(n: number): Record<string, number> {
   return f;
 }
 
-/** Mapa z walką: nazwa z biomu, poziom trudności wybrany przez gracza, modyfikatory i bonus. */
+/** Mapa z walką: nazwa z biomu, poziom trudności wybrany przez gracza i modyfikatory. */
 function rollMapNode(kind: NodeKind, act: number, tier: number, used: Set<string>): MapNode {
-  const X = BAL.expedition;
   const names = MAP_NAMES[actBiome(act)].filter((n) => !used.has(n));
   const name = names.length ? rng.pick(names) : NODE_INFO[kind].name;
   used.add(name);
@@ -223,8 +209,7 @@ function rollMapNode(kind: NodeKind, act: number, tier: number, used: Set<string
     for (let n = rng.int(lo, hi); n > 0 && pool.length; n--) out.push(pool.splice(Math.floor(rng.next() * pool.length), 1)[0]);
     return out;
   });
-  const bonus = kind === 'boss' || rng.chance(X.noBonusChance) ? undefined : rng.pick(MAP_BONUSES).id;
-  return { kind, name, rarity: tier, mods: tiers[tier], tiers, bonus };
+  return { kind, name, rarity: tier, mods: tiers[tier], tiers };
 }
 
 /** Poziom trudności można zmienić tylko przed pierwszym węzłem aktu (0.35: bez przełączania przed każdą mapą). */
@@ -342,12 +327,11 @@ function crowded(f: Record<string, number>, act: number): Record<string, number>
   return { ...f, enemyCount: (f.enemyCount ?? 0) + X.crowd(act), enemyHp: (f.enemyHp ?? 0) + byAct(X.actHp, act), enemyDmg: (f.enemyDmg ?? 0) + byAct(X.actDmg, act) };
 }
 
-/** Flagi mapy na czas poziomu: modyfikatory, bonus, nagroda (ilość i jakość łupu). */
+/** Flagi mapy na czas poziomu: modyfikatory i nagroda (ilość i jakość łupu). */
 function mapFlags(m: MapNode): Record<string, number> {
   const f: Record<string, number> = {};
   const add = (o: Record<string, number> | undefined) => { for (const [k, v] of Object.entries(o ?? {})) f[k] = (f[k] ?? 0) + v; };
   for (const id of m.mods ?? []) add(MAP_MOD_BY_ID[id]?.flags);
-  add(m.bonus ? MAP_BONUS_BY_ID[m.bonus]?.flags : undefined);
   const r = mapReward(m) / 100;
   if (r > 0) add({ mapLoot: r, itemLuck: r * BAL.expedition.rewardLuck });
   return f;

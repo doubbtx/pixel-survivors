@@ -1,5 +1,14 @@
-## Stan (wersja 0.75.1)
+## Stan (wersja 0.76.0)
 
+- 0.76.0: **znaki drogi**, pomysł autora „żeby to, gdzie idziemy, zawsze miało znaczenie”. Dane `data/road.ts`, liczby `BAL.road`, UI `ui/road.ts`.
+  - Każdy węzeł zostawia znak drogi: Walka (elity, Polowanie, Zasadzka, Rozdarcie), Skarby (skarb, Skarbiec, Loch, sklep), Spokój (obóz, kapliczka,
+    kowadło), Szlak (zwykłe walki). Znaki liczone z `path` (`roadSigns`), nie są osobno zapisywane.
+  - Po bossie aktu droga z największą liczbą znaków daje bonus do końca wyprawy: `ex.offer` rodzaju `road`, przy remisie gracz wybiera. 2 znaki = jeden
+    poziom, 3 i więcej = dwa; ta sama droga w kolejnym akcie podnosi poziom (`ExpeditionState.road`, najwyżej 3).
+  - Działanie: Walka = Krwawy trop po zabiciu elity (`systems/road.ts`) i więcej elit; Skarby = ceny (`roadPrice`: sklep, kowadło, kuźnia) i Złote
+    szlamy; Spokój = kapliczka na starcie mapy, częstsze i dłuższe (`systems/events.ts`); Szlak = losowania po walce i od poziomu 2 czwarta opcja awansu.
+  - Ostatni akt: znaki dają esencję za wygraną (`roadEssence`), chyba że jest Klucz Pustki (wtedy bonus działa w akcie 4).
+  - Zastępują losowe bonusy map (`MAP_BONUSES` usunięte; pole `bonus` w starych zapisach jest pomijane, bez migracji).
 - 0.75.1 (z dziennika Kestry autora: Loch w 4 i 5 s bez trafienia, śmierć na mapie 3.1 w 36. s):
   - Areny (Loch, Skarbiec): o 5 wrogów więcej w każdej fali (`BAL.expedition.arenaCrowd`), a HP strażnika zależy od czasu fal przed nim
     (`BAL.secretsMap.guardPar`, `guardExp`, `guardMax`; `Dungeon.start`). Kto czyści fale dłużej niż 10 s, ma strażnika bez zmian. Nagroda ta sama.
@@ -647,7 +656,7 @@ Stan wyjściowy: wersja 0.26.1 (numery faz przesunięte za wersje 0.24–0.26 z 
 - 0.35.0 (Ekspedycja, audyt Agenta 2): obóz i kapliczka ustawiają `ex.offer` (`rollOffer`: dwie różne opcje z CAMP_BUFFS /
   EX_BLESSINGS), mapa (`ExpeditionMapView.updateOffer/renderOffer`) blokuje wybór węzła do decyzji (1/2, strzałki, klik, Enter).
   Podgląd trasy: `peek` (mysz po ruchu albo R/X po zablokowaniu trudności; strzałki/Enter go zdejmują, żeby panel pokazywał
-  to, w co wejdzie Enter), `routeTo` (osiągalność w przód i wstecz) podświetla drogi, zielony „+” = bonus mapy. Trudność:
+  to, w co wejdzie Enter), `routeTo` (osiągalność w przód i wstecz) podświetla drogi, zielony „+” = bonus mapy (bonusy map usunięte w 0.76). Trudność:
   `tierOpen` (tylko przed pierwszym węzłem aktu; koniec przełączania przed lochem). Przed bossem obóz/sklep w każdej połowie
   kolumn. Bonus obozu: loch go nie używa ani nie zużywa; błogosławieństwo liczy każdą mapę z walką. Podgląd Rozdarcia: tylko „???” i opis. Telemetria runu: `Run.telemetry` (próbka co
   `BAL.telemetryEvery` s: czasy, pm, dps, hp, taken, kills, alive), w bocie `BotRun.tl`, w DEV `window.__telemetry()`.

@@ -728,6 +728,24 @@ export const ICON_FNS: Record<string, IconFn> = {
     sparkle(p, 13, 3);
   },
 
+  // ===================== znaki drogi (data/road.ts): okrągłe pieczęcie w kolorze drogi =====================
+  rd_battle: (p) => {
+    p.disc(8, 8, 7.4, C.red).disc(8, 8, 6, C.dred);
+    for (const s of [1, -1]) p.poly([[8 - s * 5, 3], [8 - s * 3.6, 2.8], [8 + s * 3.4, 10], [8 + s * 2.2, 11.2]], C.cream).line(8 + s * 1.4, 11.6, 8 + s * 4, 9, C.gold).line(8 + s * 3, 10.8, 8 + s * 4.6, 12.6, C.brown);
+  },
+  rd_riches: (p) => {
+    p.disc(8, 8, 7.4, C.gold).disc(8, 8, 6, C.brown);
+    p.poly([[4.6, 4.4], [11.4, 4.4], [13.4, 7.2], [8, 13.2], [2.6, 7.2]], C.yellow).poly([[6, 7.2], [10, 7.2], [8, 13.2]], C.gold).poly([[4.6, 4.4], [8, 4.4], [6, 7.2], [2.6, 7.2]], C.white);
+  },
+  rd_peace: (p) => {
+    p.disc(8, 8, 7.4, C.green).disc(8, 8, 6, C.dgreen);
+    p.poly([[4, 12], [3.6, 7.4], [6.6, 4], [12.6, 3.4], [12, 9], [8.8, 12.2]], C.lime).line(3.6, 12.6, 10, 5.8, C.dgreen).line(6.6, 9.4, 9.8, 9.2, C.dgreen);
+  },
+  rd_trail: (p) => {
+    p.disc(8, 8, 7.4, C.cyan).disc(8, 8, 6, C.navy);
+    p.rect(7.2, 3, 1.6, 10.4, C.brown).poly([[4, 3.8], [10.6, 3.8], [12.6, 5.4], [10.6, 7], [4, 7]], C.white).poly([[12, 7.8], [6, 7.8], [4, 9.4], [6, 11], [12, 11]], C.cream);
+  },
+
   // ===================== kuźnia: materiały i zwoje (data/forge.ts) =====================
   mt_stone: (p) => {
     p.polyShade([[2, 13], [3, 6], [8, 3], [13, 5], [14, 12], [9, 14.5]], RAMP.stone);

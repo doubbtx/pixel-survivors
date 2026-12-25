@@ -49,6 +49,7 @@ import { ACHIEVEMENTS } from '../data/achievements';
 import { Tutorial } from '../game/tutorial';
 import { hasPower, POWER_MAPS, powerId } from '../data/fullpower';
 import { FullPowerView } from './fullpower';
+import { leadingRoads, roadEssence, roadLevel, roadSigns } from '../data/road';
 import { grantUnlocks, grantDiscovery, discoveryCost, discoveryLeft, maxTier, unlocked, type UnlockCtx, type UnlockDef } from '../data/unlocks';
 import { heroSkins } from '../data/pacts';
 import { FEAT_BY_ID } from '../data/feats';
@@ -364,6 +365,8 @@ export class GameScreen implements Screen {
       // Błogosławieństwo liczy każdą mapę z walką (także loch); bonusu obozu loch nie używa ani nie zużywa.
       if (ex.blessing && --ex.blessing.maps <= 0) ex.blessing = null;
       if (m.kind !== 'dungeon') ex.camp = null;
+      const trail = roadLevel(ex, 'trail');
+      if (trail) run.rerolls += BAL.road.trail.rerolls[trail - 1];
       this.updateRecords();
       // Rampa aktów 1-2 (BAL.expedition.ramp.heal, heal2): na niskich poziomach map część życia po każdej mapie.
       const R = BAL.expedition.ramp, heal = !ex.torment && m.kind !== 'boss' ? (ex.act === 1 ? R.heal : ex.act === 2 ? R.heal2 : [])[ex.tier ?? 0] ?? 0 : 0;
@@ -371,14 +374,13 @@ export class GameScreen implements Screen {
       if (m.kind === 'boss') {
         featsOnWin(run);
         this.unlock({ boss: true, acts: ex.act });
+        // Znaki drogi liczone przed zmianą aktu (nowy akt zaczyna z pustą ścieżką).
+        const road = leadingRoads(roadSigns(ex));
         if (!advanceAct(ex)) { this.onExpeditionWon(); return; }
+        ex.offer = { kind: 'road', ids: road.ids, signs: road.best };
         run.heal(run.stats.maxHp * BAL.levelClearHeal);
         this.showToast(`${ex.act > BAL.expedition.acts ? 'Sekretny akt 4: Pustka' : `Akt ${ex.act}`}! +${Math.round(BAL.levelClearHeal * 100)}% HP`);
       }
-      // Bonus mapy po ukończeniu: skrzynia, karta albo leczenie (nakładki wracają na mapę). Przed openMap, żeby leczenie weszło do zapisu.
-      if (m.bonus === 'chest') run.pendingLoot.push({ ...run.rollLoot('boss'), title: 'Map bonus!' });
-      if (m.bonus === 'card') run.pendingCards.push('elite');
-      if (m.bonus === 'heal') run.heal(run.stats.maxHp * 0.4);
       this.openMap();
       this.openPending();
       return;
@@ -402,7 +404,7 @@ export class GameScreen implements Screen {
     this.unlock({ boss: true, acts: this.run.expedition!.act, won: true });
     this.discover(true);
     const X = BAL.expedition;
-    this.awardEssence(X.winEssenceMul * (this.run.expedition!.act > X.acts ? X.voidEssenceMul : 1));
+    this.awardEssence(X.winEssenceMul * roadEssence(this.run.expedition!) * (this.run.expedition!.act > X.acts ? X.voidEssenceMul : 1));
     this.endSlot(true);
     this.app.persist();
     this.state = 'end';
@@ -506,9 +508,10 @@ export class GameScreen implements Screen {
   /** Mapa Ekspedycji między węzłami (zapis pozycji). */
   private openMap(): void {
     this.hints.show('map');
+    if (this.run.expedition!.path.length > 1) this.hints.show('road');
     // Trudność: dopiero gdy jest co wybrać (drugi poziom odblokowany), bo na pierwszej wyprawie trzy z czterech są zamknięte.
     if (tierOpen(this.run.expedition!) && (this.run.expedition!.maxTier ?? 3) > 0) this.hints.show('tiers');
-    this.map ??= new ExpeditionMapView(this.run, (t) => { this.app.save.exTier = t; this.app.persist(); }, (n) => { this.app.save.exTorment = n; this.app.persist(); }, (text) => { this.showToast(text); this.saveSlot(false); },
+    this.map ??= new ExpeditionMapView(this.run, (t) => { this.app.save.exTier = t; this.app.persist(); }, (n) => { this.app.save.exTorment = n; this.app.persist(); }, (text) => { if (text) this.showToast(text); this.saveSlot(false); },
       !this.run.expedition!.power && !hasPower(this.app.save, this.heroId));
     this.overlayReturn = 'map';
     this.state = 'map';

@@ -339,3 +339,47 @@ test('Pełnia mocy: przyznana za bossa aktu 2 tym bohaterem, poza zwykłymi odbl
   assert.deepEqual(levelAt(2, 1, node, 0, true), levelAt(2, 1, node, 0, false));
   assert.deepEqual(levelAt(1, 2, { ...node, rarity: 2 }, 0, true), levelAt(1, 2, { ...node, rarity: 2 }, 0, false));
 });
+
+test('znaki drogi: liczone z trasy, remis zostawia wybór, bonus działa i przechodzi przez zapis', async () => {
+  const { roadSigns, leadingRoads, roadAfter, roadPrice, roadFlags, ROADS } = await server.ssrLoadModule('/src/data/road.ts');
+  const { NODE_INFO, advanceAct } = await server.ssrLoadModule('/src/data/expedition.ts');
+  const { rollShop, servicePrice } = await server.ssrLoadModule('/src/data/shop.ts');
+  const { offerCount } = await server.ssrLoadModule('/src/systems/levelup.ts');
+  const { spawnEnemy } = await server.ssrLoadModule('/src/systems/spawner.ts');
+  const { updateEvents } = await server.ssrLoadModule('/src/systems/events.ts');
+  const { BAL } = await server.ssrLoadModule('/src/data/balance.ts');
+  // Każdy rodzaj węzła poza bossem należy do dokładnie jednej drogi.
+  for (const k of Object.keys(NODE_INFO)) assert.equal(ROADS.filter((d) => d.kinds.includes(k)).length, k === 'boss' ? 0 : 1, k);
+  const run = new Run('kestra', 'expedition'), ex = run.expedition = newExpedition();
+  const walk = (kinds) => { ex.map = [...kinds, 'boss'].map((kind) => [null, { kind, rarity: 0, mods: [], name: 'x' }, null, null]); ex.path = ex.map.map(() => 1); };
+  walk(['fight', 'elite', 'shop', 'hunt', 'rest', 'ambush']);
+  assert.deepEqual(roadSigns(ex), { battle: 3, riches: 1, peace: 1, trail: 1 });
+  assert.deepEqual(leadingRoads(roadSigns(ex)), { best: 3, ids: ['battle'] });
+  walk(['fight', 'fight', 'shop', 'dungeon', 'rest', 'elite']);
+  assert.deepEqual(leadingRoads(roadSigns(ex)), { best: 2, ids: ['riches', 'trail'] });
+  assert.deepEqual([roadAfter(ex, 'battle', 2), roadAfter(ex, 'battle', 3)], [1, 2]);
+  ex.road = { battle: 2 };
+  assert.deepEqual([roadAfter(ex, 'battle', 2), roadAfter(ex, 'battle', 4)], [3, BAL.road.max]);
+  // Zapis i nowy akt nie gubią bonusu ani czekającego wyboru.
+  assert.ok(advanceAct(ex));
+  ex.offer = { kind: 'road', ids: ['riches', 'trail'], signs: 2 };
+  const again = Run.fromSnapshot(JSON.parse(JSON.stringify(run.toSnapshot(1, false))));
+  assert.deepEqual([again.expedition.road, again.expedition.offer], [{ battle: 2 }, { kind: 'road', ids: ['riches', 'trail'], signs: 2 }]);
+  // Walka: elita wzmacnia ataki na chwilę, kolejna odnawia czas zamiast się dokładać.
+  ex.path = [ex.map[0].findIndex(Boolean)];
+  run.startLevel(3);
+  const might = run.stats.might, kill = () => { const e = spawnEnemy(run, 'slime', 50, 0, { elite: [] }); run.killEnemy(e); };
+  kill(); const once = run.stats.might; kill();
+  assert.ok(Math.abs(once - might - BAL.road.battle.might[1]) < 1e-9 && run.stats.might === once);
+  assert.equal(run.buffs.filter((b) => b.t === BAL.road.battle.time[1]).length, 1);
+  assert.equal(roadFlags(ex).eliteRate, BAL.road.battle.elites[1]);
+  // Skarby, Szlak, Spokój.
+  const full = servicePrice(rollShop(run, 3), 'card'), picks = offerCount(run);
+  ex.road = { riches: 2, trail: 2, peace: 1 };
+  assert.ok(Math.abs(servicePrice(rollShop(run, 3), 'card') / full - roadPrice(ex)) < 0.02 && roadPrice(ex) < 0.7);
+  assert.equal(offerCount(run), picks + 1);
+  run.startLevel(3);
+  for (let i = 0; i < 90; i++) { run.time += 1 / 60; updateEvents(run, 1 / 60); }
+  const shrine = run.mapObjects.find((o) => o.kind === 'shrine');
+  assert.ok(shrine && Math.hypot(shrine.x, shrine.y) <= BAL.road.peace.near[1] + 20);
+});

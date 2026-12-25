@@ -1,6 +1,7 @@
 import { rng } from '../core/rng';
 import { C } from '../core/palette';
 import { BAL } from '../data/balance';
+import { roadLevel } from '../data/road';
 import { WEAPONS, WEAPON_BY_ID, FUSIONS, fusionOf, maxLevel, describeLevel, evolvesOf, type WeaponDef } from '../data/weapons';
 import type { WeaponInst } from '../entities/types';
 import { PASSIVES, PASSIVE_BY_ID } from '../data/passives';
@@ -279,7 +280,7 @@ function statOptions(): Option[] {
 
 /** Liczba kart w ofercie awansu: 3 + premia (maks. 4); Udręka „Klątwa kart” (cardCurse) zabiera jedną (min. 2). */
 export function offerCount(run: Run): number {
-  return Math.max(2, Math.min(4, 3 + run.stats.choices) - run.flag('cardCurse'));
+  return Math.max(2, Math.min(4, 3 + run.stats.choices + (roadLevel(run.expedition, 'trail') > 1 ? 1 : 0)) - run.flag('cardCurse'));
 }
 
 /**
