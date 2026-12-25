@@ -77,7 +77,7 @@ const FIRE: Record<string, (run: Run, name: string) => boolean> = {
     return true;
   },
   meteorrain(run, name) {
-    const p = run.player, cand = run.hash.query(p.x, p.y, 200, run.qa).filter((e) => !e.dead);
+    const p = run.player, cand = run.hash.list(p.x, p.y, 200).filter((e) => !e.dead);
     if (!cand.length) return false;
     for (let i = 0; i < 5; i++) {
       const t = rng.pick(cand);

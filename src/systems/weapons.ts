@@ -62,7 +62,7 @@ function ready(w: WeaponInst, s: EffWeapon, dt: number): boolean {
 /** N najbliższych wrogów w zasięgu (posortowanych po odległości). */
 function nearestN(run: Run, n: number, range: number): Enemy[] {
   const p = run.player;
-  const cand = run.hash.query(p.x, p.y, range, run.qa).filter((e) => !e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= range * range);
+  const cand = run.hash.list(p.x, p.y, range).filter((e) => !e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= range * range);
   cand.sort((a, b) => (a.x - p.x) ** 2 + (a.y - p.y) ** 2 - ((b.x - p.x) ** 2 + (b.y - p.y) ** 2));
   return cand.slice(0, n);
 }
@@ -73,8 +73,9 @@ function focusTarget(run: Run, w: WeaponInst, range: number): Enemy | null {
   const p = run.player, b = run.boss;
   if (b && !b.dead && (b.x - p.x) ** 2 + (b.y - p.y) ** 2 <= range * range) return b;
   let best: Enemy | null = null, bd = range * range;
-  for (const e of run.hash.query(p.x, p.y, range, run.qa)) {
-    const d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
+  const n = run.hash.query(p.x, p.y, range, run.qa);
+  for (let i = 0; i < n; i++) {
+    const e = run.qa[i], d = (e.x - p.x) ** 2 + (e.y - p.y) ** 2;
     if (e.elite && !e.dead && d <= bd) { best = e; bd = d; }
   }
   return best;
@@ -265,7 +266,7 @@ const BEHAVIORS: Record<WeaponKind, Behavior> = {
     sfx.play(weaponSound(w));
     const p = run.player;
     const focus = focusTarget(run, w, 140);
-    const cand = run.hash.query(p.x, p.y, 140, run.qa).filter((e) => !e.dead);
+    const cand = run.hash.list(p.x, p.y, 140).filter((e) => !e.dead);
     for (let i = 0; i < s.amount; i++) {
       const t = focus ?? (cand.length ? rng.pick(cand) : null);
       const x = t ? t.x : p.x + rng.range(-100, 100);

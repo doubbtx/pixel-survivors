@@ -903,8 +903,8 @@ export function updateEnemies(run: Run, dt: number): void {
 
     // Separacja: co drugi krok (naprzemiennie wg uid), tylko wróg przesuwa siebie.
     if (!e.boss && (run.step + e.uid) % 2 === 0) {
-      const near = run.hash.query(e.x, e.y, e.radius * 2, run.qb);
-      for (let j = 0; j < near.length; j++) {
+      const near = run.qb, n = run.hash.query(e.x, e.y, e.radius * 2, near);
+      for (let j = 0; j < n; j++) {
         const o = near[j];
         if (o === e || o.dead) continue;
         const ox = e.x - o.x, oy = e.y - o.y;

@@ -66,7 +66,7 @@ function stepStrike(run: Run, a: AbilityInst, P: (k: string) => number, t: Enemy
 function danceStrike(run: Run, a: AbilityInst): void {
   const P = (k: string) => abilityParam(a.def, a.level, k) + run.flag(`${a.def.id}.${k}`);
   const p = run.player, R = P('radius') * run.stats.area;
-  const cand = run.hash.query(p.x, p.y, R, run.qa).filter((e) => !e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= R * R);
+  const cand = run.hash.list(p.x, p.y, R).filter((e) => !e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= R * R);
   if (!cand.length) return;
   const e = rng.pick(cand), ang = rng.range(0, Math.PI * 2);
   const f = run.addFx('line', e.x + Math.cos(ang) * 14, e.y + Math.sin(ang) * 14, C.white, 0.12);
@@ -78,7 +78,7 @@ function danceStrike(run: Run, a: AbilityInst): void {
 /** Sąd: słupy światła na `n` najbliższych wrogach (kolejno, z małym odstępem). */
 function judgeWave(run: Run, a: AbilityInst, P: (k: string) => number, n: number, mul: number, delay: number): void {
   const p = run.player, R = P('radius') * run.stats.area;
-  const cand = run.hash.query(p.x, p.y, R, run.qa).filter((e) => !e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= R * R);
+  const cand = run.hash.list(p.x, p.y, R).filter((e) => !e.dead && (e.x - p.x) ** 2 + (e.y - p.y) ** 2 <= R * R);
   cand.sort((u, v) => (u.x - p.x) ** 2 + (u.y - p.y) ** 2 - ((v.x - p.x) ** 2 + (v.y - p.y) ** 2));
   cand.slice(0, n).forEach((e, i) => {
     const x = e.x, y = e.y;

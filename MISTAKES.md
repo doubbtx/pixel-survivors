@@ -41,6 +41,10 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 - **Zasada:** wypełnienie obszaru ataku rysuj pod postaciami (`areas` w `drawTell`), na wierzchu tylko obrysy i linie.
 - **Sprawdzenie:** klatki z kilkoma wrogami celującymi w to samo miejsce, nie z jednym.
 
+### Kamera zostawała na końcu poprzedniej mapy (do 0.71)
+- `Run.startLevel` zerował gracza, ale nie `camX` / `camY`, więc pierwsza klatka mapy rysowała się i budowała podłoże w starym miejscu.
+- **Zasada:** nowy stan widoku ustawiaj w `startLevel` razem z pozycją gracza. Przycięcie na wejściu mierz osobno dla pierwszej i drugiej klatki.
+
 ### Efekt niewidoczny w bloku `fancy`
 - Pełne efekty są wyłączone od 0.30.1. Nowe efekty rysuj poza tym blokiem.
 

@@ -105,8 +105,11 @@ function pushOut(o: { x: number; y: number }, r: number, t: TerrainObj): void {
 /** Obiekt terenu blokujący pociski w punkcie (osłona albo beczka) albo null. */
 export function terrainBlocker(run: Run, x: number, y: number, r: number): TerrainObj | null {
   if (!run.terrain.length) return null;
-  const cand = hash.query(x, y, r + 16, q);
-  for (const t of cand) if (t.hp > 0 && BLOCKS.has(t.kind) && (t.x - x) ** 2 + (t.y - y) ** 2 < (t.r + r) ** 2) return t;
+  const n = hash.query(x, y, r + 16, q);
+  for (let i = 0; i < n; i++) {
+    const t = q[i];
+    if (t.hp > 0 && BLOCKS.has(t.kind) && (t.x - x) ** 2 + (t.y - y) ** 2 < (t.r + r) ** 2) return t;
+  }
   return null;
 }
 
