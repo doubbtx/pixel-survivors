@@ -1187,6 +1187,10 @@ export const PL: Record<string, string> = {
   "Act 3 is a real final: enemies are tougher and hit harder, but the boss has less HP if your weapons are weak against single targets, so dodging decides. Act 2 is gentler and gives back some HP after each map.": "Akt 3 to prawdziwy finał: wrogowie są twardsi i biją mocniej, ale boss ma mniej HP, gdy twoje bronie słabo biją w jeden cel, więc decydują uniki. Akt 2 jest łagodniejszy i oddaje trochę HP po każdej mapie.",
   "Vesper: Shadow Strike resets at most every 3 s. Ignara: releasing heat with a dodge gives a shield. The Drowner warns longer before it bites.": "Vesper: Cios z cienia odnawia się najwyżej co 3 s. Ignara: zrzucenie żaru unikiem daje tarczę. Topielec dłużej ostrzega przed ugryzieniem.",
   "Fixed: Golden Hour, Blood Moon and a boss's weakness no longer disappear after you load a saved game.": "Naprawione: Złota godzina, Krwawy księżyc i osłabienie bossa nie znikają już po wczytaniu gry.",
+  // Kestra: tarcza za pełną Celność (0.73)
+  "Ranged hits build Focus (more crits). Full Focus fires a free Volley and gives a small shield. Getting hit costs you half.": "Trafienia z dystansu dają celność (więcej krytyków). Pełna celność wypuszcza darmową Salwę i daje małą tarczę. Trafienie cię zabiera połowę.",
+  "Full: a free Volley (Q) and a shield of {} max HP (shields stack up to {}), {} of the Focus stays.": "Pełna: darmowa Salwa (Q) i tarcza {} maks. HP (tarcze łącznie do {}), zostaje {} celności.",
+  "Focus (Kestra): ranged hits build crit chance. Full Focus fires a free Volley and gives a small shield; getting hit costs half.": "Celność (Kestra): trafienia z dystansu dają więcej krytyków. Pełna wypuszcza darmową Salwę i daje małą tarczę, oberwanie zabiera połowę.",
   // Dziennik runów (0.73)
   "Run journal": "Dziennik runów",
   "Expedition won": "Wyprawa wygrana",

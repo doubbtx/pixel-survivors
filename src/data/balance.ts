@@ -78,7 +78,7 @@ export const BAL = {
   /** Bestiariusz (data/bestiary.ts): bonus obrażeń przeciw wrogowi po progach `master` i `legend` zabójstw. */
   bestiary: { master: 0.05, legend: 0.1 },
   resource: {
-    focus: { max: 40, range: 70, gap: 0.15, crit: 0.005, keep: 0.25, hurtLoss: 0.5 },
+    focus: { max: 40, range: 70, gap: 0.15, crit: 0.005, keep: 0.25, hurtLoss: 0.5, shield: 0.06, shieldCap: 0.18 },
     fury: { max: 100, meleeR: 52, hit: 1, gap: 0.12, hurt: 1.5, kill: 1, might: 0.15, dr: 0.2, idle: 3, decay: 15, rage: 6, rageHold: 1.5, rageMight: 0.4, rageAtk: 0.3, rageLeech: 0.03 },
     heat: { max: 100, cast: 20, spell: 0.6, burnFrom: 75, burn: 0.03, decay: 3, ventMin: 40, ventR: 50, vent: 0.7, ventShield: 0.08, ventShieldCap: 0.2 },
     souls: { max: 30, range: 150, auto: 10, ultDmg: 0.03, ultExtra: 10 },

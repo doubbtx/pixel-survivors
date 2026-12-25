@@ -82,9 +82,10 @@ export function resourceOnHit(run: Run, e: Enemy): void {
     gain(run, 1);
     run.cardState['sec.falcon'] = (run.cardState['sec.falcon'] ?? 0) + 1;
     if (run.res < resMax(run)) return;
-    // Pełna celność: darmowa Salwa (w następnym kroku — trafienie może być w środku zapytania o wrogów).
+    // Pełna celność: tarcza i darmowa Salwa (w następnym kroku — trafienie może być w środku zapytania o wrogów).
     run.res = resMax(run) * F.keep;
     run.schedule(0, () => castAbility(run, 'q', true));
+    run.addShield(run.stats.maxHp * F.shield, F.shieldCap);
     run.popText(p.x, p.y - 14, 'Celny strzał!', C.lime);
   } else {
     const F = R.fury;

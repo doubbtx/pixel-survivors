@@ -65,7 +65,7 @@ const PAGES: { title: string; lines: string[] }[] = [
     title: 'Zasoby',
     lines: [
       'Zasób bohatera: pasek pod HP. Każdy bohater ma własny i zmienia on styl gry.',
-      'Celność (Kestra): trafienia z dystansu dają więcej krytyków. Pełna wypuszcza darmową Salwę, oberwanie zabiera połowę.',
+      'Focus (Kestra): ranged hits build crit chance. Full Focus fires a free Volley and gives a small shield; getting hit costs half.',
       'Furia (Borgun): rośnie od walki wręcz, obrywania i zabójstw obok. Pełna wyzwala Szał: kilka sekund mocniejszych, szybszych ciosów z leczeniem.',
       'Żar (Ignara): Q i E rozgrzewają, czary są mocniejsze. Powyżej żółtej kreski żar cię rani. Unik (od 40 żaru) zrzuca go wybuchem.',
       'Dusze (Morwen): wrogowie ginący w pobliżu dają dusze. Pełne stają się sługą, R zużywa wszystkie na mocniejszą armię.',

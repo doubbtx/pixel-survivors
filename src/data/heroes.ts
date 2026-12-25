@@ -140,7 +140,7 @@ export const HEROES: HeroDef[] = [
     weapon: 'arrow',
     tags: ['Pociski', 'Krytyk'],
     passive: { name: 'Sokole oko', desc: 'Co 4. strzał z łuku wypuszcza 2 dodatkowe strzały, zawsze krytyczne.', kind: 'nthVolley', value: 4 },
-    resource: { kind: 'focus', name: 'Celność', color: C.lime, desc: 'Trafienia z dystansu dają celność (więcej krytyków). Pełna celność wypuszcza darmową Salwę. Trafienie cię zabiera połowę.' },
+    resource: { kind: 'focus', name: 'Celność', color: C.lime, desc: 'Ranged hits build Focus (more crits). Full Focus fires a free Volley and gives a small shield. Getting hit costs you half.' },
     abilities: [
       {
         id: 'k_volley', name: 'Salwa', icon: 'ab_k_volley', desc: 'Wachlarz strzał w stronę celownika, każda przebija kilku wrogów.', slot: 'q', kind: 'volley', color: C.peach,
@@ -416,7 +416,7 @@ export function resourceDetails(kind: ResourceKind, alt = false): string[] {
     case 'focus': return [
       `Maks. ${R.focus.max}. +1 za trafienie wroga dalej niż ${R.focus.range} (z bliska nic).`,
       `Każdy punkt: +${String(R.focus.crit * 100).replace('.', ',')}% szansy na krytyk (pełna: +${pc(R.focus.crit * R.focus.max)}).`,
-      `Pełna: darmowa Salwa (Q), zostaje ${pc(R.focus.keep)}.`,
+      `Full: a free Volley (Q) and a shield of ${pc(R.focus.shield)} max HP (shields stack up to ${pc(R.focus.shieldCap)}), ${pc(R.focus.keep)} of the Focus stays.`,
       `Oberwanie zabiera ${pc(R.focus.hurtLoss)} celności.`,
     ];
     case 'fury': return [
