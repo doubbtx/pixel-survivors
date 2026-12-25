@@ -2076,7 +2076,6 @@ export const EN: Record<string, string> = {
   "węzły {}   ukończone {}": "nodes {}   completed {}",
   "{}   HP {}   szybkość {}": "{}   HP {}   speed {}",
   "{}: bohater dnia": "{}: hero of the day",
-  "Łatwa: wrogowie zadają {}% mniej obrażeń i mają {}% mniej HP. Bez odznak Paktu.": "Easy: enemies deal {}% less damage and have {}% less HP. No Pact badges.",
   "Aktywny:": "Active:",
   "Brak esencji do rozdania": "No essence to spend",
   "Esencja: koniec każdej Ekspedycji": "Earned at the end of every Expedition",

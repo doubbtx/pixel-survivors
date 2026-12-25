@@ -257,13 +257,14 @@ test('tryb łatwy: w każdym akcie tyle mniej obrażeń i HP wrogów, ile obiecu
     run.expedition.act = act;
     run.expedition.path.push(0);
     run.startLevel(1);
-    const slime = () => { const e = spawnEnemy(run, 'slime', 150, 0); e.dead = true; return e; };
-    const hard = slime();
+    const foe = (id) => { const e = spawnEnemy(run, id, 150, 0); e.dead = true; run.boss = null; return e; };
+    const hard = foe('slime'), hardBoss = foe('boss');
     run.easy = true;
     run.onBuildChanged();
-    const easy = slime();
+    const easy = foe('slime'), easyBoss = foe('boss');
     assert.ok(Math.abs(easy.damage / hard.damage - (1 - BAL.easy.dmg)) < 0.01, `akt ${act}: obrażenia × ${easy.damage / hard.damage}`);
     assert.ok(Math.abs(easy.maxHp / hard.maxHp - (1 - BAL.easy.hp)) < 0.01, `akt ${act}: HP × ${easy.maxHp / hard.maxHp}`);
+    assert.ok(Math.abs(easyBoss.damage / hardBoss.damage - (1 - BAL.easy.dmg) * (1 - BAL.easy.boss)) < 0.01, `akt ${act}: obrażenia bossa × ${easyBoss.damage / hardBoss.damage}`);
   }
 });
 

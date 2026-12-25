@@ -1081,7 +1081,7 @@ export class Run {
       addHooks(t.hooks, 1);
     }
     // Tryb łatwy (Ustawienia): ułamek całości, na końcu. Odejmowany od sumy premii znikał w akcie 3 (-25% obrażeń zamiast -40%).
-    if (this.easy) for (const [k, cut] of [['enemyDmg', BAL.easy.dmg], ['enemyHp', BAL.easy.hp]] as const) this.flags[k] = (1 + (this.flags[k] ?? 0)) * (1 - cut) - 1;
+    if (this.easy) for (const [k, cut] of [['enemyDmg', BAL.easy.dmg], ['enemyHp', BAL.easy.hp], ['bossFoeDmg', BAL.easy.boss]] as const) this.flags[k] = (1 + (this.flags[k] ?? 0)) * (1 - cut) - 1;
     this.elemChance = ELEMENT_LIST.map((k) => this.flag(`elemChance.${k}`));
     // Pierwsze przeliczenie (start / wczytanie zapisu) nie ogłasza progów.
     if (newTiers.length && this.synReady) { this.showBanner(`Synergia: ${newTiers.join(', ')}!`); sfx.play('levelup'); }

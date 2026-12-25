@@ -1,5 +1,6 @@
-## Stan (wersja 0.73.0)
+## Stan (wersja 0.73.1)
 
+- 0.73.1: w trybie łatwym boss zadaje dodatkowo 35% mniej obrażeń (`BAL.easy.boss`, razem 61%). Pomiar: BALANCE.md.
 - 0.73.0: dziennik runów, tarcza Kestry, angielskie nazwy w Endless.
   - Dziennik (`game/journal.ts`, `ui/journal.ts`, zakładka na ekranie Rekordy): `SaveData.journal`, najwyżej `JOURNAL_MAX` = 30 wpisów, bez migracji.
     Wpis powstaje w `endSlotRun` ze stanu z zapisu (`RunSnapshot`), więc obejmuje też run porzucony z menu. Przebieg map: `ExpeditionState.log`

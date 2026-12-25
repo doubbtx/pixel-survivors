@@ -789,7 +789,7 @@ export class SettingsScreen implements Screen {
     const rows: [MenuItem, () => string][][] = [
       [
         opt('Język', () => (s.lang === 'en' ? 'English' : 'Polski'), lang, () => 'Language / Język: English, Polski.'),
-        sw('Trudność', () => (s.easy ? 'łatwa' : 'normalna'), toggle('easy'), `Łatwa: wrogowie zadają ${Math.round(BAL.easy.dmg * 100)}% mniej obrażeń i mają ${Math.round(BAL.easy.hp * 100)}% mniej HP. Bez odznak Paktu.`),
+        sw('Trudność', () => (s.easy ? 'łatwa' : 'normalna'), toggle('easy'), `Easy: enemies deal ${Math.round(BAL.easy.dmg * 100)}% less damage (bosses ${Math.round((1 - (1 - BAL.easy.dmg) * (1 - BAL.easy.boss)) * 100)}% less) and have ${Math.round(BAL.easy.hp * 100)}% less HP. No Pact badges.`),
         opt('Celowanie', () => AIM_LABEL[s.aim] ?? AIM_LABEL.mixed, aim, () => AIM_HINT[s.aim] ?? AIM_HINT.mixed),
         sw('Auto-equip best items', () => yes(s.autoEquip), toggle('autoEquip'), 'Better new loot is equipped by itself (not uniques, not items you took off yourself). Common and magic items go straight to the backpack without a loot window. The Best gear button in the backpack checks everything on demand.'),
         sw('Pauza po wyjściu z okna', () => yes(s.autoPause), toggle('autoPause'), 'Gra pauzuje się sama, gdy przełączysz okno lub kartę.'),

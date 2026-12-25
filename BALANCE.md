@@ -169,3 +169,23 @@ Porównanie z 0.66 **tymi samymi modelami graczy** (0.66 uruchomiona z `src/dev/
 | Ekspert kończy akt 3 w pierwszej wyprawie (112 wypraw) | 40 (36%) | 17 (15%) |
 
 Wcześniejsze „62 → 19 punktów” pochodziło z 24 wypraw na bohatera i modeli, które nie widziały części ataków. Nie używaj go do porównań.
+
+# Serie wypraw 0.73 i bossowie w trybie łatwym (0.73.1)
+
+Jeden zapis na serię, esencja z każdej wyprawy wydawana na Rozwój.
+
+- **Ekspert**, 28 serii po 8 wypraw (ziarna 300-303): pierwsza wygrana do danej wyprawy: 1, 7, 11, 12, 16, 19, 21, 22 z 28. Połowa serii wygrywa
+  najpóźniej w piątej. Cel 5-8: trafiony.
+- **Niedzielny w trybie łatwym**, 28 serii po 15 wypraw (ziarna 300-303). Zatrzymywał go boss aktu 3, więc w trybie łatwym boss bije dodatkowo
+  o 35% słabiej (`BAL.easy.boss`). Normalna trudność bez zmian.
+
+| Niedzielny, tryb łatwy | 0.73.0 | 0.73.1 |
+|---|---:|---:|
+| Serie z wygraną w 15 wyprawach | 14 z 28 | 19 z 28 |
+| Połowa serii wygrywa najpóźniej w wyprawie nr | 14 | 10 |
+| Wyprawy: przechodzi akt 2 | 245 z 420 | 285 z 420 |
+| Wyprawy: kończy akt 3 | 28 z 420 | 40 z 420 |
+
+Pewny jest wzrost w akcie 2 (95%: 10 do 70 wypraw). W akcie 3 kierunek jest dobry, ale przypadek nie jest wykluczony (95%: -8 do 30).
+Boss aktu 3 nadal jest najtrudniejszym miejscem: 198 walk, 40 wygranych. Cel 10-15 wypraw trafiony tylko z trybem łatwym, który gra sama
+proponuje po dwóch wczesnych porażkach. Bez niego Niedzielny w 0.67 wygrywał 1 z 14 serii.

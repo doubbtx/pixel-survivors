@@ -57,8 +57,11 @@ export const BAL = {
    * souls: zabity wróg bliżej niż `range` daje 1; pełne: sługa za `auto` dusz; R zużywa wszystkie: +`ultDmg` obrażeń sług za duszę,
    *        +1 sługa za każde `ultExtra` dusz.
    */
-  /** Tryb łatwy (Ustawienia): o tyle mniej obrażeń i HP wrogów. */
-  easy: { dmg: 0.4, hp: 0.25 },
+  /**
+   * Tryb łatwy (Ustawienia): o tyle mniej obrażeń i HP wrogów. Boss dodatkowo × (1 - `boss`), bo Niedzielny dochodził do bossa aktu 3
+   * w 188 z 420 wypraw, a wygrywał 28 z tych walk (0.73.1, BALANCE.md).
+   */
+  easy: { dmg: 0.4, hp: 0.25, boss: 0.35 },
   /**
    * Sekretny biom Pustka w Endless (Run.levelFor): po pełnym cyklu biomów, gdy Pakt ma co najmniej `voidPact`
    * albo run trwa co najmniej `voidEndlessTime` s. W Ekspedycji Pustkę otwiera Klucz Pustki (akt 4).

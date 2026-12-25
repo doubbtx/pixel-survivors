@@ -22,6 +22,7 @@ const NOTES: { version: string; lines: string[] }[] = [
     lines: [
       "Run journal (Records): your last 30 runs with every map, what killed you, where your damage came from and your build. Nothing is sent anywhere: copy a run to show it to someone.",
       "Kestra: full Focus also gives a small shield. She was the only hero without any protection of her own and almost never finished act 3.",
+      "Easy mode: bosses hit even softer (61% less damage in total). The boss of act 3 was much harder there than the way to him.",
       "Bigger buttons on the very first screen and after a defeat, easier to hit on a phone.",
       "Fixed: saving and leaving during a boss fight could change the boss's maximum HP when you came back.",
       "Fixed: in long Endless runs, names of biomes and bosses were sometimes in Polish in the English version.",
