@@ -218,6 +218,8 @@ export function messageY(): number {
  * i najbliższa pęknięta ściana. Z nazwą i odległością.
  */
 function drawSecretArrows(r: Renderer, run: Run, hk: number): void {
+  // Samouczek: sekrety odciągałyby od kroku, a ich napis wchodził pod panel z zadaniem.
+  if (run.scripted) return;
   // Świat na całą szerokość ekranu (SW), interfejs przesunięty o OX: współrzędne strzałek w układzie interfejsu.
   // Odstęp od krawędzi rośnie z rozmiarem HUD-u (`hk`), jak bloki w rogach.
   const p = run.player, k = SW / VIEW_W, mx = ARROW_MX * hk, my = ARROW_MY * hk;
