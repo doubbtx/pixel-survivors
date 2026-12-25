@@ -18,6 +18,14 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.73',
+    lines: [
+      "Run journal (Records): your last 30 runs with every map, what killed you, where your damage came from and your build. Nothing is sent anywhere: copy a run to show it to someone.",
+      "Kestra: full Focus also gives a small shield. She was the only hero without any protection of her own and almost never finished act 3.",
+      "Fixed: in long Endless runs, names of biomes and bosses were sometimes in Polish in the English version.",
+    ],
+  },
+  {
     version: '0.72',
     lines: [
       "Less stutter when you enter a map: its ground and enemies are prepared while you choose the route. The longer you look at the map, the smoother the start.",

@@ -1,5 +1,11 @@
-## Stan (wersja 0.72.0)
+## Stan (wersja 0.73.0)
 
+- 0.73.0: dziennik runów, tarcza Kestry, angielskie nazwy w Endless.
+  - Dziennik (`game/journal.ts`, `ui/journal.ts`, zakładka na ekranie Rekordy): `SaveData.journal`, najwyżej `JOURNAL_MAX` = 30 wpisów, bez migracji.
+    Wpis powstaje w `endSlotRun` ze stanu z zapisu (`RunSnapshot`), więc obejmuje też run porzucony z menu. Przebieg map: `ExpeditionState.log`
+    i `Run.hpLow` (najniższe HP mapy, zapisywane w `stage`). Dane zostają u gracza: tekst kopiuje sam (`journalText`, `util/clipboard.ts`).
+  - Kestra: pełna Celność daje tarczę 6% maks. HP, łącznie do 18% (`BAL.resource.focus.shield`, `shieldCap`). Pomiar w BALANCE.md.
+  - `core/i18n.ts`: nazwa z liczbą rzymską na końcu („Królowa Bagien II”) tłumaczy się jak z cyfrą.
 - 0.72.0: płynność (bez zmian zasad i liczb balansu).
   - Symulacja: `SpatialHash.query` zwraca liczbę pozycji wpisanych do podanej tablicy, której nie skraca (`list()` daje zwykłą listę); szanse żywiołów
     (`elemChance`) liczone raz w `indexEffects`. Akty 3-4: czas kroku symulacji -23%.

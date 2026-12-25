@@ -322,7 +322,7 @@ Pule obiektów + spatial hash (cel: 60 FPS przy ~1000 wrogach i ~2000 pocisków)
 
 ## Struktura `src/`
 
-- `main.ts` — punkt wejścia (renderer, wejście, zapis, pętla); `util/format.ts` — zapis liczb, czasu i HP (`fmt`, `fmtTime`, `hpText`).
+- `main.ts` — punkt wejścia (renderer, wejście, zapis, pętla); `util/format.ts` — zapis liczb, czasu i HP (`fmt`, `fmtTime`, `hpText`), `util/clipboard.ts`.
 - `core/` — pętla, pule obiektów (`pool.ts`), renderer (W/H/ZOOM, `rect`, `circle`, `withAlpha`), input (akcje abstrakcyjne: klawiatura, pad, mysz/dotyk),
   font (`drawText`, `wrapText`, LINE_H 12, polskie znaki), paleta (`C`, `RAMP`), audio (Web Audio, `sfx.play`), `music.ts` (muzyka proceduralna,
   `music.setMood`), rng, save (`SAVE_VERSION`, `MIGRATIONS`, `seenVersion`), i18n (`tr`: PL → EN przez `i18n-en.ts`, EN → PL przez `i18n-pl.ts`).
@@ -343,10 +343,10 @@ Pule obiektów + spatial hash (cel: 60 FPS przy ~1000 wrogach i ~2000 pocisków)
   `hurtPlayer`, `recomputeStats` (bohater + pasywki + karty + ekwipunek), `indexEffects` (flagi i hooki z kart i super-bonusów),
   `emit` hooków (onHit, onKill, onAbilityCast, onDash, onDamageTaken, onLevelUp, onTick), ekwipunek (`equip`, `unequip`,
   `salvage`, `slotFor`), `toSnapshot`/`fromSnapshot`.
-- `game/` — też `render.ts` (świat), `scenery.ts` (skupiska dekoracji i kompozycje ruin, bez kolizji), `campaign.ts` (`endSlotRun`: koniec runu w slocie, rekordy).
+- `game/` — też `render.ts` (świat), `scenery.ts` (skupiska dekoracji i kompozycje ruin, bez kolizji), `campaign.ts` (`endSlotRun`: koniec runu w slocie, rekordy), `journal.ts` (dziennik runów: wpisy, tekst do schowka).
 - `ui/` — `theme.ts` (wspólny styl: kolory akcentów, odstępy, rozmiary HUD, `tile`, `meter`, `iconSlot`, `cornerTag`, `label`), `widgets.ts` (panel, dim, bar, Menu, slot — w stylu z theme.ts; `PickList` = lista dużych wierszy wyboru: karty, moce, relikwie; `inside` + `hovered`: na dotyku margines na palec wokół małych przycisków), `hud.ts` (tylko rysowanie + stan animacji `HudAnim`; pasek u góry, broń i umiejętności w dolnych rogach), `levelup.ts`, `cards.ts`, `items.ts` (LootView, InventoryView, `drawItemCard`, wspólna tabela porównania `compareTable`),
   `shop.ts` (ShopView), `anvil.ts` (AnvilView: lista przedmiotów i wiersze działań, etap `forge` z tabelą „teraz / po”, animacja młota), `expedition.ts` (ExpeditionMapView), `node-brief.ts` (`nodeBrief`: cel, ryzyko i nagroda węzła mapy), `collection.ts` (zakładki: karty i bany, unikaty, sekrety, bestiariusz, osiągnięcia), `meta.ts` (ekran Rozwój), `synergies.ts` (ekran synergii, ikony tagów), `powers.ts` (wybór mocy bossa), `pacts.ts` (ekran paktów), `game-screen.ts` (stany: play/levelup/cards/power/relic/loot/inventory/shop/anvil/synergies/build/pause/map/end; `saveSlot`, `overlayReturn`), `skills.ts` (`drawSkills`: opisy umiejętności na wyborze bohatera i w pauzie), `menus.ts` (`MainMenu`, `SlotScreen` per tryb: Ekspedycja i Endless, `HeroSelect` — zakładki Ogólne/Umiejętności/Zasób, przyciski Wstecz i Start, `RecordsScreen`), `whats-new.ts` (ekran nowości po aktualizacji: `NOTES`, `pendingNews`),
-  `app.ts` (interfejsy `Screen` i `App`), `build.ts` (bronie i pasywki w trakcie runu), `codex.ts` (Księga ewolucji), `relics.ts` (wybór relikwii), `help.ts`, `hints.ts` (podpowiedzi kontekstowe), `controls.ts` (zmiana klawiszy), `flash-warning.ts`.
+  `app.ts` (interfejsy `Screen` i `App`), `build.ts` (bronie i pasywki w trakcie runu), `codex.ts` (Księga ewolucji), `relics.ts` (wybór relikwii), `journal.ts` (zakładka Dziennik runów na ekranie Rekordy), `help.ts`, `hints.ts` (podpowiedzi kontekstowe), `controls.ts` (zmiana klawiszy), `flash-warning.ts`.
 - `game/tutorial.ts` (samouczek: kroki `STEPS`, teksty per urządzenie), `data/unlocks.ts` (odblokowania: `UNLOCKS`, `grantUnlocks`, `heroUnlocked`, `maxTier`),
   `dev/bot.ts` (bot testowy, tylko serwer deweloperski), `dev/players.ts` (typy graczy: `PLAYERS`) i `scripts/bot.cjs` (uruchamia bota w Playwright i wypisuje raport).
 

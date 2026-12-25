@@ -131,6 +131,7 @@ export class JournalView {
       const cols = 5, cw = Math.floor((bw - 4) / cols);
       e.maps.forEach(([act, row, kind, sec, low], i) => {
         const mx = bx + (i % cols) * cw, my = y + Math.floor(i / cols) * 23;
+        if (my > by + BODY[3] || my < by - 21) return;
         r.withAlpha(0.45, () => r.roundRect(mx, my, cw - 3, 21, 3, C.black));
         drawSprite(g, NODE_INFO[kind]?.icon ?? 'ex_fight', mx + 9, my + 10);
         drawText(g, `${act}.${row} ${fmtTime(sec)}`, mx + cw - 6, my + 1, C.lgray, { align: 'right', scale: smallS() });

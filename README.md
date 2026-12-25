@@ -96,7 +96,7 @@ src/
 - Boss po wykonaniu celu poziomu, z 3 fazami (spirale, wachlarze, szarża z zapowiedzią, przywołania, pierścienie). Pokonanie = zwycięstwo.
 - Skrzynie od elit i bossa (od wersji 0.4 dają przedmioty ekwipunku, patrz niżej).
 - 2 bohaterów: **Kestra** (strzelec: Salwa, Sieć, Przewrót, Deszcz strzał) i **Borgun** (wojownik: Szarża, Wstrząs, Doskok, Gniew tytana). Ultimate ładuje się zabójstwami. Umiejętności Q/E/R awansują w puli level upów.
-- Rekordy per bohater w localStorage (wersjonowany zapis), ustawienia: głośność, wstrząsy ekranu, debug.
+- Rekordy per bohater i dziennik 30 ostatnich runów w localStorage (wersjonowany zapis), ustawienia: głośność, wstrząsy ekranu, debug.
 
 **Etap 3** — kampania, Hardcore, karty:
 - Poziomy po kolei, bez końca: nieparzyste „przetrwaj X min”, parzyste „pokonaj N wrogów”, potem boss. 4 biomy (inne podłoże i kolory bossa) powtarzają się z numerem rzymskim. HP i obrażenia wrogów rosną wykładniczo z głębokością (`depthHpMul`, `depthDmgMul`), późniejsze poziomy startują z bogatszym składem fal.
