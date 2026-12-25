@@ -12,6 +12,7 @@ import { BAL } from '../data/balance';
 import { Run, HIT_LOG, type Mode, type RunSnapshot } from '../game/run';
 import { renderWorld, warmFx } from '../game/render';
 import { endSlotRun } from '../game/campaign';
+import { mapLog } from '../game/journal';
 import { fmt, fmtTime } from '../util/format';
 import type { App, Screen } from './app';
 import { button, Menu, dim, panel, inside, slot, bar, Scroll, Confirm, drawTip, ring, pill, statTile, tabs, tabRect, sectionTitle, rowBg, tableHead, type Tip } from './widgets';
@@ -341,9 +342,9 @@ export class GameScreen implements Screen {
     this.endMenu.sel = 1;
   }
 
-  private endSlot(): void {
+  private endSlot(won = false): void {
     const run = this.run;
-    endSlotRun(this.app.save, this.mode, { hero: this.heroId, depth: run.depth, totalTime: run.totalTime, kills: run.kills, level: run.level, expedition: run.expedition ?? undefined });
+    endSlotRun(this.app.save, this.mode, run.toSnapshot(run.depth, true), run.outcome === 'dead' ? 'dead' : won ? 'won' : 'quit', run.killedBy);
   }
 
   /** Poziom (mapa) Ekspedycji ukończony: powrót na mapę (po bossie: następny akt albo koniec wyprawy). Endless nie kończy poziomów. */
@@ -352,6 +353,7 @@ export class GameScreen implements Screen {
     if (this.mode === 'expedition') {
       const ex = run.expedition!, m = currentMap(ex)!;
       ex.cleared++;
+      (ex.log ??= []).push(mapLog(ex, run.time, run.hpLow));
       ex.bonus += mapReward(m);
       if (m.kind === 'secret' && !ex.voidKey) { ex.voidKey = true; this.showToast('Klucz Pustki! Po ostatnim akcie otworzy się akt 4'); }
       // Błogosławieństwo liczy każdą mapę z walką (także loch); bonusu obozu loch nie używa ani nie zużywa.
@@ -396,7 +398,7 @@ export class GameScreen implements Screen {
     this.discover(true);
     const X = BAL.expedition;
     this.awardEssence(X.winEssenceMul * (this.run.expedition!.act > X.acts ? X.voidEssenceMul : 1));
-    this.endSlot();
+    this.endSlot(true);
     this.app.persist();
     this.state = 'end';
     this.delay = END_DELAY;

@@ -26,6 +26,7 @@ import { MetaScreen } from './meta';
 import { BalanceScreen } from './balance';
 import { ControlsScreen } from './controls';
 import { HelpScreen } from './help';
+import { JournalView } from './journal';
 import { heroMeta, paragonLevel } from '../data/meta';
 import { pactLevel, pactBadge, heroSkins, BADGE_BY_ID } from '../data/pacts';
 import { UNLOCK_BY_ID, heroUnlocked, unlocked } from '../data/unlocks';
@@ -320,7 +321,7 @@ export class SlotScreen implements Screen {
         label: () => (this.confirmAbandon.armed ? 'Na pewno? Run przepadnie' : 'Porzuć run'),
         act: () => {
           if (!this.confirmAbandon.press()) return;
-          endSlotRun(app.save, mode, run);
+          endSlotRun(app.save, mode, run, 'quit');
           app.persist();
           app.go(new SlotScreen(app, mode));
         },
@@ -660,18 +661,36 @@ export class HeroSelect implements Screen {
   }
 }
 
-export class RecordsScreen implements Screen {
-  constructor(private readonly app: App) {}
+/** Tor zakładek ekranu rekordów: obok przycisku Wstecz, jak w Kolekcji. */
+const REC_TABS = [74, 8, 220, 16] as const;
 
-  update(): void {
+export class RecordsScreen implements Screen {
+  /** 0 = rekordy, 1 = dziennik runów. */
+  private tab = 0;
+  private readonly journal: JournalView;
+
+  constructor(private readonly app: App) {
+    this.journal = new JournalView(app);
+  }
+
+  update(dt: number): void {
     const inp = this.app.input;
-    if (inp.pressed('back') || inp.pressed('confirm') || inp.pressed('click')) this.app.go(new MainMenu(this.app));
+    if (inp.pressed('back') || backHit(inp)) { this.app.go(new MainMenu(this.app)); return; }
+    const hit = inp.pressed('click') ? [0, 1].findIndex((i) => inside(inp.mouse.x, inp.mouse.y, ...tabRect(...REC_TABS, 2, i))) : -1;
+    if (inp.pressed('inventory') || inp.pressed('left') || inp.pressed('right') || (hit >= 0 && hit !== this.tab)) {
+      this.tab = 1 - this.tab;
+      sfx.play('select');
+      return;
+    }
+    if (this.tab) this.journal.update(dt);
   }
 
   render(): void {
     const r = this.app.r, g = r.g;
     r.clear(C.black);
-    titleBar(r, 'Rekordy', 8);
+    backButton(r);
+    screenTabs(r, ...REC_TABS, ['Rekordy', 'Run journal'], this.tab);
+    if (this.tab) { this.journal.render(); return; }
     const recs = HEROES.map((h) => heroRecord(this.app.save, h.id));
     // Kafelki: najlepsze wyniki ze wszystkich bohaterów.
     const best = (f: (x: (typeof recs)[number]) => number) => Math.max(0, ...recs.map(f));

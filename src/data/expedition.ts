@@ -6,6 +6,7 @@ import { BAL } from './balance';
 import { BIOMES, BIOME_CYCLE, VOID_BIOME, type LevelDef, type Objective } from './levels';
 import { ELITE_MODS, eliteCompatible } from './enemies';
 import type { Element } from './elements';
+import type { MapLog } from '../game/journal';
 
 /**
  * Ekspedycja: skończona wyprawa przez BAL.expedition.acts aktów. Każdy akt to mapa rzędów po kilka węzłów —
@@ -174,6 +175,8 @@ export interface ExpeditionState {
   tormentMax?: number;
   /** Gracz stoi przy kowadle z węzła mapy (wznowienie zapisu otwiera kowadło zamiast mapy). */
   atAnvil?: boolean;
+  /** Ukończone mapy z walką (dziennik runów, game/journal.ts). */
+  log?: MapLog[];
 }
 
 /**

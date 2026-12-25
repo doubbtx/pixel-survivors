@@ -239,3 +239,51 @@ test('tryb łatwy: w każdym akcie tyle mniej obrażeń i HP wrogów, ile obiecu
     assert.ok(Math.abs(easy.maxHp / hard.maxHp - (1 - BAL.easy.hp)) < 0.01, `akt ${act}: HP × ${easy.maxHp / hard.maxHp}`);
   }
 });
+
+test('dziennik runów: śmierć, porzucenie i wygrana zapisują przebieg, stary i uszkodzony zapis się wczytuje', async () => {
+  const { endSlotRun } = await server.ssrLoadModule('/src/game/campaign.ts');
+  const { journalText, mapLog, JOURNAL_MAX } = await server.ssrLoadModule('/src/game/journal.ts');
+  const data = save.loadSave();
+  const run = new Run('kestra', 'expedition');
+  run.expedition = newExpedition();
+  run.expedition.path = [run.expedition.map[0].findIndex(Boolean)];
+  run.expedition.log = [mapLog(run.expedition, 45.4, 0.61)];
+  run.expedition.cleared = 1;
+  run.expedition.path.push(run.expedition.map[1].findIndex(Boolean));
+  run.time = 30;
+  run.player.iframes = 0;
+  run.hurtPlayer(run.stats.maxHp * 0.2, 'Dzik');
+  assert.ok(run.hpLow < 1);
+  // Najniższe HP mapy przeżywa wznowienie.
+  assert.equal(Run.fromSnapshot(JSON.parse(JSON.stringify(run.toSnapshot(1, true)))).hpLow, run.hpLow);
+  const killedBy = { src: 'Dzik', share: 80, last: 'Dzik', dmg: 34, hits: 3, recent: 100 };
+  endSlotRun(data, 'expedition', run.toSnapshot(1, true), 'dead', killedBy);
+  endSlotRun(data, 'expedition', run.toSnapshot(1, true), 'quit');
+  endSlotRun(data, 'expedition', run.toSnapshot(1, false), 'won');
+  const [won, quit, dead] = data.journal;
+  assert.deepEqual([dead.end, dead.cleared, dead.maps.length, dead.maps[0].slice(3), dead.maps[1].slice(3)], ['dead', 1, 2, [45, 61], [30, 0]]);
+  assert.deepEqual([dead.killer.src, dead.taken[0]], ['Dzik', ['Dzik', 100]]);
+  assert.equal(quit.maps[1][4], Math.round(run.hpLow * 100));
+  assert.equal(won.maps.length, 1);
+  const text = journalText(data.journal);
+  assert.ok(text.includes('80%') && text.includes('45s 61%') && !text.includes('undefined') && !text.includes('NaN'), text);
+  for (let i = 0; i < JOURNAL_MAX + 5; i++) endSlotRun(data, 'expedition', run.toSnapshot(1, true), 'quit');
+  assert.equal(data.journal.length, JOURNAL_MAX);
+  assert.ok(save.writeSave(data));
+  assert.equal(save.loadSave().journal.length, JOURNAL_MAX);
+  for (const broken of [undefined, 'x']) {
+    store.set(key, JSON.stringify({ ...data, journal: broken }));
+    assert.deepEqual(save.loadSave().journal, []);
+  }
+});
+
+test('angielskie nazwy biomów i bossów także w kolejnych cyklach Endless', async () => {
+  const { tr, setLang } = await server.ssrLoadModule('/src/core/i18n.ts');
+  const { levelDef } = await server.ssrLoadModule('/src/data/levels.ts');
+  setLang('en');
+  for (let depth = 1; depth <= 40; depth++) {
+    const { name, bossName } = levelDef(depth);
+    for (const s of [name, bossName]) assert.notEqual(tr(s), s, s);
+  }
+  assert.equal(tr('Królowa Bagien II'), 'Swamp Queen II');
+});

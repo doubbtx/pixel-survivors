@@ -140,9 +140,9 @@ function translate(s: string, depth: number): string {
   }
   if (cands.length) return lead + pick() + trail;
   const words = core.split(' ');
-  // Liczba na końcu albo na początku ("Krwawy księżyc 1s", "+1 Kamień kowalski"): reszta tłumaczona w całości.
+  // Liczba (też rzymska: „Królowa Bagien II” w Endless) na końcu albo na początku ("Krwawy księżyc 1s", "+1 Kamień kowalski"): reszta w całości.
   const last = words[words.length - 1];
-  if (words.length > 1 && /\d/.test(last)) {
+  if (words.length > 1 && /\d|^[IVX]+$/.test(last)) {
     const rest = words.slice(0, -1).join(' '), t = translate(rest, depth + 1);
     if (t !== rest) return lead + t + ' ' + last + trail;
   }

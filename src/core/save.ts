@@ -1,4 +1,5 @@
 import type { Lang } from './i18n';
+import type { JournalEntry } from '../game/journal';
 import type { RunSnapshot, SlotMode } from '../game/run';
 import type { MetaState } from '../data/meta';
 import { HERO_BY_ID } from '../data/heroes';
@@ -104,6 +105,8 @@ export interface SaveData {
   earlyDeaths?: number;
   settings: Settings;
   records: Record<string, HeroRecord>;
+  /** Dziennik runów (game/journal.ts): ostatnie zakończone, najnowszy pierwszy. Nowe pole bez migracji. */
+  journal?: JournalEntry[];
   /** Sloty zapisu per tryb: trwający run (między poziomami albo w trakcie poziomu). */
   slots: Record<SlotMode, RunSnapshot | null>;
   /** Komunikat do pokazania w menu przy następnym uruchomieniu (np. przerwany run). */
@@ -335,6 +338,8 @@ function decode(text: string): SaveData {
     version: SAVE_VERSION,
     settings: settingsOf(base.settings, d.settings ?? {}),
     records: { ...d.records },
+    // Uszkodzony dziennik nie blokuje postępu: to tylko historia.
+    journal: Array.isArray(d.journal) ? d.journal : [],
     slots: { endless: d.slots?.endless ?? null, expedition: d.slots?.expedition ?? null },
     notice: d.notice ?? '',
     collection: { ...base.collection, ...d.collection },

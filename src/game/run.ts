@@ -179,7 +179,7 @@ export interface RunSnapshot {
   /** Umiejętności po ewolucji. */
   abilityEvo?: AbilitySlot[];
   /** Postęp przerwanego poziomu (zapis w trakcie): czas, zabójstwa, elity, zdarzenia, HP bossa (ułamek). */
-  stage?: { time: number; kills: number; eliteT: number; nextEvent: number; bossHpFrac: number; nextBossAt?: number; revivesUsed?: number;
+  stage?: { time: number; hpLow?: number; kills: number; eliteT: number; nextEvent: number; bossHpFrac: number; nextBossAt?: number; revivesUsed?: number;
     feat?: Run['feat']; killTimes?: number[]; bossElapsed?: number;
     timers?: Record<AbilitySlot, { cd: number; activeT: number }>; iframes?: number;
     /** Premie poziomu (błogosławieństwo, obóz, kapliczki, Moc run); `t` null = do końca poziomu (JSON nie zapisuje Infinity). */
@@ -510,6 +510,8 @@ export class Run {
   bossHpFrac = 1;
   // Czas poprzednich części walki do wyczynu, bez przesuwania animacji i ataków bossa.
   bossElapsed = 0;
+  /** Najniższy ułamek HP na tej mapie (dziennik runów). */
+  hpLow = 1;
   /** Augmenty broni (id z data/augments.ts) i nadane przez nie żywioły (nazwa źródła → żywioł). */
   augments: string[] = [];
   augElem = new Map<string, Element>();
@@ -664,6 +666,7 @@ export class Run {
     this.levelInfo = this.levelFor(depth);
     this.shop = null;
     this.time = 0;
+    this.hpLow = 1;
     this.levelKills = 0;
     this.boss = null;
     this.bossSpawned = false;
@@ -2209,6 +2212,7 @@ export class Run {
     p.shield -= absorbed;
     dmg -= absorbed;
     p.hp -= dmg;
+    this.hpLow = Math.min(this.hpLow, p.hp / this.stats.maxHp);
     this.cardState['sec.ganryu'] = 0;
     // Płaszcz cienia (relikwia): po trafieniu chwila nietykalności.
     if (this.relic('cloak') && this.cloakCd <= 0) { p.iframes = Math.max(p.iframes, BAL.relics.cloakTime); this.cloakCd = BAL.relics.cloakCd; this.burst(p.x, p.y, C.lavender, 12, 60); }
@@ -2486,7 +2490,7 @@ export class Run {
       shop: this.shop, elixirsBought: this.elixirsBought, shards: this.shards, healed: this.healed, shopLevel: this.shopLevel, anvilLevel: this.anvilLevel,
       abilityEvo: (Object.keys(ab) as AbilitySlot[]).filter((k) => ab[k].def.evolved),
       stage: inProgress ? {
-        time: this.time, kills: this.levelKills, eliteT: this.eliteT, nextEvent: this.nextEvent,
+        time: this.time, hpLow: this.hpLow, kills: this.levelKills, eliteT: this.eliteT, nextEvent: this.nextEvent,
         bossHpFrac: this.boss && !this.dungeon ? this.boss.hp / this.boss.maxHp : this.bossHpFrac, nextBossAt: this.nextBossAt,
         revivesUsed: this.revivesUsed,
         feat: { ...this.feat }, killTimes: [...this.killTimes],
@@ -2589,6 +2593,7 @@ export class Run {
     // Przerwany poziom: wznowienie od zapisanego postępu (boss, jeśli był, wraca z zapisanym HP).
     if (s.inProgress && s.stage) {
       run.time = s.stage.time;
+      run.hpLow = s.stage.hpLow ?? 1;
       run.levelKills = s.stage.kills;
       run.eliteT = s.stage.eliteT;
       run.nextEvent = s.stage.nextEvent;

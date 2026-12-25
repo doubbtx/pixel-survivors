@@ -31,6 +31,13 @@ const COLL = `(async()=>{const I=(m)=>import('/src/data/'+m+'.ts'),s=window.__sc
 const C=(await I('cards')).CARDS,U=(await I('items')).UNIQUES,X=(await I('secrets')).SECRETS,E=(await I('bestiary')).BESTIARY,A=(await I('achievements')).ACHIEVEMENTS,F=(await I('feats')).FEATS,{BAL}=await I('balance');
 s.collection.seen=ids(C,(_,i)=>i%7);s.collection.banned=s.collection.seen.slice(-BAL.cardBanSlots);s.collection.picks=Object.fromEntries(s.collection.seen.map((id)=>[id,1234]));s.collection.uniques=ids(U,(_,i)=>i%3);s.collection.secrets=ids(X,(_,i)=>i%3);
 s.achievements=ids(A,(_,i)=>i%3);s.bestiary=Object.fromEntries(E.map((b,i)=>[b.id,i%5?b.legend:3]));s.feats=Object.fromEntries(ids(F,(_,i)=>i%2).map((id)=>[id,123]));})()`;
+/** Dziennik runów: wyprawa z kompletem map, najdłuższymi nazwami źródeł i przedmiotów, run Endless, poddanie i wygrana. */
+const RUNS = `(async()=>{const I=(m)=>import('/src/data/'+m+'.ts'),s=window.__screen().app.save,long=(l,n)=>l.map((x)=>x.name).sort((a,b)=>b.length-a.length).slice(0,n);
+const W=(await I('weapons')).WEAPONS,P=(await I('passives')).PASSIVES,C=(await I('cards')).CARDS,R=(await I('relics')).RELICS,E=Object.values((await I('enemies')).ENEMIES),U=(await I('items')).UNIQUES;
+const K=['fight','elite','ambush','hunt','dungeon','vault','boss'],maps=[1,2,3,4].flatMap((a)=>K.map((k,i)=>[a,i+1,k,45+i*37,100-i*15])),foe=long(E,8);
+const run={at:Date.UTC(2026,11,25,4,10),v:'0.73.0',mode:'expedition',hero:'takezo',end:'dead',time:5430,level:123,kills:123456,easy:true,depth:1,act:4,cleared:27,tier:3,torment:10,killer:{src:foe[0],share:80,last:foe[1],dmg:1234,hits:12,recent:100},
+maps,dealt:long(W,8).map((n,i)=>[n,30-i*3]),taken:foe.map((n,i)=>[n,30-i*3]),weapons:W.slice(-6).map((w)=>[w.id,8]),passives:P.slice(0,6).map((p)=>[p.id,5]),cards:C.slice(0,24).map((c,i)=>[c.id,1+i%3]),relics:R.slice(0,3).map((x)=>x.id),items:long(U,6).map((n,i)=>[n,i%6])};
+s.journal=[run,{...run,hero:'kestra',end:'won',torment:0,easy:false,killer:undefined},{...run,mode:'endless',end:'quit',maps:[],act:undefined,cleared:undefined,tier:undefined,torment:undefined,killer:undefined},...Array(12).fill({...run,end:'quit'})];})()`;
 /** Kolekcja: zaznacza kartę z danym polem (bohatera, z osiągnięcia, przeklętą) - pod kartą jest wtedy najwięcej dopisków. */
 const CARD = (field) => `(async()=>{const s=window.__screen(),C=(await import('/src/data/cards.ts')).CARDS,O={silver:0,gold:1,prism:2},L=[...C].sort((a,b)=>O[a.rarity]-O[b.rarity]||Number(!!a.hero)-Number(!!b.hero));s.sel=L.findIndex((c)=>c['${field}']);})()`;
 const right = (prefix, n) => Array.from({ length: n }, (_, i) => ({ k: 'ArrowRight', w: 300, chk: `${prefix}${i + 2}` }));
@@ -51,7 +58,8 @@ const MENU = [
   ...['arsenal', 'uniques', 'secrets', 'bestiary', 'achievements', 'feats'].map((t) => ({ k: 'Tab', w: 300, chk: `coll_${t}` })), { k: 'Tab', w: 200 },
   ...['hero', 'unlock', 'cursed'].map((f) => ({ js: CARD(f), wait: 200, chk: `coll_card_${f}` })),
   go('codex', 'CodexScreen', B), { chk: 'codex1' }, ...right('codex', 4),
-  go('menus', 'RecordsScreen'), { chk: 'records' },
+  go('menus', 'RecordsScreen'), { chk: 'records' }, { k: 'Tab', w: 200, chk: 'journal_empty' }, { js: RUNS, wait: 400, chk: 'journal' },
+  { js: `(()=>{window.__screen().journal.body.y=1e4;})()`, wait: 200, chk: 'journal_bottom' }, { k: 'ArrowDown', w: 200, chk: 'journal_won' }, { k: 'ArrowDown', w: 200, chk: 'journal_endless' }, { k: 'Enter', w: 300, chk: 'journal_copied' },
   go('help', 'HelpScreen', B), { chk: 'help1' }, ...right('help', 8),
   go('menus', 'SettingsScreen', B), { chk: 'settings1' }, ...Array.from({ length: 4 }, (_, i) => ({ k: 'Tab', w: 300, chk: `settings${i + 2}` })),
   go('controls', 'ControlsScreen', B), { chk: 'controls' },
