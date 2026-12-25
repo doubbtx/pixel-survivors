@@ -2247,7 +2247,6 @@ export const EN: Record<string, string> = {
   "Góra/dół: bohater    Lewo/prawo: zakładki": "Up/down: hero    Left/right: tabs",
   "Plecak [I]": "Backpack [I]",
   "Menu [Esc]": "Menu [Esc]",
-  "Wyrusz [Enter]": "Travel [Enter]",
   "mapy {}": "maps {}",
   "esencja +{}%": "essence +{}%",
   "Nagrody za modyfikatory ukończonych map. Na koniec wyprawy dostaniesz tyle więcej esencji do Rozwoju.": "Rewards from the modifiers of maps you finished. At the end of the expedition you get this much more essence for Progression.",

@@ -620,6 +620,7 @@ export const PL: Record<string, string> = {
   "Progress": "Postęp",
   "Other": "Inne",
   "Recommended for a first run": "Polecane na początek",
+  "Travel": "Wyrusz",
   "Pick the next map (click or arrows), then Travel (Enter).": "Wybierz następną mapę (klik albo strzałki), potem Wyrusz (Enter).",
   "Keys 1-4: difficulty of the act. More modifiers = bigger rewards.": "Klawisze 1-4: trudność aktu. Więcej modyfikatorów = większe nagrody.",
   "Relic": "Relikwia",

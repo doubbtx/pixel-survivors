@@ -358,7 +358,7 @@ export class ExpeditionMapView {
       button(r, TOR_X, TOR_Y, TOR_W, TOR_H, `${n ? `${tr('Torment')} ${n}/${ex.tormentMax}` : `${tr('Torment')}: ${tr('off')}`} [T]`, { accent: C.red, col: n ? C.white : C.lgray, active: n > 0 });
     }
     if (target === undefined) return;
-    button(r, ...GO_BTN, 'Wyrusz', { active: true, scale: 1.4 });
+    button(r, ...GO_BTN, 'Travel', { active: true, scale: 1.4 });
     const m = ex.map[next][target]!;
     if (m.tiers && this.tiersShown()) this.renderTiers(r, m);
     const rows = this.peek ? [this.peek] : lanes.map((l): [number, number] => [next, l]);

@@ -111,7 +111,7 @@ const GAME = [
   { js: `(async()=>{const {GameScreen:G}=await import('/src/ui/game-screen.ts'),a=window.__screen().app;a.save.earlyDeaths=1;a.save.unlocks=[];a.save.seenHints=[];a.go(new G(a,'morwen','expedition'));})()`, wait: 900 },
   // Pierwsza mapa nowego gracza (trudność zablokowana): z podpowiedzią (hints=1) opis zaznaczonej mapy razem z nagrodą mieści się bez przewijania.
   { js: `(async()=>{${R}const {MAP_BONUSES:B}=await import('/src/data/expedition.ts'),row=r.expedition.map[0],n=row.find((x)=>x);for(let i=0;i<4;i++)row[i]??={...n};n.bonus=B.reduce((a,b)=>b.desc.length>a.desc.length?b:a).id;s.map.sel=0;})()`, wait: 300, chk: 'map_first', on: 'map', ok: 's.map.modScroll.max<=0' },
-  { js: `(()=>{${R}s.state='play';r.addCard('p_phoenix');r.featsRun=['massacre','combo','speedboss'];r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Shattered Knight',share:2679,last:'Shattered Knight',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Shattered Knight',4321],['Kolce',12]]);r.dmgBySource=new Map([['Arrow',900],['Volley',300],['Burza',100]]);})()`, wait: 2500 },
+  { js: `(()=>{${R}s.state='play';r.addCard('p_phoenix');r.featsRun=['massacre','combo','speedboss'];r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Shattered Knight',share:2679,last:'Shattered Knight',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Shattered Knight',4321],['Kolce',12]]);r.dmgBySource=new Map([['Strzała',900],['Salwa',300],['Burza',100]]);})()`, wait: 2500 },
   { js: `(async()=>{${R}s.unlockedRun=(await import('/src/data/unlocks.ts')).UNLOCKS.slice(0,30);})()`, wait: 200, chk: 'end_easy1', on: 'end', has: 'Easy mode|tryb łatwy' }, { js: '0', chk: 'end_easy_tip', has: 'broken mirror|pękniętym lustrze' }, ...right('end_easy', 5),
   // Samouczek: najdłuższe kroki (unik, łup) i podsumowanie po bossie.
   { js: `(async()=>{const {GameScreen:G}=await import('/src/ui/game-screen.ts'),a=window.__screen().app;a.go(new G(a,'kestra','endless',undefined,true));})()`, wait: 900 },
@@ -168,6 +168,14 @@ async function run(lang, name, steps, report, errs, misses) {
     }));
   }, { lang, ...args });
   await p.reload(); await p.waitForTimeout(1500);
+  // Słowa, które słowniki znają tylko z drugiego języka. `trMisses` widzi polski po polskich literach, więc „Wyrusz” przechodziło.
+  const alien = new Set(await p.evaluate(async (lang) => {
+    const big = (m) => Object.values(m).find((x) => x && typeof x === 'object' && Object.keys(x).length > 100);
+    const pl = big(await import('/src/core/i18n-pl.ts')), en = big(await import('/src/core/i18n-en.ts'));
+    const words = (...a) => new Set(a.flat().join(' ').toLowerCase().match(/[a-ząćęłńóśźż]{3,}/g));
+    const P = words(Object.values(pl), Object.keys(en)), E = words(Object.keys(pl), Object.values(en));
+    return lang === 'en' ? [...P].filter((w) => !E.has(w)) : [...E].filter((w) => !P.has(w));
+  }, lang));
   const tag = ['hints', 'small', 'wide', 'touch', 'pad', 'hud'].filter((k) => args[k]).join('-'), dir = `/tmp/layout-shots/${tag ? tag + '-' : ''}${lang}`, ox = args.wide ? (1800 / 3 - 480) / 2 : 0;
   fs.mkdirSync(dir, { recursive: true });
   for (const st of steps) {
@@ -189,6 +197,7 @@ async function run(lang, name, steps, report, errs, misses) {
       for (const t of texts) if (st.no && new RegExp(st.no).test(t.s)) issues.push(`UNWANTED "${t.s}"`);
       // Liczba bez zaokrąglenia („34.54999999999996/120”).
       for (const t of new Set(texts.map((t) => t.s))) if (/\d\.\d{3}/.test(t)) issues.push(`RAW NUMBER "${t}"`);
+      for (const t of new Set(texts.map((t) => t.s))) if (!t.startsWith('Language /') && (t.toLowerCase().match(/[a-ząćęłńóśźż]{3,}/g) ?? []).some((w) => alien.has(w))) issues.push(`LANGUAGE "${t}"`);
       const E = 0.6;
       // unikalne napisy (cień/obrys = ten sam napis przesunięty)
       const uniq = [];
