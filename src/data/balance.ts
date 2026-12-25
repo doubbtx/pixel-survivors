@@ -364,7 +364,8 @@ export const BAL = {
     /** Minibossowie biomów: w Endless pierwszy po `first` s, potem co `every` s; w Ekspedycji na mapie elit przy połowie celu. */
     miniFirst: 150, miniEvery: 240, miniAt: 0.5, miniLeapH: 22,
     mortarEvery: 3.4, mortarCount: 3, mortarSpread: 40, mortarDelay: 1.1, mortarDmg: 1.6, mortarR: 11,
-    leapEvery: 2.2, leapTime: 0.6, leapHeight: 12, leapRange: 70, leapRing: 8,
+    // Kwas Ropuchy leci tylko `leapLife` s (0.69, ok. 33 jednostki): kto zejdzie z miejsca lądowania, jest bezpieczny.
+    leapEvery: 2.2, leapTime: 0.6, leapHeight: 12, leapRange: 70, leapRing: 8, leapLife: 0.6,
     // Zapowiedź ugryzienia 0.7 → 0.9 s (0.67): wyjście z kręgu to ok. 0.4 s biegu, więc przy refleksie 0.3 s zostawało 0 zapasu.
     burrowUnder: 2.6, burrowUp: 2.5, burrowWarn: 0.9, burrowR: 20,
     flameRange: 55, flameWarn: 0.6, flameCount: 7, flameCone: 0.55, flameEvery: 3,
@@ -467,7 +468,7 @@ export const BAL = {
     endlessEssenceMul: 0.6,
     /** Paragon: poziom = sqrt(cała esencja / dzielnik); każdy poziom daje tyle obrażeń i maks. HP. */
     paragonDiv: 40,
-    paragonPct: 0.01,
+    paragonPct: 0.025,
     /** Prestiż: wymagana wydana esencja; bonus za każdy prestiż (statystyki, esencja). */
     prestigeCost: 1500,
     prestigePct: 0.05,
@@ -633,7 +634,7 @@ export const BAL = {
      * głębokości 3,6 raza więcej HP niż akt 3: przy tych samych liczbach Skarbiec i boss trwały tam po 12-14 min.
      */
     actHp: [0, 0.15, 1.6, 0.4] as number[],
-    actDmg: [0, 0, 0.6] as number[],
+    actDmg: [0, 0, 1.4, 0.6] as number[],
     /** Dodatkowy tłum wrogów na mapach Ekspedycji (flaga enemyCount) w akcie. */
     crowd: (act: number) => 0.6 + 0.3 * act,
     /** Pierwszy węzeł wyprawy (playtest 0.43.2: gracze i boty ginęli tu w 50-100 s): cel zabójstw, mniej wrogów (enemyCount), cisza bez sytuacji, zadań i wydarzeń (s), pierwsza elita (s). */

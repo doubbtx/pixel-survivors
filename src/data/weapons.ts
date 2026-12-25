@@ -79,7 +79,7 @@ export const WEAPONS: WeaponDef[] = [
     evolves: [{ passive: 'might', into: 'bolt_evo' }],
   },
   {
-    id: 'bolt_evo', name: 'Gwiezdny grad', desc: 'Grad gwiazd przebijających wrogów.', icon: 'ic_bolt_evo', kind: 'bolt', role: 'hybrid', color: C.yellow, proj: 'star',
+    id: 'bolt_evo', name: 'Gwiezdny grad', desc: 'Grad gwiazd przebijających wrogów.', icon: 'ic_bolt_evo', kind: 'bolt', role: 'single', color: C.yellow, proj: 'star',
     base: S({ damage: 28, cooldown: 0.5, amount: 5, speed: 220, area: 1.2, duration: 2, pierce: 3, knock: 1.5 }),
     levels: [], evolved: true,
   },
@@ -90,7 +90,7 @@ export const WEAPONS: WeaponDef[] = [
     evolves: [{ passive: 'wings', into: 'arrow_evo' }],
   },
   {
-    id: 'arrow_evo', name: 'Wichrowy łuk', desc: 'Nawałnica strzał niesiona wiatrem.', icon: 'ic_arrow_evo', kind: 'bolt', role: 'hybrid', color: C.white, proj: 'arrow', hero: 'kestra',
+    id: 'arrow_evo', name: 'Wichrowy łuk', desc: 'Nawałnica strzał niesiona wiatrem.', icon: 'ic_arrow_evo', kind: 'bolt', role: 'single', color: C.white, proj: 'arrow', hero: 'kestra',
     base: S({ damage: 30, cooldown: 0.42, amount: 4, speed: 300, duration: 1.4, pierce: 6, knock: 1.5 }),
     levels: [], evolved: true,
   },
@@ -189,7 +189,7 @@ export const WEAPONS: WeaponDef[] = [
     evolves: [{ passive: 'lens', into: 'staff_evo' }],
   },
   {
-    id: 'staff_evo', name: 'Kostur feniksa', desc: 'Słoneczne kule przebijające wrogów.', icon: 'ic_staff_evo', kind: 'bolt', role: 'hybrid', color: C.yellow, proj: 'sun', hero: 'ignara',
+    id: 'staff_evo', name: 'Kostur feniksa', desc: 'Słoneczne kule przebijające wrogów.', icon: 'ic_staff_evo', kind: 'bolt', role: 'single', color: C.yellow, proj: 'sun', hero: 'ignara',
     base: S({ damage: 34, cooldown: 0.5, amount: 4, speed: 200, area: 1.6, duration: 1.8, pierce: 3, knock: 2 }),
     levels: [], evolved: true,
   },
@@ -212,7 +212,7 @@ export const WEAPONS: WeaponDef[] = [
     evolves: [{ passive: 'fury', into: 'knives_evo' }],
   },
   {
-    id: 'knives_evo', name: 'Wachlarz cieni', desc: 'Chmara noży przebijających wrogów.', icon: 'ic_knives_evo', kind: 'bolt', role: 'hybrid', color: C.white, proj: 'knife', hero: 'vesper',
+    id: 'knives_evo', name: 'Wachlarz cieni', desc: 'Chmara noży przebijających wrogów.', icon: 'ic_knives_evo', kind: 'bolt', role: 'single', color: C.white, proj: 'knife', hero: 'vesper',
     base: S({ damage: 22, cooldown: 0.28, amount: 4, speed: 300, duration: 1, pierce: 3, knock: 1 }),
     levels: [], evolved: true,
   },
@@ -264,11 +264,11 @@ export const WEAPONS: WeaponDef[] = [
     levels: [], evolved: true,
   },
   {
-    id: 'f_firearrow', name: 'Płonące strzały', desc: 'Strzały wybuchające ogniem przy trafieniu.', icon: 'ic_f_firearrow', kind: 'bolt', role: 'hybrid', color: C.orange, proj: 'arrow', hero: 'kestra',
+    id: 'f_firearrow', name: 'Płonące strzały', desc: 'Strzały wybuchające ogniem przy trafieniu.', icon: 'ic_f_firearrow', kind: 'bolt', role: 'single', color: C.orange, proj: 'arrow', hero: 'kestra',
     base: S({ damage: 36, cooldown: 0.42, amount: 4, speed: 300, duration: 1.4, pierce: 4, knock: 2 }), levels: [], evolved: true, fused: true, hybrid: { blast: 0.6 },
   },
   {
-    id: 'f_stormarrow', name: 'Burzowe strzały', desc: 'Strzały rozszczepiające się przy trafieniu, porażają.', icon: 'ic_f_stormarrow', kind: 'bolt', role: 'hybrid', color: C.yellow, proj: 'arrow', hero: 'kestra',
+    id: 'f_stormarrow', name: 'Burzowe strzały', desc: 'Strzały rozszczepiające się przy trafieniu, porażają.', icon: 'ic_f_stormarrow', kind: 'bolt', role: 'single', color: C.yellow, proj: 'arrow', hero: 'kestra',
     base: S({ damage: 34, cooldown: 0.4, amount: 4, speed: 300, duration: 1.4, pierce: 5, knock: 1.5 }), levels: [], evolved: true, fused: true, hybrid: { split: true },
   },
   {
@@ -280,11 +280,11 @@ export const WEAPONS: WeaponDef[] = [
     base: S({ damage: 52, cooldown: 0.8, amount: 4, speed: 260, duration: 0.8, pierce: 999, knock: 4 }), levels: [], evolved: true, fused: true,
   },
   {
-    id: 'f_stormstaff', name: 'Kostur burzy', desc: 'Słoneczne kule naprowadzane na kolejnych wrogów, porażają.', icon: 'ic_f_stormstaff', kind: 'bolt', role: 'hybrid', color: C.yellow, proj: 'sun', hero: 'ignara',
+    id: 'f_stormstaff', name: 'Kostur burzy', desc: 'Słoneczne kule naprowadzane na kolejnych wrogów, porażają.', icon: 'ic_f_stormstaff', kind: 'bolt', role: 'single', color: C.yellow, proj: 'sun', hero: 'ignara',
     base: S({ damage: 40, cooldown: 0.45, amount: 4, speed: 210, area: 1.6, duration: 1.8, pierce: 3, knock: 2 }), levels: [], evolved: true, fused: true, hybrid: { seek: true },
   },
   {
-    id: 'f_comet', name: 'Kometa', desc: 'Ogromne kule ognia wybuchające przy trafieniu.', icon: 'ic_f_comet', kind: 'bolt', role: 'hybrid', color: C.red, proj: 'sun', hero: 'ignara',
+    id: 'f_comet', name: 'Kometa', desc: 'Ogromne kule ognia wybuchające przy trafieniu.', icon: 'ic_f_comet', kind: 'bolt', role: 'single', color: C.red, proj: 'sun', hero: 'ignara',
     base: S({ damage: 46, cooldown: 0.55, amount: 3, speed: 180, area: 2, duration: 1.8, pierce: 1, knock: 3 }), levels: [], evolved: true, fused: true, hybrid: { blast: 1 },
   },
   {
