@@ -1587,7 +1587,7 @@ const HINT_BOX: Partial<Record<string, HintBox>> = {
   levelup: { x: 118, y: -1, w: 298 },
   cards: { x: 160, y: -1, w: 256 },
   power: { x: 118, y: -1, w: 298 },
-  loot: { x: 3, y: 204, w: 135 },
+  loot: { x: 8, y: 206, w: 300 },
   shop: { x: 6, y: 232, w: 266, up: true },
   anvil: { x: 180, y: 247, w: 296, up: true }, // pasek opisu pod działaniami (ui/anvil.ts INFO_Y)
 };

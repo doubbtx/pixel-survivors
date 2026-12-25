@@ -207,6 +207,12 @@ function takeAll(run: Run, first: Item): string {
  * Nakładka łupu: nowy przedmiot z tabelą porównania do założonego w tym slocie.
  * Wybór: załóż / do plecaka / rozłóż na złoto.
  */
+/**
+ * Przyciski łupu stoją obok karty, w wierszach na palec (środek, góra, szerokość; wysokość wiersza). „Rozłóż” niszczy przedmiot bez
+ * pytania, więc ma odstęp z obu stron (0.70: na telefonie wiersze po 3 mm, jeden pod drugim).
+ */
+const LOOT_MENU = [394, 38, 156] as const, LOOT_ROW = 28, LOOT_GAP = 12;
+
 export class LootView {
   readonly item: Item;
   private menu: Menu;
@@ -229,13 +235,13 @@ export class LootView {
         act: () => { if (run.bag.length < BAL.bagSize) { run.stash(it); this.finish(''); } },
       },
       { label: () => `Rozłóż (+${salvageGold(it, run.stats.greed)} zł, +${salvageShards(it)} odł.)`, act: () => { run.salvage(it); this.finish(''); } },
-    ], W / 2, 207, 200, 14);
+    ], LOOT_MENU[0], LOOT_MENU[1], LOOT_MENU[2], LOOT_ROW, { 2: LOOT_GAP, 3: LOOT_GAP });
+    this.menu.boxed = true;
     // Seria łupu (0.44, playtest 2: po bossie 3 okna łupu pod rząd): ten i dalsze zwykłe przedmioty z kolejki naraz do
     // plecaka (pełny plecak: rozłożone); unikaty i legendy zostają w kolejce na osobne okno.
     const rest = () => run.pendingLoot.filter((l) => !special(l.item)).length;
     if (rest() > 0 && !special(it)) {
       this.menu.items.push({ label: () => `${tr('Take all to backpack')} (${rest() + 1})`, act: () => this.finish(takeAll(run, it)) });
-      this.menu.y -= 14;
     }
     sfx.play(it.rarity >= 3 || it.super || it.unique ? 'levelup' : 'chest');
   }
@@ -256,8 +262,7 @@ export class LootView {
     dim(r);
     const title = it.unique ? 'Unikat!' : this.title ?? (this.source === 'boss' ? 'Łup bossa!' : this.source === 'elite' ? 'Skrzynia elity!' : 'Przedmiot!');
     drawText(r.g, title, W / 2, 10, it.super ? C.yellow : itemColor(it), { align: 'center', scale: 2, outline: C.black });
-    // Przy czwartej opcji („Wszystko do plecaka”) karta niższa, żeby menu jej nie zasłaniało.
-    drawItemCard(r, it, W / 2 - 150, 34, 300, this.menu.items.length > 3 ? 154 : 168, run.equipment[run.slotFor(it)]);
+    drawItemCard(r, it, 8, 34, 300, 168, run.equipment[run.slotFor(it)]);
     this.menu.render(r);
   }
 }
