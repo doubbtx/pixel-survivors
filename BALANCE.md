@@ -189,3 +189,22 @@ Jeden zapis na serię, esencja z każdej wyprawy wydawana na Rozwój.
 Pewny jest wzrost w akcie 2 (95%: 10 do 70 wypraw). W akcie 3 kierunek jest dobry, ale przypadek nie jest wykluczony (95%: -8 do 30).
 Boss aktu 3 nadal jest najtrudniejszym miejscem: 198 walk, 40 wygranych. Cel 10-15 wypraw trafiony tylko z trybem łatwym, który gra sama
 proponuje po dwóch wczesnych porażkach. Bez niego Niedzielny w 0.67 wygrywał 1 z 14 serii.
+
+# Zasadzka i areny w akcie 1 (0.74.1)
+
+Powód: dwa dzienniki autora (Borgun zginął w Skarbcu na 3. mapie po 20 s, Kestra w Zasadzce 2.4). Model Niedzielnego, 3. mapa aktu 1 wymuszona
+na dany rodzaj, ziarna 800-817, 7 bohaterów, 126 wypraw na wiersz (Loch: ziarna 800-811, 84 wyprawy):
+
+| 3. mapa | Śmierci w 0.74.0 | Śmierci w 0.74.1 | Najniższe HP (mediana) |
+|---|---:|---:|---:|
+| Zwykła walka | 7 (6%) | bez zmian | 79% |
+| Skarbiec | 37 (29%) | 21 (17%) | 58% → 73% |
+| Zasadzka | 36 (29%) | 22 (17%) | 37% → 48% |
+| Loch | 24 (29%) | 15 (18%) | 36% → 60% |
+| Polowanie | 31 (25%) | bez zmian | 43% |
+
+- Pierścienie Zasadzki omijały rampę aktu 1 (mniej strzelców i mniejszy tłum). Teraz ją uwzględniają (`rampMix`), rosną wolniej i mają jedną
+  elitę zamiast dwóch (`ambushGrow`, `ambushElites`, `ambushCrowd`).
+- W Skarbcu i Lochu zabijał wyłącznie strażnik. W akcie 1 bije o 35% słabiej (`secretsMap.guardDmg`), dalsze akty bez zmian.
+- Polowanie: jedna elita eskorty zamiast dwóch nic nie zmieniła (31 → 30 śmierci), więc zmianę wycofano. Zabija sam Król Dzików.
+- Akt 2: próba za mała na wnioski (Ekspert w Zasadzce 2.4 zginął 1 raz na 10, na zwykłej mapie 1 na 11).

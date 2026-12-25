@@ -7,6 +7,7 @@ import { BIOME_MINIBOSS } from '../data/enemies';
 import type { Stats } from '../entities/types';
 import type { Run } from '../game/run';
 import { spawnEnemy } from './spawner';
+import { byAct } from '../data/expedition';
 import { grantMat } from './forge';
 import { updateMapSecrets, touchSecret } from './mapsecrets';
 
@@ -147,7 +148,10 @@ function spawnWave(run: Run): void {
   // HP skalowane siłą buildu słabiej, jak u bossa.
   if (d.wave === wavesOf(d) - 1) {
     const w = spawnEnemy(run, d.kind === 'vault' ? 'warden' : 'keeper', d.cx, d.cy - E.arenaR * 0.6, { elite: [] });
-    if (w) w.maxHp = w.hp = w.maxHp * Math.pow(run.powerMul, BAL.bossPowerExp - 1);
+    if (w) {
+      w.maxHp = w.hp = w.maxHp * Math.pow(run.powerMul, BAL.bossPowerExp - 1);
+      if (run.expedition) w.damage *= byAct(BAL.secretsMap.guardDmg, run.expedition.act);
+    }
   }
   d.wave++;
 }

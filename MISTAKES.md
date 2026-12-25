@@ -185,3 +185,12 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 ### Dokumentacja rozjeżdża się z kodem (0.65)
 - `AGENTS.md` podawał wersję zapisu 10, gdy w kodzie była 13, i nie znał kilkunastu plików. Przy zmianie `SAVE_VERSION`, stanów
   ekranu gry albo dodaniu pliku w `src` popraw mapę projektu w tym samym commicie. Liczby zawsze sprawdzaj w kodzie.
+
+### Wniosek z 21 wypraw okazał się odwrotny (0.74.1)
+- **Objaw:** na 21 próbach Skarbiec zabijał 9%, a zmiana Polowania „obniżała śmierci o połowę”. Na 126 próbach było to 29% i brak zmiany.
+- **Zasada:** różnicę w śmiertelności jednej mapy oceniaj na co najmniej 100 wyprawach na wariant. Żeby trwało to 2-3 min, wymuś rodzaj węzła
+  i ucinaj wyprawę zaraz po nim.
+
+### Nowa oprawa zostawiła za cienkie zapowiedzi ataków (0.74.1)
+- **Przyczyna:** `Renderer.ellipse` rysował linię pół piksela, a `circle` cały piksel. Na ciemnym tle uchodziło, na jasnym krąg skoku Ropuchy znikał.
+- **Zasada:** po zmianie kolorów podłoża obejrzyj zapowiedzi każdego wroga na każdym biomie, nie tylko same modele.

@@ -185,7 +185,7 @@ export const BAL = {
    * 0.64: pierścienie (fale Świętego światła) i Uświęcona ziemia ponad `auraBig` px bez wypełnienia, brzeg z alfą `bigRingA`.
    * 0.74: `dim` / `dimMin` z 0.35 / 0.2, bo na jasnym podłożu komiksowym tak blade ataki gracza znikały.
    */
-  readability: { radius: 110, on: 20, off: 12, ema: 0.3, alpha: 0.55, flashCrowd: 500, dim: 0.55, dimMin: 0.32, projDraw: 300, ring: 0.6, bigFlashGap: 0.5, tellBack: 0.6, tellShade: 0.28, markerCrowd: 150, auraBig: 80, meteorMany: 6, beamMax: 10, bigRingA: 0.35 },
+  readability: { radius: 110, on: 20, off: 12, ema: 0.3, alpha: 0.55, flashCrowd: 500, dim: 0.55, dimMin: 0.32, projDraw: 300, ring: 0.6, bigFlashGap: 0.5, tellBack: 0.85, tellShade: 0.4, markerCrowd: 150, auraBig: 80, meteorMany: 6, beamMax: 10, bigRingA: 0.35 },
   /** 0.47 (gracz: „biorę bronie dystansowe i samo się wygrywa”; pomiar: wręcz ≈ 30% zabójstw pocisków naprowadzanych).
    * Mnożniki obrażeń/obszaru broni wg wzorca (z ewolucjami) i wg id (prefiks), plus bonus za trafienia z bliska. */
   weaponTune: {
@@ -337,6 +337,8 @@ export const BAL = {
     mushrooms: 4, confused: 5,
     mimicChance: 0.25, keyChance: 0.1, kingHp: 1.3, vaultWaves: 2, vaultUnique: 0.5, wallChance: 0.12,
     /** Minibossowie lochów (Strażnik skarbca, Strażnik lochu): odstęp ataków (losowy min-max s), spirala co `spin` s; w szale (< połowy HP) odstępy × `rageMul`, szansa na drugi atak naraz; dalej niż `catchUp` od gracza goni go × `catchUpMul`. */
+    /** Obrażenia strażnika areny (Skarbiec, Loch) w Ekspedycji wg aktu (0.74.1: na 3. mapie zabijał 29% prób modelu Niedzielnego, zwykła mapa 6%). */
+    guardDmg: [0.65, 1] as number[],
     warden: { actMin: 1.1, actMax: 1.8, spin: 0.6, rageSpin: 0.42, rageMul: 0.7, rageDouble: 0.35, catchUp: 100, catchUpMul: 2 },
   },
   /**
@@ -571,13 +573,16 @@ export const BAL = {
     emptyChance: 0.3,
     /** Wagi typów węzłów w środkowych rzędach. */
     weights: [['fight', 34], ['elite', 12], ['dungeon', 6], ['treasure', 7], ['shop', 10], ['anvil', 8], ['rest', 9], ['shrine', 8], ['ambush', 5], ['hunt', 5], ['vault', 3]] as const,
-    /** Węzły-wydarzenia (0.37): Zasadzka — krótsza mapa (× czasu walki), pierścień co `ambushEvery` s (wrogów: ambushRing + ambushGrow × numer),
-     *  elity od pierścienia ambushEliteFrom; Polowanie — limit czasu (s), HP minibossa ×, mniej zwykłych wrogów, eskorta elit;
+    /** Węzły-wydarzenia (0.37): Zasadzka — krótsza mapa (× czasu walki), pierścień co `ambushEvery` s (wrogów: ambushRing + ambushGrow[akt] × numer),
+     *  ambushElites[akt] elit od pierścienia ambushEliteFrom; Polowanie — limit czasu (s), HP minibossa ×, mniej zwykłych wrogów, eskorta elit;
      *  areny (loch, skarbiec) — × nagrody modyfikatorów; Mapa elit — skrzynia co N-ta elita. */
     ambushScale: 0.5,
     ambushEvery: 15,
     ambushRing: 18,
-    ambushGrow: 6,
+    ambushGrow: [3, 6] as number[],
+    ambushElites: [1, 2] as number[],
+    /** Zmiana zwykłego tłumu Zasadzki wg aktu (0.74.1: w akcie 1 obok pierścieni szedł pełny tłum, BALANCE.md). */
+    ambushCrowd: [-0.35, 0] as number[],
     ambushEliteFrom: 4,
     huntLimit: 120,
     /** HP minibossa Polowania wg poziomu map (MAP_RARITY), +`huntHpPerTorment` na poziom Udręki (0.62, weteran: na Koszmarnej ginął w 3-7 s). */

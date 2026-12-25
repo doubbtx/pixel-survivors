@@ -1291,10 +1291,10 @@ function tellRing(r: Renderer, x: number, y: number, R: number, col: number, a: 
   r.withAlpha(a, () => { for (let i = 0; i < w; i++) r.circle(x, y, Math.max(1, R - i), col); });
 }
 
-/** Elipsa zapowiedzi (miejsce lądowania) z ciemną obwódką. */
+/** Elipsa zapowiedzi (miejsce lądowania): linia 1 px z ciemną obwódką po obu stronach. */
 function tellOval(r: Renderer, x: number, y: number, rx: number, ry: number, col: number, a: number): void {
-  r.withAlpha(a * BAL.readability.tellBack, () => { r.ellipse(x, y, rx + 1, ry + 1, C.black); r.ellipse(x, y, Math.max(1, rx - 1), Math.max(1, ry - 1), C.black); });
-  r.withAlpha(a, () => r.ellipse(x, y, rx, ry, col));
+  r.withAlpha(a * BAL.readability.tellBack, () => { r.ellipse(x, y, rx + 1, ry + 1, C.black, 1); r.ellipse(x, y, Math.max(1, rx - 1), Math.max(1, ry - 1), C.black, 1); });
+  r.withAlpha(a, () => r.ellipse(x, y, rx, ry, col, 1));
 }
 
 /**

@@ -122,7 +122,7 @@ function ringPos(run: Run, a: number, r = spawnR()): [number, number] {
 
 /** Okrążenie: `n` zwykłych wrogów składu fali w pierścieniu wokół gracza i `elites` elit tuż za nim (zadania, Zasadzka). */
 export function encircle(run: Run, n: number, elites: number, eliteMods?: string[]): void {
-  const p = run.player, mix = currentMix(run.waveTime(), run.levelInfo.biome);
+  const p = run.player, mix = rampMix(run, currentMix(run.waveTime(), run.levelInfo.biome));
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
     spawnEnemy(run, rng.weighted(mix), p.x + Math.cos(a) * 170, p.y + Math.sin(a) * 170);
@@ -198,7 +198,8 @@ export function updateSpawner(run: Run, dt: number): void {
       run.ambushT = X.ambushEvery;
       // Numer pierścienia z czasu mapy (po wczytaniu zapisu pierścienie nie zaczynają od nowa).
       run.ambushRing = Math.floor((t - X.ambushEvery * 0.4) / X.ambushEvery) + 1;
-      encircle(run, X.ambushRing + X.ambushGrow * run.ambushRing, run.ambushRing >= X.ambushEliteFrom ? 2 : 0, run.levelInfo.eliteMods);
+      const act = run.expedition?.act ?? 1;
+      encircle(run, X.ambushRing + byAct(X.ambushGrow, act) * run.ambushRing, run.ambushRing >= X.ambushEliteFrom ? byAct(X.ambushElites, act) : 0, run.levelInfo.eliteMods);
       run.showBanner(`Ambush! Ring ${run.ambushRing}`);
       sfx.play('boss');
     }

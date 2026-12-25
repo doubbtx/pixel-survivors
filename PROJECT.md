@@ -1,5 +1,7 @@
-## Stan (wersja 0.74.0)
+## Stan (wersja 0.74.1)
 
+- 0.74.1 (z dwóch dzienników autora): zapowiedź skoku Ropuchy i Matrony ma pełną linię z konturem, ciemniejsze obwódki wszystkich zapowiedzi,
+  łagodniejsza Zasadzka i słabszy strażnik aren (Skarbiec, Loch) w akcie 1 (pomiar w BALANCE.md).
 - 0.74.0: oprawa „Komiks” jako jedyny wygląd gry (wybór autora z trzech opraw). Bez zmian zasad, hitboksów i liczb balansu.
   - Paleta (`core/palette.ts`): te same nazwy `C.*`, dwa zestawy kolorów. WORLD = świat i sprite'y, IFACE = okna i napisy. `usePal` przełącza je
     w `beginWorld` / `endWorld`; rysunek terenu na ekranie UI (mapa Ekspedycji) sam przełącza na WORLD i z powrotem. Pamięci podręczne z kolorem mają `uiPal` w kluczu.

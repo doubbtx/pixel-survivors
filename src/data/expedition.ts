@@ -375,7 +375,7 @@ export function levelAt(act: number, row: number, m: MapNode, torment = 0): Leve
   const rampCap = R?.cap[m.rarity ?? 0], rampCrowd = R?.crowd[m.rarity ?? 0];
   const ri = Math.min(row, X.ramp.cap[0].length - 1);
   const ease = (v: number) => (gentle ? v : second ? v * X.gentle.second : 0);
-  const dmg = ease(X.gentle.dmg), crowd = Math.min(ease(X.gentle.crowd), rampCrowd?.[ri] ?? 0) + (m.kind === 'hunt' ? X.huntCrowd : 0);
+  const dmg = ease(X.gentle.dmg), crowd = Math.min(ease(X.gentle.crowd), rampCrowd?.[ri] ?? 0) + (m.kind === 'hunt' ? X.huntCrowd : m.kind === 'ambush' ? byAct(X.ambushCrowd, act) : 0);
   if (dmg) f.enemyDmg = (f.enemyDmg ?? 0) + dmg;
   if (crowd) f.enemyCount = (f.enemyCount ?? 0) + crowd;
   const shooters = R?.shooters[m.rarity ?? 0]?.[ri] ?? 0;
