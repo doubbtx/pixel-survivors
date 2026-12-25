@@ -1217,23 +1217,23 @@ export class GameScreen implements Screen {
     tiles.forEach(([k, v, col], i) => statTile(r, 12 + i * (tw + 4), 38, tw, 26, k, v, col));
     const modeLine = this.mode === 'endless' ? `Endless: rekord ${fmtTime(heroRecord(this.app.save, this.heroId).bestEndless)}`
       : `Ekspedycja: ukończone węzły ${ex!.cleared}${won ? `, esencja x${BAL.expedition.winEssenceMul}` : ''}`;
-    // Esencja za run (oba tryby) i wyczyny runu (jeśli są).
+    // Linie informacji: przyczyna śmierci, krótkie fakty (po kilka w linii, żeby zostało miejsce na panel) i odblokowania.
+    const facts: InfoSeg[] = [[modeLine, C.lgray], [`+${fmt(this.essence)} essence for: ${run.hero.name}`, C.cyan]];
+    // Odkrycia (0.61): ile punktów do następnej zablokowanej zawartości (data/unlocks.ts grantDiscovery).
+    if (!this.tut && discoveryLeft(this.app.save)) facts.push([`Next discovery: ${this.app.save.discovery ?? 0}/${discoveryCost(this.app.save)}`, C.cyan]);
+    // Odrodzenia (Feniks, Niezłomny, Popiół feniksa): ile zużyto na tej mapie — 0.59, gracz nie zauważył, że Feniks zadziałał wcześniej.
+    if (run.flag('revive') > 0) facts.push([`${tr('Revives used on this map')}: ${run.revivesUsed}/${run.flag('revive')}`, C.orange]);
     const feats = [...new Set(run.featsRun)].map((id) => FEAT_BY_ID[id].name).join(', ');
-    const essence = `+${fmt(this.essence)} essence for: ${run.hero.name}`;
-    const info: [string, number][] = [[modeLine, C.lgray], [essence, C.cyan]];
+    if (feats) facts.push([`Wyczyny: ${feats}`, C.gold]);
+    const info = infoRows(facts);
     // Przyczyna śmierci (0.62, playtest: „nie wiem, co mnie zabiło”): główne źródło z ostatnich HIT_LOG s i śmiertelny cios.
     const k = run.outcome === 'dead' ? run.killedBy : null;
     if (k) {
       const pct = Math.round((100 * k.share) / Math.max(1, k.recent));
-      info.unshift([tr(`Killed by: ${tr(k.src)} (${pct}% of the damage in the last ${HIT_LOG} s, ${k.hits} hits), last hit: ${tr(k.last)} -${fmt(Math.ceil(k.dmg))} HP`), C.salmon]);
+      info.unshift([[tr(`Killed by: ${tr(k.src)} (${pct}% of the damage in the last ${HIT_LOG} s, ${k.hits} hits), last hit: ${tr(k.last)} -${fmt(Math.ceil(k.dmg))} HP`), C.salmon]]);
     }
-    if (feats) info.push([`Wyczyny: ${feats}`, C.gold]);
-    // Odrodzenia (Feniks, Niezłomny, Popiół feniksa): ile zużyto na tej mapie — 0.59, gracz nie zauważył, że Feniks zadziałał wcześniej.
-    if (run.flag('revive') > 0) info.push([`${tr('Revives used on this map')}: ${run.revivesUsed}/${run.flag('revive')}`, C.orange]);
-    for (const t of this.unlockedLines()) info.push([t, C.lime]);
-    // Odkrycia (0.61): ile punktów do następnej zablokowanej zawartości (data/unlocks.ts grantDiscovery).
-    if (!this.tut && discoveryLeft(this.app.save)) info.push([tr(`Next discovery: ${this.app.save.discovery ?? 0}/${discoveryCost(this.app.save)}`), C.cyan]);
-    info.forEach(([t, col], i) => drawText(g, t, W / 2, 69 + i * 10, col, { align: 'center', shadow: C.black }));
+    for (const t of this.unlockedLines()) info.push([[t, C.lime]]);
+    info.forEach((row, i) => drawInfoRow(r, row, 69 + i * 10));
     // Panel zakładek zaczyna się tuż pod liniami informacji (bez pustego pasa, gdy ich nie ma).
     this.endY = 88 + info.length * 10;
     // Panel kończy się nad menu (propozycja trybu łatwego przesuwa menu w górę).
@@ -1370,18 +1370,22 @@ export class GameScreen implements Screen {
    */
   private renderSummary(): void {
     const r = this.app.r, g = r.g, run = this.run, top = this.endY + 4, h = this.endH - 8;
+    // Niski panel (dużo linii informacji, propozycja trybu łatwego): punkty w dwóch kolumnach, wynik obok nagłówka
+    // i pierścienie na tyle małe, żeby kolumny zmieściły się między nimi.
+    const low = h < END_SUMMARY_FULL, pitch = low ? Math.min(10, (h - 14) / 3) : 10, ringR = low ? Math.min(18, h / 2 - 2) : Math.min(32, h / 2 - 5);
     // Lewa część: ocena w pierścieniu (wypełnienie = punkty / 100) i rozbicie punktów.
-    const gr = this.runGrade(), R = Math.max(12, Math.min(32, h / 2 - 5)), gx = END_X + 16 + R, gy = top + h / 2;
-    ring(r, gx, gy, R, 5, gr.score / 100, gr.col);
-    drawText(g, gr.letter, gx, gy - 11, gr.col, { align: 'center', scale: 2, outline: C.black });
-    drawText(g, `${gr.score}/100`, gx, gy + 8, C.lgray, { align: 'center', scale: smallS() });
-    const bx = gx + R + 12, bw = 128;
+    const gr = this.runGrade(), R = ringR, gx = END_X + 16 + R, gy = top + h / 2;
+    ring(r, gx, gy, R, low ? 4 : 5, gr.score / 100, gr.col);
+    drawText(g, gr.letter, gx, gy - (low ? 10 : 11), gr.col, { align: 'center', scale: 2, outline: C.black });
+    const bx = gx + R + 12, bw = low ? 102 : 128, score = `${gr.score}/100`;
+    if (!low) drawText(g, score, gx, gy + 8, C.lgray, { align: 'center', scale: smallS() });
+    else drawText(g, score, bx + textWidth('Run grade') + 6, top + 2, C.white);
     drawText(g, 'Run grade', bx, top + 2, C.lavender);
     gr.parts.forEach(([k, v, max], i) => {
-      const y = top + 14 + i * 10;
-      drawText(g, k, bx, y, C.lgray, { scale: smallS() });
-      bar(r, bx + 52, y + 2, bw - 82, 4, v / max, RAMP.gold);
-      drawText(g, `${v}/${max}`, bx + bw, y, v >= max ? C.yellow : C.white, { align: 'right', scale: smallS() });
+      const x = bx + (low ? Math.floor(i / 3) * (bw + 8) : 0), y = top + 14 + (low ? i % 3 : i) * pitch;
+      drawText(g, k, x, y, C.lgray, { scale: smallS() });
+      bar(r, x + 52, y + 2, bw - 82, 4, v / max, RAMP.gold);
+      drawText(g, `${v}/${max}`, x + bw, y, v >= max ? C.yellow : C.white, { align: 'right', scale: smallS() });
     });
     // Prawa część: trzy koncentryczne pierścienie udziału obrażeń z legendą.
     const ab = run.abilities, names = new Set([ab.q, ab.e, ab.dash, ab.ult].map((a) => a.def.name));
@@ -1390,12 +1394,12 @@ export class GameScreen implements Screen {
     for (const [src, v] of run.dmgBySource) { total += v; if (ROLE_BY_SRC[src]) wpn += v; else if (names.has(src)) abl += v; }
     total ||= 1;
     const groups: [string, number, number][] = [['Weapons', wpn / total, C.gold], ['Abilities and minions', abl / total, C.cyan], ['Effects and reactions', (total - wpn - abl) / total, C.pink]];
-    const Rr = Math.max(14, Math.min(32, h / 2 - 5)), rx = END_X + END_W - 132 - Rr, ry = top + h / 2;
-    groups.forEach(([, f, col], i) => ring(r, rx, ry, Rr - i * 7, 5, f, col));
+    const Rr = ringR, rx = END_X + END_W - 132 - Rr, ry = top + h / 2;
+    groups.forEach(([, f, col], i) => ring(r, rx, ry, Rr - i * (low ? 5 : 7), low ? 4 : 5, f, col));
     const lx = rx + Rr + 10;
     drawText(g, 'Damage share', lx, top + 2, C.lavender);
     groups.forEach(([k, f, col], i) => {
-      const y = top + 16 + i * 12;
+      const y = low ? top + 14 + i * pitch : top + 16 + i * 12;
       r.rect(lx, y + 2, 4, 4, col);
       drawText(g, `${Math.round(f * 100)}%`, lx + 8, y, C.white, { scale: smallS() });
       drawText(g, k, lx + 30, y, C.lgray, { scale: Math.min(smallS(), (END_X + END_W - 8 - lx - 30) / Math.max(1, textWidth(k))) });
@@ -1586,6 +1590,26 @@ const END_X = 12, END_W = W - 24, END_BOTTOM = 210;
 /** Ekran końca: najwięcej linii listy odblokowań nad panelem i wysokość panelu, od której kafelki Highlights mają ikony. */
 const END_UNLOCK_LINES = 2;
 const END_TILE_FULL = 64;
+/** Od tej wysokości wnętrza panelu zakładka Summary mieści pięć wierszy oceny jeden pod drugim. */
+const END_SUMMARY_FULL = 63;
+
+/** Fakty ekranu końca: napisy w swoich kolorach obok siebie, wyśrodkowane; kolejna linia dopiero, gdy brakuje miejsca. */
+type InfoSeg = [string, number];
+const INFO_W = W - 24, INFO_GAP = 14;
+function infoRows(segs: InfoSeg[]): InfoSeg[][] {
+  const rows: InfoSeg[][] = [];
+  let w = Infinity;
+  for (const seg of segs) {
+    const sw = textWidth(seg[0]);
+    if (w + INFO_GAP + sw > INFO_W) { rows.push([seg]); w = sw; } else { rows[rows.length - 1].push(seg); w += INFO_GAP + sw; }
+  }
+  return rows;
+}
+function drawInfoRow(r: Renderer, row: InfoSeg[], y: number): void {
+  const total = row.reduce((sum, [t]) => sum + textWidth(t), 0) + (row.length - 1) * INFO_GAP, scale = Math.min(1, INFO_W / total);
+  let x = W / 2 - (total * scale) / 2;
+  for (const [t, col] of row) { drawText(r.g, t, x, y, col, { shadow: C.black, scale }); x += (textWidth(t) + INFO_GAP) * scale; }
+}
 /** Ekran końca przyjmuje wejście po chwili: gracz zwykle jeszcze wciska unik (Spacja / A = też potwierdzenie). */
 const END_DELAY = 0.6;
 /**
