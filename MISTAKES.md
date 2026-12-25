@@ -36,6 +36,11 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 - **Zasada:** po zmianie ikon porównaj listę kluczy przed i po. Nowa kombinacja broni i efektu wymaga sprawdzenia nazwy sprite'a.
 - **Sprawdzenie:** bot albo `scripts/full.cjs` (rysuje ekrany w trakcie gry).
 
+### Zapowiedź ataku zasłaniała bohatera (0.68)
+- **Przyczyna:** wypełnienia obszarów rysowały się nad postaciami i sumowały. Pięciu Cierniaków celujących w gracza przykrywało go całkiem.
+- **Zasada:** wypełnienie obszaru ataku rysuj pod postaciami (`areas` w `drawTell`), na wierzchu tylko obrysy i linie.
+- **Sprawdzenie:** klatki z kilkoma wrogami celującymi w to samo miejsce, nie z jednym.
+
 ### Efekt niewidoczny w bloku `fancy`
 - Pełne efekty są wyłączone od 0.30.1. Nowe efekty rysuj poza tym blokiem.
 

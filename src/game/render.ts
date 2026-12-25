@@ -1259,7 +1259,12 @@ function drawTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number, areas
   // Wykrzyknik nad głową (u elit nad paskiem życia i ikoną cechy).
   if (!areas && firesSoon(run, e)) drawSprite(r.g, 'tellmark', ex, ey - e.radius * ZOOM * e.scale - (e.elite ? 17 : 7));
   if (e.dashT > 0 && !e.boss && !TELL_KINDS.has(e.def.behavior)) {
-    if (e.elite) {
+    if (e.def.behavior === 'kamikaze') {
+      // Lont Kamikaze (także elitarnego, nie szarżuje): krąg wybuchu wypełnia się do końca lontu.
+      const N = BAL.newEnemies, R = N.kamikazeR * ZOOM, k = 1 - e.dashT / N.kamikazeFuse, soon = e.dashT < STRIKE_SOON;
+      if (areas) areas.circle(ex, ey, R * k, C.red, soon ? FILL_SOON : FILL_WAIT);
+      else tellRing(r, ex, ey, R, C.red, 0.9, soon);
+    } else if (e.elite) {
       // Szarża elity wręcz: pas szerokości wroga na całą drogę, linia dorasta do końca w chwili startu.
       if (e.dashT <= ELITE_CHARGE.move) return;
       const L = ELITE_CHARGE.move * ZOOM, k = 1 - (e.dashT - ELITE_CHARGE.move) / (ELITE_CHARGE.total - ELITE_CHARGE.move), q = L * Math.min(1, k + 0.15);
@@ -1268,11 +1273,6 @@ function drawTell(r: Renderer, run: Run, e: Enemy, ex: number, ey: number, areas
       // Krawędzie pasa nad postaciami: w tłumie wypełnienie ginie pod wrogami, a szerokość szarży musi być widoczna.
       for (const d of [-1, 1]) tellLine(r, ex + nx * d, ey + ny * d, ex + nx * d + e.dvx * L, ey + ny * d + e.dvy * L, C.red, 1, 0.5);
       tellLine(r, ex, ey, ex + e.dvx * q, ey + e.dvy * q, C.red, 2, 0.85);
-    } else if (e.def.behavior === 'kamikaze') {
-      // Lont Kamikaze: krąg wybuchu wypełnia się do końca lontu.
-      const N = BAL.newEnemies, R = N.kamikazeR * ZOOM, k = 1 - e.dashT / N.kamikazeFuse, soon = e.dashT < STRIKE_SOON;
-      if (areas) areas.circle(ex, ey, R * k, C.red, soon ? FILL_SOON : FILL_WAIT);
-      else tellRing(r, ex, ey, R, C.red, 0.9, soon);
     }
     return;
   }

@@ -300,17 +300,6 @@ export class Renderer {
     }
   }
 
-  /** Wypełniony wycinek koła (stożek) od kąta a0 do a1: jedna ścieżka, jednolita przezroczystość. */
-  fan(x: number, y: number, r: number, a0: number, a1: number, col: number): void {
-    const g = this.g;
-    g.fillStyle = PAL[col];
-    g.beginPath();
-    g.moveTo(x, y);
-    g.arc(x, y, r, a0, a1);
-    g.closePath();
-    g.fill();
-  }
-
   /** Rysowanie z przezroczystością (cienie, poświaty, przyciemnienia). Zagnieżdżone wywołania mnożą przezroczystość. */
   withAlpha(a: number, fn: () => void): void {
     const prev = this.g.globalAlpha;
