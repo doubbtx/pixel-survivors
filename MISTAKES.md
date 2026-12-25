@@ -85,6 +85,11 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
 - **Objaw:** podwójny klik w „Rozłóż” na kowadle rozkładał też następny przedmiot, bo lista przesunęła się pod kursorem.
 - **Zasada:** w czasie blokady ignoruj też kliknięcia, a ruch myszy rozpoznawaj po zmianie pozycji (samo naciśnięcie też odświeża jej czas).
 
+### Samouczek dostaje to, co Endless (0.70)
+- **Przyczyna:** samouczek jest runem Endless, więc śmierć jego bossa otwierała dziesięć okien nagród i zmieniała mapę, a nowy
+  gracz widział strzałki do sekretów. Test układu nie otwierał samouczka, więc nikt tego nie zgłosił.
+- **Zasada:** nowy system trybu Endless (nagrody, zdarzenia, znaczniki na ekranie) sprawdza `run.scripted`.
+
 ### Mechanizm ratunkowy nagradza przeczekanie (0.67)
 - **Przyczyna:** boss słabł z czasem, żeby pomóc słabym zestawom, a zyskiwał na tym ten, kto stał i się leczył. Cięcie leczenia
   i tarcz Aurela nic nie zmieniało (rozstęp bohaterów 31 → 38 punktów), dopóki długa walka nic nie kosztowała (→ 15).
