@@ -27,8 +27,6 @@ const SPIN = new Set(['sickle', 'dice', 'gdice']);
 import { BOSS_TELL, BOSS_TELLS, bossStyle } from '../systems/enemies';
 
 const MARGIN = 40;
-/** Siła wspólnej korekty barwnej sceny (0..1). */
-const GRADE = 0.35;
 /** Czas (ms) na budowanie podłoża w jednej klatce (gfx/ground.ts). */
 const GROUND_BUDGET = 3;
 /**
@@ -41,7 +39,7 @@ const AHEAD_BUDGET = 6;
 /** Przesunięcie areny lochu względem startu mapy (systems/events.ts enterDungeon). */
 const ARENA_DX = 100000;
 /** Przezroczystość bohatera w zgaszonej fazie migania nietykalności (wcześniej znikał całkiem). */
-const HERO_BLINK_A = 0.35;
+const HERO_BLINK_A = 0.55;
 /** Ostatnio widziane życie gracza i czas ostatniego trafienia (pasek pod bohaterem). */
 const hpSeen: { run: Run | null; hp: number; at: number } = { run: null, hp: 0, at: -99 };
 /** Odległość pocisku (jednostki świata), od której pokazuje się rdzeń trafienia gracza. */
@@ -212,12 +210,10 @@ function poisonMark(ph: number, res: number): HTMLCanvasElement {
   });
 }
 
-/** Światło addytywne (tryb 'lighter'): wszystkie poświaty z `fn` rozjaśniają to, co pod nimi. */
+/** Poświaty z `fn`: miękkie plamy koloru. Zwykłe krycie, bo światło dodawane wybielałoby jasne tło; wielkie poświaty są pomijane. */
 function lit(g: CanvasRenderingContext2D, fn: (glow: (x: number, y: number, rad: number, col: number, a: number) => void) => void): void {
-  const prevOp = g.globalCompositeOperation, prevA = g.globalAlpha;
-  g.globalCompositeOperation = 'lighter';
-  fn((x, y, rad, col, a) => { g.globalAlpha = prevA * a; g.drawImage(glowSprite(col, rad), Math.round(x - rad), Math.round(y - rad)); });
-  g.globalCompositeOperation = prevOp;
+  const prevA = g.globalAlpha;
+  fn((x, y, rad, col, a) => { if (rad > 100) return; g.globalAlpha = prevA * a * 0.7; g.drawImage(glowSprite(col, rad), Math.round(x - rad), Math.round(y - rad)); });
   g.globalAlpha = prevA;
 }
 
@@ -229,8 +225,8 @@ function getVignette(): HTMLCanvasElement {
   vignette.height = H;
   const g = vignette.getContext('2d')!;
   const grad = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.62);
-  grad.addColorStop(0, 'rgba(24,20,37,0)');
-  grad.addColorStop(1, 'rgba(24,20,37,0.55)');
+  grad.addColorStop(0, 'rgba(29,18,56,0)');
+  grad.addColorStop(1, 'rgba(29,18,56,0.12)');
   g.fillStyle = grad;
   g.fillRect(0, 0, W, H);
   return vignette;
@@ -1041,16 +1037,8 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
     r.rect(px - 13, py + 14, 26 * frac, 3, since < 0.15 ? C.white : C.red);
   }
 
-  // Wspólne światło sceny (pełne efekty): korekta barwna biomu mnoży całą scenę (ziemia, postacie, pociski razem),
-  // potem ciepłe światło bohatera rozjaśnia okolicę. Napisy i znaczniki rysowane później zostają czyste.
-  if (fancy) {
-    const prev = g.globalCompositeOperation;
-    g.globalCompositeOperation = 'multiply';
-    r.withAlpha(GRADE, () => r.rect(0, 0, Math.ceil(VW), Math.ceil(VH), BIOMES[run.levelInfo.biome].ambient));
-    g.globalCompositeOperation = prev;
-    // Światło od stóp bohatera: oświetla ziemię i wszystko wokół, a nie rozbiela samej postaci.
-    lit(g, (glow) => { glow(px, py + 10, 150, C.peach, 0.16); glow(px, py + 12, 60, C.yellow, 0.05); });
-  }
+  // Światło od stóp bohatera: oświetla ziemię i wszystko wokół, a nie rozbiela samej postaci.
+  if (fancy) lit(g, (glow) => glow(px, py + 12, 60, C.yellow, 0.05));
   // Ultimate (0.7 s): przyciemnienie w kolorze bohatera, fala od postaci i jasne krawędzie ekranu (bez błysku przy Reduce flashing).
   const ut = run.totalTime - run.ultAt;
   if (ut >= 0 && ut < 0.7) {

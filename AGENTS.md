@@ -301,14 +301,15 @@ kartami-augmentami i ekwipunkiem z jakościami. Teksty w kodzie po polsku, gra d
 
 - Odpowiadaj po polsku. Komentarze w kodzie po polsku. Bez martwego kodu (usuwaj nieużywane funkcje).
 - Gra ma być grywalna po każdym etapie; po etapie krótko: co doszło i jak przetestować.
-- Kolory tylko przez nazwy `C.*` z `core/palette.ts` (paleta ENDESGA 32), nigdy liczby indeksów.
+- Kolory tylko przez nazwy `C.*` z `core/palette.ts` (32 kolory, osobny zestaw dla świata i dla okien), nigdy liczby indeksów.
 - Czcionka pikselowa nie ma znaku "—" (em-dash) ani egzotycznych symboli — w tekstach widocznych w grze używaj "-" / ",".
 - Wszystkie liczby balansu w `data/balance.ts` (`BAL`).
 - Język: `core/font.ts` tłumaczy każdy rysowany tekst przez `tr` (`core/i18n.ts`). Od 0.27 nowe napisy piszemy po angielsku
   i dopisujemy polską wersję w `core/i18n-pl.ts` (wstawki jako `{}`, ta sama kolejność). Stare polskie napisy tłumaczy
   `core/i18n-en.ts`; zmieniając taki napis, przepisz go po angielsku i przenieś do `i18n-pl.ts`.
   Części składane z kawałków tłumaczą się osobno, więc wystarczy wpis dla każdego kawałka.
-- Styl grafiki: 16-bit, wszystko rysowane proceduralnie w kodzie (bez plików graficznych).
+- Styl grafiki: „Komiks” (pikselowy, gruby kontur tuszu, płaskie jasne kolory, jedna twarda plama cienia), wszystko rysowane
+  proceduralnie w kodzie (bez plików graficznych). Nowe rysunki przez `Painter.cel` i `flat`, bez ditheringu i miękkich gradientów.
 - Po zmianach: `npx tsc --noEmit` musi przejść.
 
 ## Technologia
@@ -326,9 +327,9 @@ Pule obiektów + spatial hash (cel: 60 FPS przy ~1000 wrogach i ~2000 pocisków)
 - `core/` — pętla, pule obiektów (`pool.ts`), renderer (W/H/ZOOM, `rect`, `circle`, `withAlpha`), input (akcje abstrakcyjne: klawiatura, pad, mysz/dotyk),
   font (`drawText`, `wrapText`, LINE_H 12, polskie znaki), paleta (`C`, `RAMP`), audio (Web Audio, `sfx.play`), `music.ts` (muzyka proceduralna,
   `music.setMood`), rng, save (`SAVE_VERSION`, `MIGRATIONS`, `seenVersion`), i18n (`tr`: PL → EN przez `i18n-en.ts`, EN → PL przez `i18n-pl.ts`).
-- `gfx/` — `painter.ts` (sphere, polyShade, block, ring, disc, outline), `sprites.ts` (rejestr po nazwie, `drawSprite`),
+- `gfx/` — `painter.ts` (`cel`, `flat`, `inkEdge`, skróty sphere, polyShade, block), `shapes.ts` (kształty: `ell`, `poly`, `blob`, `cap`, `clip`), `toon.ts` (rampy, oczy, skala modeli), `heroes.ts`, `monsters.ts`, `bosses.ts` (modele postaci), `sprites.ts` (rejestr po nazwie, `drawSprite`),
   `icons.ts` (ikony 16×16: `ic_<broń>`, `pi_<pasywka>`, `ab_<umiejętność>`, `tag:<Tag>`, `bp_<moc bossa>`; `fu:<A>:<B>` = ikona hybrydy złożona w sprites.ts), `items.ts` (`it_<przedmiot>`),
-  `hero-icons.ts` (ikony Vesper, Aurela i Takezo), `card-icons.ts` (ikony kart `cd_*` i ewolucji umiejętności `ab_*_evo`), `weather.ts` (pogoda biomów), `elemmark.ts` (kształty żywiołów dla daltonistów), `actors.ts` (animowane postacie, `name@klatka`, skórki `name~odznaka@klatka` przez `Painter.recolor`), `world.ts` (efekty spark/poof/boom, strzały, dekoracje biomów), `ground.ts` (podłoże z pól szumu w kawałkach `CHUNK`: trawa, ziemia, ścieżki, posadzki; `surfaceAt`), `landmarks.ts` (brama, obelisk, obozowisko, ruiny, kolumny), `objects.ts` (kapliczki, portale, kamień zadania, totem, teren: `tcover@v`, `tbarrel`, `tspikes@0/1`).
+  `hero-icons.ts` (ikony Vesper, Aurela i Takezo), `card-icons.ts` (ikony kart `cd_*` i ewolucji umiejętności `ab_*_evo`), `weather.ts` (pogoda biomów), `elemmark.ts` (kształty żywiołów dla daltonistów), `actors.ts` (rejestr postaci i klatki animacji, `name@klatka`, skórki `name~odznaka@klatka` przez `Painter.recolor`), `world.ts` (efekty spark/poof/boom, strzały, dekoracje biomów), `ground.ts` (podłoże z pól szumu w kawałkach `CHUNK`: trawa, ziemia, ścieżki, posadzki; `surfaceAt`), `landmarks.ts` (brama, obelisk, obozowisko, ruiny, kolumny), `objects.ts` (kapliczki, portale, kamień zadania, totem, teren: `tcover@v`, `tbarrel`, `tspikes@0/1`).
 - `data/` — `balance.ts`, `weapons.ts` (z ewolucjami, hybrydy i `FUSIONS`), `passives.ts`, `enemies.ts` (Volley: kształt i ruch salw, `BOSS_POWERS`), `waves.ts`, `heroes.ts`,
   `levels.ts` (biomy, cele poziomów, `LevelDef.boss`/`eliteMul`), `expedition.ts` (mapy jak w PoE: `MapNode`, `MAP_MODS`, `MAP_BONUSES`, `EX_BLESSINGS`, `levelAt`, `nextLanes`), `augments.ts` (augmenty broni, `weaponBase`), `upgrades.ts` (jakość ulepszeń broni, `WeaponBonus`), `shop.ts` (usługi, eliksiry, ceny, rollShop), `synergies.ts` (tagi wszystkiego, progi synergii), `meta.ts` (drzewka per bohater `HERO_TREES`, klucze, Paragon, prestiż, esencja), `cards.ts` (~125 kart: stats/mul/flags/hooks, `unlock` = karta z osiągnięcia; lista flag w komentarzu pliku),
   `items.ts` (sloty, jakości, typy bazowe, afiksy, super-bonusy, unikaty `UNIQUES`, rollItem, rollUnique, porównania), `tasks.ts` (zadania), `pacts.ts` (pakty ryzyka, odznaki i skórki), `forge.ts` (Kuźnia: materiały, zwoje, `FORGE_STEPS`, progi, `AWAKENINGS`, warsztat `CRAFTS`),

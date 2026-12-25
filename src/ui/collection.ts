@@ -374,7 +374,7 @@ export class CollectionScreen implements Screen {
     FEATS.forEach((f, i) => {
       // Dwie pary linijek: nazwa i stan po lewej, warunek i nagroda po prawej (stan na końcu wiersza wchodził na długi warunek).
       const y = 27 + i * 22, n = got[f.id] ?? 0;
-      listRow(r, 10, y, W - 20, 21, false, n ? C.gold : UI.border);
+      listRow(r, 10, y, W - 20, 21.5, false, n ? C.gold : UI.border);
       drawText(g, f.name, 16, y, n ? C.gold : C.lgray);
       drawText(g, n ? `zdobyty ${n}x` : 'jeszcze nie', 16, y + 9.5, n ? C.yellow : C.lavender);
       drawText(g, f.desc, 112, y, C.white);

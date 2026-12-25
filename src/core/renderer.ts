@@ -1,4 +1,4 @@
-import { PAL } from './palette';
+import { PAL, uiPal, usePal, C } from './palette';
 
 /** Rozdzielczość logiczna ekranu: UI rysuje w pikselach W×H (bufor ma K razy więcej pikseli, patrz Renderer). */
 export const W = 480;
@@ -120,11 +120,13 @@ export class Renderer {
   /** Rysowanie świata na płótnie świata (piksele logiczne świata, obszar VW × VH). */
   beginWorld(): void {
     this.g = this.wg;
+    usePal(false);
   }
 
   /** Wkleja świat do bufora (powiększenie VIEW_S, piksele równe) i wraca do rysowania UI. */
   endWorld(): void {
     this.g = this.ui;
+    usePal(true);
     this.ui.drawImage(this.world, -OX, 0, (this.world.width / this.worldRes) * VIEW_S, (this.world.height / this.worldRes) * VIEW_S);
   }
 
@@ -171,6 +173,7 @@ export class Renderer {
       gr.addColorStop(1, PAL[bottom]);
       g.fillStyle = gr;
     }
+    rad *= 1.7; // oprawa „Komiks”: okna i przyciski mocno zaokrąglone
     g.beginPath();
     g.roundRect(x, y, w, h, Math.min(rad, w / 2, h / 2));
     g.fill();
@@ -180,6 +183,9 @@ export class Renderer {
   roundFrame(x: number, y: number, w: number, h: number, rad: number, col: number, lw = 1): void {
     const g = this.g;
     g.strokeStyle = PAL[col];
+    rad *= 1.7;
+    lw = Math.max(1, lw * 1.6);
+    if (h > 14 && col === C.slate) g.strokeStyle = PAL[C.black]; // duże okna: gruby kontur tuszu
     g.lineWidth = lw;
     g.beginPath();
     g.roundRect(x + lw / 2, y + lw / 2, w - lw, h - lw, Math.max(0, Math.min(rad, w / 2, h / 2) - lw / 2));
@@ -209,7 +215,7 @@ export class Renderer {
     // Małe okręgi: z pamięci podręcznej, liczone na siatce prymitywów (krawędź tej samej gęstości co sprite'y),
     // obwódka grubości 1 piksela logicznego. W UI po siatce bufora (K), żeby pasowały do gładkich ramek.
     const d = this.g === this.wg ? this.worldRes : this.k, R = Math.max(d, Math.round(r * d));
-    const key = `${R}|${d}|${col}|${fill ? 1 : 0}`;
+    const key = `${R}|${d}|${col}|${fill ? 1 : 0}|${uiPal}`;
     let c = this.circleCache.get(key);
     if (!c) {
       const n = R * 2 + 1, img = new ImageData(n, n), px = img.data, hex = parseInt(PAL[col].slice(1), 16);
@@ -236,7 +242,7 @@ export class Renderer {
    *  (znaczniki skoku Ropuchy / zmarszczki Topielca rysowane per wróg co klatkę kosztowały tysiące hypot i fillRect). */
   ellipse(x: number, y: number, rx: number, ry: number, col: number): void {
     const d = this.dens, RX = Math.max(1, Math.round(rx * d)), RY = Math.max(1, Math.round(ry * d));
-    const key = `e${RX}|${RY}|${d}|${col}`;
+    const key = `e${RX}|${RY}|${d}|${col}|${uiPal}`;
     let c = this.circleCache.get(key);
     if (!c) {
       const nx = RX * 2 + 3, ny = RY * 2 + 3, img = new ImageData(nx, ny), px = img.data, hex = parseInt(PAL[col].slice(1), 16);

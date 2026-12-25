@@ -29,7 +29,7 @@ export function pill(r: Renderer, x: number, y: number, text: string, col: numbe
   const px = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
   r.withAlpha(0.22, () => r.roundRect(px, y, w, h, h / 2, col));
   r.withAlpha(0.8, () => r.roundFrame(px, y, w, h, h / 2, col, 0.5));
-  drawText(r.g, text, px + w / 2, y + 0.5, col, { align: 'center', scale: sc });
+  drawText(r.g, text, px + w / 2, y + 0.8, col, { align: 'center', scale: sc });
   return w;
 }
 

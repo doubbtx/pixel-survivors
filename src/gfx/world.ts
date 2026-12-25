@@ -63,7 +63,7 @@ export function poof(f: number): Painter {
   const puffs = puffsAround(p, r, 6, dist, rad);
   if (f < 2) puffs.push([9, 9, 3.6 - f]);
   cloud(p, puffs, ramp, f >= 2 ? 0.1 + (f - 1) * 0.2 : 0);
-  return p;
+  return f < 4 ? p.inkEdge() : p;
 }
 
 /** Eksplozja 34×34: gwiazda błysku, zwarta kula ognia, rwąca się korona płomieni z żarem, na koniec strzępy dymu. */
@@ -109,7 +109,7 @@ export function boom(f: number): Painter {
     embers(6, 8, 10.4, C.rust);
   }
   if (f === 5) cloud(p, puffsAround(p, r, 9, 14, 2.6), [C.slate, C.dgray], 0.8);
-  return p;
+  return f < 4 ? p.inkEdge() : p;
 }
 
 /** Strzała obrócona o k·22.5° (krytyczna ma złoty grot i lotki). */

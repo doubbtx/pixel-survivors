@@ -18,6 +18,16 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.74',
+    lines: [
+      "New look: the whole game is now drawn like a comic, with thick ink outlines, flat bright colors and rounder windows.",
+      "New models of all seven heroes, every enemy, miniboss and boss. Their size in fights and the difficulty did not change.",
+      "New ground, plants and ruins in every biome, and an expedition map with real roads and round stops.",
+      "All icons of weapons, items, cards and skills match the new style.",
+      "Your attacks are a little less transparent, so they stand out on the brighter ground. You can still change it in Settings.",
+    ],
+  },
+  {
     version: '0.73',
     lines: [
       "Run journal (Records): your last 30 runs with every map, what killed you, where your damage came from and your build. Nothing is sent anywhere: copy a run to show it to someone.",

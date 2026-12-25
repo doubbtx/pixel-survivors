@@ -1,15 +1,15 @@
 /**
- * Ikony gry z grafiki proceduralnej: bohaterka (Kestra) na ciemnym tle z ciepłą poświatą, w pikselowym powiększeniu.
+ * Ikony gry z grafiki proceduralnej: bohaterka (Kestra) na kobaltowym tle z komiksowymi promieniami, w pikselowym powiększeniu.
  * Zapisuje public/icon-512.png, icon-192.png, apple-touch-icon.png (180) i favicon-32.png (Vite kopiuje public/ do dist).
  *
  *   npm run dev            (w drugim terminalu)
- *   node scripts/icons.cjs
+ *   node scripts/icons.cjs [url]
  */
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
 
-const url = 'http://localhost:5173/';
+const url = process.argv[2] ?? 'http://localhost:5173/';
 const out = path.join(__dirname, '..', 'public');
 const SIZES = [['icon-512.png', 512], ['icon-192.png', 192], ['apple-touch-icon.png', 180], ['favicon-32.png', 32]];
 
@@ -27,23 +27,29 @@ const SIZES = [['icon-512.png', 512], ['icon-192.png', 192], ['apple-touch-icon.
       c.width = c.height = size;
       const g = c.getContext('2d');
       g.imageSmoothingEnabled = false;
-      // Tło: zaokrąglony kwadrat, nocny gradient i ciepła poświata za postacią.
+      // Tło: zaokrąglony kwadrat i promienie w dwóch odcieniach kobaltu (kolory interfejsu), na dole trawa z konturem.
       const rad = size * 0.18;
       g.beginPath();
       g.roundRect(0, 0, size, size, rad);
       g.clip();
-      const bg = g.createLinearGradient(0, 0, 0, size);
-      bg.addColorStop(0, PAL[C.navy]);
-      bg.addColorStop(1, PAL[C.black]);
-      g.fillStyle = bg;
+      g.fillStyle = PAL[C.slate];
       g.fillRect(0, 0, size, size);
-      const glow = g.createRadialGradient(size / 2, size * 0.58, 0, size / 2, size * 0.58, size * 0.48);
-      glow.addColorStop(0, PAL[C.orange]);
-      glow.addColorStop(1, 'rgba(0,0,0,0)');
-      g.globalAlpha = 0.55;
-      g.fillStyle = glow;
-      g.fillRect(0, 0, size, size);
-      g.globalAlpha = 1;
+      g.fillStyle = PAL[C.navy];
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2, d = Math.PI / 24;
+        g.beginPath();
+        g.moveTo(size / 2, size * 0.52);
+        g.lineTo(size / 2 + Math.cos(a - d) * size, size * 0.52 + Math.sin(a - d) * size);
+        g.lineTo(size / 2 + Math.cos(a + d) * size, size * 0.52 + Math.sin(a + d) * size);
+        g.fill();
+      }
+      g.fillStyle = PAL[C.green];
+      g.strokeStyle = PAL[C.black];
+      g.lineWidth = size * 0.02;
+      g.beginPath();
+      g.ellipse(size / 2, size * 1.12, size * 0.8, size * 0.34, 0, 0, Math.PI * 2);
+      g.fill();
+      g.stroke();
       // Ziemia: ciemna elipsa cienia pod stopami.
       g.fillStyle = 'rgba(0,0,0,0.45)';
       g.beginPath();

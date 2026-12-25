@@ -14,7 +14,6 @@ export const CHUNK = 192;
 /** Limit gotowych kawałków w pamięci (przy gęstości 2 jeden to 0,6 MB). */
 export const CACHE_MAX = 40;
 
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
 
 function hash(x: number, y: number, s: number): number {
   let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0;
@@ -37,10 +36,10 @@ function fbm(x: number, y: number, s: number): number {
 export type Surface = 'grass' | 'dirt' | 'path' | 'paving';
 
 /** Pola powierzchni w punkcie (piksele logiczne świata). Progi: ziemia > DIRT, posadzka > PAVE, ścieżka |p − 0,5| < PATH. */
-interface Fields { tone: number; dirt: number; path: number; pave: number; moss: number }
+interface Fields { tone: number; dirt: number; path: number; pave: number }
 const DIRT = 0.69, PAVE = 0.735, PATH = 0.013;
 /** Płyta posadzki (piksele logiczne). */
-const STONE_W = 8, STONE_H = 5;
+const STONE_W = 14, STONE_H = 9;
 
 function fields(x: number, y: number, seed: number): Fields {
   return {
@@ -48,7 +47,6 @@ function fields(x: number, y: number, seed: number): Fields {
     dirt: fbm((x + 531) / 120, (y - 211) / 120, seed + 3),
     path: fbm((x - 1291) / 420, (y + 707) / 420, seed + 7),
     pave: fbm((x + 911) / 95, (y + 433) / 95, seed + 11),
-    moss: noise(x / 9, y / 9, seed + 13),
   };
 }
 
@@ -94,7 +92,7 @@ interface Job {
   wx: number;
   wy: number;
   res: number;
-  /** Pola: ton trawy, ziemia, ścieżka, posadzka, mech. */
+  /** Pola: ton trawy, ziemia, ścieżka, posadzka. */
   F: Float32Array[];
   fRow: number;
   img: ImageData;
@@ -134,7 +132,7 @@ export function groundChunk(b: Biome, seed: number, cx: number, cy: number, res:
   let job = jobs.get(key);
   if (!job) {
     const size = CHUNK * res;
-    job = { b, seed, wx: cx * CHUNK, wy: cy * CHUNK, res, F: Array.from({ length: 5 }, () => new Float32Array(FN * FN)), fRow: 0, img: new ImageData(size, size), row: 0, out: null, tuftRow: 0 };
+    job = { b, seed, wx: cx * CHUNK, wy: cy * CHUNK, res, F: Array.from({ length: 4 }, () => new Float32Array(FN * FN)), fRow: 0, img: new ImageData(size, size), row: 0, out: null, tuftRow: 0 };
     jobs.set(key, job);
   }
   const done = work(job);
@@ -164,15 +162,16 @@ function work(job: Job): HTMLCanvasElement | null {
     const j = job.fRow++;
     for (let i = 0; i < FN; i++) {
       const f = fields(wx + i * FS, wy + j * FS, seed), k = j * FN + i;
-      F[0][k] = f.tone; F[1][k] = f.dirt; F[2][k] = f.path; F[3][k] = f.pave; F[4][k] = f.moss;
+      F[0][k] = f.tone; F[1][k] = f.dirt; F[2][k] = f.path; F[3][k] = f.pave;
     }
     if (performance.now() >= budgetEnd) return null;
   }
-  const [T, D, Pa, Pv, Mo] = F;
+  const [T, D, Pa, Pv] = F;
   const [gDark, gBase, gLight] = b.ground.map(rgb);
-  // Ziemia i kamień zmieszane z trawą: stonowane, żeby nie konkurowały z pociskami i wrogami.
-  const [dDark, dBase, dLight] = b.dirt.map((c) => mix(rgb(c), gBase, 0.35));
-  const pv = b.paving.map((c) => mix(rgb(c), gBase, 0.18)), mortar = pv[0], moss = rgb(b.tuft[0]);
+  const [dDark, dBase, dLight] = b.dirt.map(rgb), pv = b.paving.map(rgb);
+  // Komiks: płaskie plamy, a na granicy ziemi, ścieżek i płyt gruba linia tuszu w odcieniu trawy.
+  const line = mix(gDark, rgb(C.black), 0.55), gShade = mix(gBase, gDark, 0.55), gSun = mix(gBase, gLight, 0.55), dDeep = mix(dBase, dDark, 0.45), dRim = mix(dLight, dBase, 0.45);
+  const slabLo = mix(pv[1], pv[0], 0.4), slabMid = mix(pv[1], pv[2], 0.5);
   const px = job.img.data;
   // Kolumny drobnych pikseli → indeks i ułamek siatki pól (te same w każdym wierszu).
   const cxi = new Int32Array(size), cxf = new Float32Array(size);
@@ -186,31 +185,20 @@ function work(job: Job): HTMLCanvasElement | null {
     for (let fx = 0; fx < size; fx++) {
       const k = yi * FN + cxi[fx], xf = cxf[fx];
       const w00 = (1 - xf) * (1 - yf), w10 = xf * (1 - yf), w01 = (1 - xf) * yf, w11 = xf * yf;
-      const th = BAYER[(fy & 3) * 4 + (fx & 3)];
       const tone = bl(T, k, w00, w10, w01, w11), dirt = bl(D, k, w00, w10, w01, w11), path = Math.abs(bl(Pa, k, w00, w10, w01, w11) - 0.5), pave = bl(Pv, k, w00, w10, w01, w11);
-      let c = gBase;
-      // Trawa: dwa spokojne odcienie dużymi płatami (bez drobnego szumu).
-      if (tone < 0.42 && (0.42 - tone) / 0.06 > th) c = gDark;
-      else if (tone > 0.66 && (tone - 0.66) / 0.05 > th) c = gLight;
-      // Ziemia: płaty z ditherowanym brzegiem, ciemniejsza w środku.
-      if (dirt > DIRT - 0.03 && (dirt - (DIRT - 0.03)) / 0.03 > th) c = dirt > DIRT + 0.07 && (dirt - DIRT - 0.07) / 0.05 > th ? dDark : dBase;
+      // Trawa: trzy spokojne odcienie dużymi płatami.
+      let c = tone < 0.42 ? gShade : tone > 0.6 ? gSun : gBase;
+      if (dirt > DIRT - 0.02) c = dirt < DIRT - 0.008 ? line : dirt > DIRT + 0.06 ? dDeep : dBase;
       // Wydeptana ścieżka: jasny środek, ciemniejszy brzeg.
-      if (path < PATH) c = path < PATH * 0.55 ? dLight : dBase;
-      else if (path < PATH * 1.4 && (PATH * 1.4 - path) / (PATH * 0.4) > th) c = dBase;
-      // Posadzka ruin: płyty w przesuniętych rzędach, fugi, brakujące płyty na brzegu, mech w szczelinach.
+      if (path < PATH * 1.45) c = path > PATH * 1.2 ? line : path < PATH * 0.6 ? dLight : dRim;
+      // Posadzka ruin: zaokrąglone płyty w przesuniętych rzędach, brakujące na brzegu.
       if (pave > PAVE - 0.02) {
         const gx = wx + (fx + 0.5) / res, gyy = wy + ly, prow = Math.floor(gyy / STONE_H), sx = gx + (prow % 2) * (STONE_W / 2), col = Math.floor(sx / STONE_W);
         const stone = hash(col, prow, seed + 23);
         if (pave > PAVE + 0.02 || stone > 0.45 + (PAVE + 0.02 - pave) * 12) {
-          const ux = sx - col * STONE_W, uy = gyy - prow * STONE_H;
-          if (ux < 0.6 || uy < 0.6) c = bl(Mo, k, w00, w10, w01, w11) > 0.6 ? moss : mortar;
-          else {
-            c = pv[1 + (stone > 0.7 ? 1 : 0)];
-            if (uy < 1 && ux > 1) c = pv[3];
-            else if (uy > STONE_H - 0.7 || ux > STONE_W - 0.6) c = pv[0];
-            // Pęknięcie w części płyt.
-            if (stone < 0.18 && Math.abs(ux - 2 - uy * 0.9) < 0.35) c = mortar;
-          }
+          const uy = gyy - prow * STONE_H, ex = Math.min(sx - col * STONE_W, STONE_W - sx + col * STONE_W), ey = Math.min(uy, STONE_H - uy);
+          const edge = ex < 2 && ey < 2 ? 2 - Math.hypot(2 - ex, 2 - ey) : Math.min(ex, ey);
+          c = edge < 0.75 ? line : uy < 2 && edge < 1.9 ? pv[3] : uy > STONE_H - 2.1 ? slabLo : stone > 0.7 ? pv[2] : slabMid;
         }
       }
       const o = (fy * size + fx) * 4;
@@ -240,14 +228,18 @@ function work(job: Job): HTMLCanvasElement | null {
       const k = Math.round(j / FS) * FN + Math.round(i / FS);
       if (D[k] > DIRT || Pv[k] > PAVE || Math.abs(Pa[k] - 0.5) < PATH * 1.4) continue;
       const ox = i + hash(i, j, seed + 41) * step, oy = j + hash(j, i, seed + 43) * step;
+      const f = 1 / res;
       if (r < 0.03) {
-        g.fillStyle = PAL[b.stone[1]]; g.fillRect(ox, oy, 2, 1.34);
-        g.fillStyle = PAL[b.stone[2]]; g.fillRect(ox, oy, 1.34, 0.67);
-      } else {
+        // Kamyk z konturem (rzadko: w jasnej oprawie każdy rzuca się w oczy).
+        if (r > 0.007) continue;
+        g.fillStyle = 'rgba(29,18,56,0.8)'; g.fillRect(ox - f, oy - 2 * f, 4 + 2 * f, 3 + f);
+        g.fillStyle = PAL[b.stone[1]]; g.fillRect(ox, oy - f, 4, 2.4);
+        g.fillStyle = PAL[b.stone[2]]; g.fillRect(ox, oy - f, 2.6, 0.67);
+      } else if (r <= 0.16) {
         g.fillStyle = PAL[b.tuft[0]];
-        g.fillRect(ox, oy - 2, 1 / res, 2); g.fillRect(ox + 1, oy - 3, 1 / res, 3); g.fillRect(ox + 2, oy - 1.67, 1 / res, 1.67);
+        for (const [dx, h] of [[0, 2.7], [1.67, 4], [3.33, 2.4]]) g.fillRect(ox + dx, oy - h, 3 * f, h);
         g.fillStyle = PAL[tip];
-        g.fillRect(ox + 1, oy - 3, 1 / res, 1 / res);
+        g.fillRect(ox + 1.67, oy - 4, 3 * f, 1.67); g.fillRect(ox, oy - 2.7, 3 * f, 1);
       }
     }
     if (performance.now() >= budgetEnd && job.tuftRow < CHUNK) return null;

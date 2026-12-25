@@ -1,6 +1,6 @@
 import { W, H, SW, OX, type Renderer } from '../core/renderer';
 import type { Input, Action } from '../core/input';
-import { C } from '../core/palette';
+import { C, usePal } from '../core/palette';
 import { drawText, wrapText, textWidth } from '../core/font';
 import { sfx } from '../core/audio';
 import { drawSprite } from '../gfx/sprites';
@@ -14,7 +14,8 @@ import { fmt, hpText } from '../util/format';
 import { panel, inside, hovered, button, ember, namedLines, drawTip, Scroll } from './widgets';
 import { hintHeight, type HintBox } from './hints';
 import { nodeBrief, type BriefLine, type NodeBrief } from './node-brief';
-import { CHUNK, groundChunk, groundBase, groundFrame } from '../gfx/ground';
+import { CHUNK, cellRand, groundChunk, groundBase, groundFrame } from '../gfx/ground';
+import { PROP_KINDS } from '../gfx/world';
 import { tr } from '../core/i18n';
 
 /**
@@ -39,6 +40,11 @@ const offerY = (i: number): number => OFFER_Y + i * (OFFER_H + 5);
 
 export type MapAction = { pick: number } | 'inventory' | 'menu' | null;
 
+/** Odległość punktu od odcinka (dekoracje mapy omijają drogi). */
+function segDist(x: number, y: number, x0: number, y0: number, x1: number, y1: number): number {
+  const dx = x1 - x0, dy = y1 - y0, k = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy)));
+  return Math.hypot(x - x0 - dx * k, y - y0 - dy * k);
+}
 /** Kolor ramki węzła: rzadkość mapy (z walką) albo kolor rodzaju węzła. */
 const nodeColor = (m: MapNode) => (isCombat(m.kind) && m.kind !== 'boss' && m.rarity ? MAP_RARITY[m.rarity].color : NODE_INFO[m.kind].color);
 
@@ -293,59 +299,73 @@ export class ExpeditionMapView {
   }
 
   private renderMap(r: Renderer): void {
-    const g = r.g, run = this.run, ex = run.expedition!, biome = BIOMES[actBiome(ex.act)];
-    // Tło z podłoża biomu aktu (ten sam generator co w grze) tylko w kolumnie mapy, mocno przygaszone.
+    const g = r.g, run = this.run, ex = run.expedition!, bi = actBiome(ex.act), biome = BIOMES[bi];
+    const cur = exRow(ex), lanes = this.lanes, target = lanes[this.sel], last = ex.map.length - 1, open = this.reachable();
+    const route = this.peek ? this.routeTo(...this.peek) : null, seed = 900 + ex.act * 31, mw = MAP_X + MAP_W + OX;
+    const roads: [number, number, number, number][] = [];
+    for (let row = 0; row < last; row++) ex.map[row].forEach((k, a) => { if (k) ex.map[row + 1].forEach((k2, b) => { if (k2 && linked(a, b, row + 1 === last)) roads.push([row, a, row + 1, b]); }); });
+    const ends = roads.map(([r0, a, r1, b]) => [...this.pos(r0, a), ...this.pos(r1, b)]);
+
+    // Teren biomu aktu (ten sam generator i kolory co w grze) tylko w kolumnie mapy, lekko przygaszony, z dekoracjami poza drogami.
     groundFrame(8);
-    const seed = 900 + ex.act * 31, mw = MAP_X + MAP_W + OX;
     g.save();
     g.beginPath(); g.rect(-OX, 23, mw, H); g.clip();
+    usePal(false);
     for (let gx = 0; gx * CHUNK < mw; gx++) for (let gy = 0; gy * CHUNK < H; gy++) {
       const c = groundChunk(biome, seed, gx, gy, 2);
       if (c) g.drawImage(c, gx * CHUNK - OX, gy * CHUNK, CHUNK, CHUNK);
       else { g.fillStyle = groundBase(biome); g.fillRect(gx * CHUNK - OX, gy * CHUNK, CHUNK, CHUNK); }
     }
-    r.withAlpha(0.6, () => r.rect(-OX, 0, mw, H, C.black));
+    usePal(true);
+    const placed: [number, number][] = [];
+    for (let i = 0; i < 60; i++) {
+      const x = cellRand(i, 1, seed) * (MAP_W + 4), y = 34 + cellRand(i, 2, seed) * (H - 44);
+      if (ends.some(([x0, y0, x1, y1]) => segDist(x, y, x0, y0, x1, y1) < 14) || placed.some(([px, py]) => Math.hypot(px - x, py - y) < 22)) continue;
+      placed.push([x, y]);
+      drawSprite(g, `prop${bi}@${i % PROP_KINDS}`, x, y);
+    }
+    r.withAlpha(0.22, () => r.rect(-OX, 0, mw, H, C.black));
     g.restore();
 
-    const cur = exRow(ex), lanes = this.lanes, target = lanes[this.sel], last = ex.map.length - 1, open = this.reachable();
-    const route = this.peek ? this.routeTo(...this.peek) : null;
-    // Ścieżki: przebyta na złoto, do wyboru jasne (zaznaczona gruba), dalsze cienkie. Drogi, na które nie da się już wejść, są pominięte.
-    for (let row = 0; row < last; row++) ex.map[row].forEach((k, a) => {
-      if (k) ex.map[row + 1].forEach((k2, b) => {
-        if (!k2 || !linked(a, b, row + 1 === last)) return;
-        const walked = ex.path[row] === a && ex.path[row + 1] === b, next = row === cur && ex.path[row] === a && lanes.includes(b);
-        if (!walked && !next && !(open.has(`${row}:${a}`) && open.has(`${row + 1}:${b}`))) return;
-        const onRoute = !!route && route.has(`${row}:${a}`) && route.has(`${row + 1}:${b}`), strong = walked || onRoute || (next && b === target && !this.peek);
-        const [x0, y0] = this.pos(row, a), [x1, y1] = this.pos(row + 1, b);
-        const col = walked ? C.gold : onRoute ? C.cyan : next ? (strong ? C.yellow : C.lgray) : C.dgray;
-        r.withAlpha(strong || next ? 1 : 0.7, () => r.line(x0, y0, x1, y1, col, strong ? 3 : 1));
-      });
-    });
+    // Drogi z konturem tuszu: przebyta złota, do wyboru jasne (zaznaczona najgrubsza), dalsze ziemne. Te, na które nie da się
+    // już wejść, są pominięte. Najpierw wszystkie kontury, potem wypełnienia: skrzyżowania zlewają się w jedną drogę.
+    const drawn = roads.flatMap(([r0, a, r1, b], i): [number[], number, number][] => {
+      const walked = ex.path[r0] === a && ex.path[r1] === b, next = r0 === cur && ex.path[r0] === a && lanes.includes(b);
+      if (!walked && !next && !(open.has(`${r0}:${a}`) && open.has(`${r1}:${b}`))) return [];
+      const picked = !!route && route.has(`${r0}:${a}`) && route.has(`${r1}:${b}`), main = next && b === target && !this.peek;
+      return [[ends[i], walked ? C.gold : picked ? C.cyan : main ? C.yellow : next ? C.cream : C.tan, walked || picked || main ? 3.5 : next ? 2.6 : 1.8]];
+    }).sort((p, q) => p[2] - q[2]);
+    for (const [[x0, y0, x1, y1], , w] of drawn) r.line(x0, y0, x1, y1, C.black, w + 2.4);
+    for (const [[x0, y0, x1, y1], col, w] of drawn) r.line(x0, y0, x1, y1, col, w);
+
+    // Węzły jak żetony: kontur tuszu, kolorowy pierścień i ciemny środek pod ikoną.
+    const token = (x: number, y: number, rad: number, ring: number, fill: number) => {
+      r.circle(x, y, rad + 1.4, C.black, true);
+      r.circle(x, y, rad, ring, true);
+      r.circle(x, y, rad - 1.6, fill, true);
+    };
     const t = performance.now() / 1000;
     ex.map.forEach((cells, row) => cells.forEach((m, lane) => {
       if (!m) return;
       const [x, y] = this.pos(row, lane), info = NODE_INFO[m.kind], visited = ex.path[row] === lane;
       if (visited) {
-        r.circle(x, y, 8, C.black, true); r.circle(x, y, 8, C.gold);
-        if (row === cur) drawSprite(g, `${run.heroSprite}@0`, x, y - 4);
+        token(x, y, 8, C.gold, C.navy);
+        if (row === cur) drawSprite(g, `${run.heroSprite}@0`, x, y - 5);
         else r.withAlpha(0.7, () => drawSprite(g, info.icon, x, y));
         return;
       }
       if (!open.has(`${row}:${lane}`)) return;
       const next = row === cur + 1, peeked = !!this.peek && this.peek[0] === row && this.peek[1] === lane, picked = peeked || (next && lane === target && !this.peek);
-      const S = next ? NODE : FAR, bob = picked ? Math.round(Math.sin(t * 6)) : 0;
+      const S = next ? NODE : FAR;
       hovered(x - S / 2, y - S / 2, S, S);
       if (!next) {
-        r.roundRect(x - S / 2, y - S / 2, S, S, 3, C.black);
-        if (peeked || m.kind === 'boss') r.roundFrame(x - S / 2, y - S / 2, S, S, 3, peeked ? C.white : info.color, 1);
-        r.withAlpha(peeked || route?.has(`${row}:${lane}`) ? 1 : 0.75, () => drawSprite(g, info.icon, x, y));
+        token(x, y, m.kind === 'boss' ? 10 : 8.4, peeked ? C.white : m.kind === 'boss' ? info.color : C.dgray, C.black);
+        drawSprite(g, info.icon, x, y);
         return;
       }
       // Węzeł do wyboru: większy; kolejność od lewej jak wiersze listy.
-      if (picked) ember(r, x - S / 2, y - S / 2, S, S, 3);
-      r.roundRect(x - S / 2, y - S / 2, S, S, 3, picked ? C.slate : C.black);
-      r.roundFrame(x - S / 2, y - S / 2, S, S, 3, picked ? C.white : nodeColor(m), picked ? 1.5 : 1);
-      drawSprite(g, info.icon, x, y + bob);
+      token(x, y, picked ? 12 + Math.sin(t * 6) * 0.5 : 11, picked ? C.white : nodeColor(m), picked ? C.slate : C.black);
+      drawSprite(g, info.icon, x, y);
     }));
   }
 

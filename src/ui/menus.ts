@@ -537,7 +537,7 @@ export class HeroSelect implements Screen {
       if (open) drawText(g, h.role, LIST_X + 34, y + 12, C.lavender);
       else {
         const how = UNLOCK_BY_ID[`hero:${h.id}`]?.how ?? '';
-        drawText(g, how, LIST_X + 34, y + 13, C.lavender, { scale: Math.min(smallS(), (LIST_W - 38) / textWidth(how)) });
+        drawText(g, how, LIST_X + 34, y + 12, C.lavender, { scale: Math.min(smallS(), (LIST_W - 38) / textWidth(how)) });
         pill(r, LIST_X + LIST_W - 5, y + 3, 'Locked', C.lavender, 'right');
       }
       // Odznaka Paktu: najwyższy poziom Paktu z pokonanym bossem.

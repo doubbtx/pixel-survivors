@@ -1,11 +1,5 @@
 import { PAL, C, type Ramp } from '../core/palette';
-
-/** Kierunek światła (z lewej-góry, lekko z przodu) — wspólny dla całej grafiki, żeby cieniowanie było spójne. */
-const LIGHT = (() => {
-  const v = [-0.55, -0.65, 0.52];
-  const l = Math.hypot(v[0], v[1], v[2]);
-  return v.map((x) => x / l);
-})();
+import { ell, poly, type Shape } from './shapes';
 
 /** Jasność kolorów palety (0..1) i kolory pomijane przy przemalowaniu (czerń, biel, skóra). */
 const LUMA = PAL.map((hex) => {
@@ -19,39 +13,28 @@ const ABGR = PAL.map((hex) => {
 });
 const KEEP = new Set<number>([C.black, C.white, C.skin, C.tan, C.peach]);
 
-/** Ciemniejszy i jaśniejszy odcień tego samego koloru w palecie (światło krawędzi i kolorowy obrys w stylu 32-bit). */
-const SHADE: Record<number, [number, number]> = {
-  [C.rust]: [C.dbrown, C.clay], [C.clay]: [C.rust, C.tan], [C.cream]: [C.tan, C.white], [C.tan]: [C.brown, C.cream],
-  [C.brown]: [C.dbrown, C.tan], [C.dbrown]: [C.ddbrown, C.brown], [C.ddbrown]: [C.black, C.dbrown], [C.dred]: [C.ddbrown, C.red],
-  [C.red]: [C.dred, C.salmon], [C.orange]: [C.rust, C.gold], [C.gold]: [C.orange, C.yellow], [C.yellow]: [C.gold, C.white],
-  [C.lime]: [C.green, C.lime], [C.green]: [C.dgreen, C.lime], [C.dgreen]: [C.teal, C.green], [C.teal]: [C.black, C.dgreen],
-  [C.dblue]: [C.navy, C.blue], [C.blue]: [C.dblue, C.cyan], [C.cyan]: [C.blue, C.white], [C.white]: [C.lgray, C.white],
-  [C.lgray]: [C.lavender, C.white], [C.lavender]: [C.dgray, C.lgray], [C.dgray]: [C.slate, C.lavender], [C.slate]: [C.navy, C.dgray],
-  [C.navy]: [C.black, C.slate], [C.black]: [C.black, C.navy], [C.hotpink]: [C.dred, C.salmon], [C.plum]: [C.navy, C.pink],
-  [C.pink]: [C.plum, C.salmon], [C.salmon]: [C.red, C.peach], [C.peach]: [C.skin, C.cream], [C.skin]: [C.brown, C.peach],
-};
-const darker = (c: number) => SHADE[c]?.[0] ?? c;
-const lighter = (c: number) => SHADE[c]?.[1] ?? c;
-
-/** Macierz Bayera 4×4 (progi 0..1): dithering przejść między odcieniami rampy przy res > 1. */
-const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].map((v) => (v + 0.5) / 16);
-
 /**
- * "Malarz" sprite'ów: rysuje indeksami palety na małej siatce, z cieniowaniem rampami (światło z lewej-góry)
- * i automatycznym obrysem. Współrzędne podaje się w jednostkach projektu (w × h); `res` to liczba pikseli
- * obrazu na jednostkę: przy res 2 (styl 32-bit) kule, wielokąty, dyski, pierścienie i linie liczone są na drobnej
- * siatce (gładsze kształty, płynniejsze cieniowanie), a obrys i faza mają 1 drobny piksel. `px`/`rect` malują
- * całą jednostkę, `dot` jeden drobny piksel (detale). Kod gry odwołuje się tylko do nazw sprite'ów.
+ * "Malarz" sprite'ów: rysuje indeksami palety na małej siatce w stylu komiksowym: płaski kolor, jeden twardy cień od dołu z prawej,
+ * jasny brzeg od światła (lewa góra) i kontur tuszu. Współrzędne podaje się w jednostkach projektu (w × h), a obraz ma `res`
+ * pikseli na jednostkę. Podstawą jest `cel` (część z cieniem i konturem na tym, co leży pod spodem); `sphere`, `polyShade` i `block`
+ * to jego skróty dla prostych kształtów. `line` ma grubość jednostki, `stroke` 2 pikseli, `thin` i `dot` jednego piksela obrazu.
+ * Kod gry odwołuje się tylko do nazw sprite'ów.
  */
 export class Painter {
   private readonly d: Int16Array;
-  /** Wymiary siatki obrazu (piksele): w·res × h·res. */
+  /** Wymiary siatki obrazu (piksele). */
   private readonly fw: number;
   private readonly fh: number;
+  /** Piksele obrazu na jednostkę rysunku (`out` · `k`). */
+  readonly res: number;
+  /** Grubość konturu tuszu dodawanego w `canvas` (piksele obrazu); 0 = bez konturu. */
+  private ink = 0;
 
-  constructor(readonly w: number, readonly h: number, readonly res = 1) {
-    this.fw = w * res;
-    this.fh = h * res;
+  /** `out` = piksele obrazu na piksel logiczny gry, `k` = pomniejszenie rysunku (kontur zostaje tej samej grubości). */
+  constructor(readonly w: number, readonly h: number, private readonly out = 1, k = 1) {
+    this.res = out * k;
+    this.fw = Math.ceil(w * this.res);
+    this.fh = Math.ceil(h * this.res);
     this.d = new Int16Array(this.fw * this.fh).fill(-1);
   }
 
@@ -99,18 +82,6 @@ export class Painter {
     return this;
   }
 
-  /**
-   * Indeks w rampie dla ciągłej wartości `v` (0..n): przy res > 1 przejście między sąsiednimi odcieniami jest
-   * ditherowane (wąski pas wokół granicy), co daje gładkie cieniowanie w stylu 32-bit.
-   */
-  private step(v: number, fx: number, fy: number, n: number): number {
-    const i = Math.floor(v);
-    if (this.res === 1) return i;
-    const frac = v - i;
-    if (frac > 0.65 && i + 1 < n && (frac - 0.65) / 0.35 > BAYER[(fy & 3) * 4 + (fx & 3)]) return i + 1;
-    return i;
-  }
-
   /** Pojedynczy piksel obrazu w punkcie projektu (detale w stylu 32-bit; przy res 1 to samo co px). */
   dot(x: number, y: number, c: number): this {
     this.set(Math.floor(x * this.res), Math.floor(y * this.res), c);
@@ -127,47 +98,49 @@ export class Painter {
     return this;
   }
 
-  /**
-   * Miękka plama: `dist(x, y)` w jednostkach projektu zwraca odległość znormalizowaną (≤ 1 = wnętrze).
-   * Brzeg od `1 - edge` do 1 rozpuszcza się ditheringiem Bayera na drobnych pikselach (bez grubej szachownicy).
-   */
+  /** Plama: `dist(x, y)` w jednostkach projektu zwraca odległość znormalizowaną (≤ 1 = wnętrze); `edge` zwęża ją o połowę miękkiego brzegu. */
   soft(dist: (x: number, y: number) => number, c: number, edge = 0.3): this {
     const r = this.res;
-    for (let fy = 0; fy < this.fh; fy++) {
-      for (let fx = 0; fx < this.fw; fx++) {
-        const v = dist((fx + 0.5) / r, (fy + 0.5) / r);
-        if (v <= 1 - edge || (v <= 1 && (1 - v) / edge > BAYER[(fy & 3) * 4 + (fx & 3)])) this.set(fx, fy, c);
-      }
+    for (let fy = 0; fy < this.fh; fy++) for (let fx = 0; fx < this.fw; fx++) if (dist((fx + 0.5) / r, (fy + 0.5) / r) <= 1 - edge / 2) this.set(fx, fy, c);
+    return this;
+  }
+
+  /**
+   * Część w stylu komiksowym. Z rampy bierze trzy najjaśniejsze kolory (cień, baza, światło). `sh` = grubość cienia i `hl` = jasnego
+   * brzegu w jednostkach (0 = brak), `ink` = kontur tuszu tam, gdzie część leży na czymś już narysowanym.
+   */
+  cel(s: Shape, ramp: Ramp, sh = 1.2, hl = 0.7, ink = true): this {
+    const r = this.res, n = ramp.length, base = ramp[Math.max(0, n - 2)], dark = ramp[Math.max(0, n - 3)], light = ramp[n - 1];
+    const x0 = Math.floor(s.box[0] * r) - 1, y0 = Math.floor(s.box[1] * r) - 1, w = Math.ceil(s.box[2] * r) + 2 - x0, h = Math.ceil(s.box[3] * r) + 2 - y0;
+    const m = new Uint8Array(w * h);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (s.in((x + x0 + 0.5) / r, (y + y0 + 0.5) / r)) m[y * w + x] = 1;
+    const at = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && m[y * w + x] === 1;
+    const sx = Math.round(sh * 0.75 * r), sy = Math.round(sh * r), hx = Math.round(hl * 0.8 * r), hy = Math.round(hl * r);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      if (m[y * w + x]) this.set(x + x0, y + y0, sh && !at(x + sx, y + sy) ? dark : hl && !at(x - hx, y - hy) ? light : base);
+      else if (ink && this.at(x + x0, y + y0) >= 0 && (at(x + 1, y) || at(x - 1, y) || at(x, y + 1) || at(x, y - 1))) this.set(x + x0, y + y0, C.black);
     }
     return this;
   }
 
-  /** Elipsa cieniowana jak kula (światło z lewej-góry). `ramp` od cienia do światła. */
+  /** Jednolita plama kształtu (bez cienia), domyślnie bez konturu: źrenice, wzory, usta. */
+  flat(s: Shape, c: number, ink = false): this {
+    return this.cel(s, [c], 0, 0, ink);
+  }
+
+  /** Część o zwykłych proporcjach cienia i konturu dla swojej wielkości (drobne detale bez konturu). */
+  private auto(s: Shape, size: number, ramp: Ramp): this {
+    return this.cel(s, ramp, size < 1.6 ? 0.34 : Math.min(2.4, size * 0.2), size < 2.4 ? 0.34 : Math.min(1, size * 0.09), size >= 2.6);
+  }
+
+  /** Elipsa z cieniem. `ramp` od cienia do światła. */
   sphere(cx: number, cy: number, rx: number, ry: number, ramp: Ramp): this {
-    const r = this.res;
-    for (let fy = Math.floor((cy - ry) * r); fy <= Math.ceil((cy + ry) * r); fy++) {
-      for (let fx = Math.floor((cx - rx) * r); fx <= Math.ceil((cx + rx) * r); fx++) {
-        const nx = ((fx + 0.5) / r - cx) / rx, ny = ((fy + 0.5) / r - cy) / ry;
-        const r2 = nx * nx + ny * ny;
-        if (r2 > 1) continue;
-        const nz = Math.sqrt(1 - r2);
-        const v = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2];
-        const t = Math.min(0.999, Math.max(0, (v + 0.3) / 1.15));
-        this.set(fx, fy, ramp[this.step(t * ramp.length, fx, fy, ramp.length)]);
-      }
-    }
-    return this;
+    return this.auto(ell(cx, cy, rx, ry), Math.min(rx, ry) * 2, ramp);
   }
 
-  /** Blok z fazą: jasna krawędź górna/lewa, ciemna dolna/prawa (metal, kamień, drewno); krawędzie 1 piksel obrazu. */
+  /** Prostokąt z cieniem (metal, kamień, drewno). */
   block(x: number, y: number, w: number, h: number, ramp: Ramp): this {
-    const e = 1 / this.res;
-    this.rect(x, y, w, h, ramp[Math.min(ramp.length - 2, 1)]);
-    this.rect(x, y, w, e, ramp[ramp.length - 1]);
-    this.rect(x, y, e, h, ramp[ramp.length - 2]);
-    this.rect(x, y + h - e, w, e, ramp[0]);
-    this.rect(x + w - e, y + e, e, h - e, ramp[0]);
-    return this;
+    return this.auto(poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]), Math.min(w, h), ramp);
   }
 
   /** Linia grubości jednej jednostki, krokowana co piksel obrazu (gładsze skosy przy res > 1). */
@@ -247,62 +220,23 @@ export class Painter {
     return this;
   }
 
-  /**
-   * Wielokąt cieniowany kierunkowo: jaśniej w lewym-górnym rogu, ciemniej w prawym-dolnym,
-   * z ciemniejszą krawędzią — szybki sposób na "wypukłe" ikony (tarcza, liść, kropla).
-   */
+  /** Wielokąt z cieniem (tarcza, liść, kropla). */
   polyShade(pts: [number, number][], ramp: Ramp): this {
-    const r = this.res, xs = pts.map((p) => p[0] * r), ys = pts.map((p) => p[1] * r);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    const mask = new Painter(this.w, this.h, r).poly(pts, 0);
-    for (let fy = Math.max(0, Math.floor(y0)); fy <= Math.min(this.fh - 1, Math.ceil(y1)); fy++) {
-      for (let fx = Math.max(0, Math.floor(x0)); fx <= Math.min(this.fw - 1, Math.ceil(x1)); fx++) {
-        if (mask.at(fx, fy) < 0) continue;
-        const edge = mask.at(fx + 1, fy) < 0 || mask.at(fx, fy + 1) < 0;
-        const t = 1 - (((fx - x0) / Math.max(1, x1 - x0)) * 0.45 + ((fy - y0) / Math.max(1, y1 - y0)) * 0.55);
-        const i = edge ? 0 : Math.min(ramp.length - 1, 1 + Math.floor(t * (ramp.length - 1)));
-        this.set(fx, fy, ramp[i]);
-      }
-    }
-    return this;
+    const s = poly(pts), [x0, y0, x1, y1] = s.box;
+    let area = 0;
+    for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) area += pts[j][0] * pts[i][1] - pts[i][0] * pts[j][1];
+    // Średnia grubość: pole przez dłuższy bok ramki (ostrza i kolce to detale, choć są długie).
+    return this.auto(s, Math.min(x1 - x0, y1 - y0, (Math.abs(area) / 2 / Math.max(x1 - x0, y1 - y0)) * 1.4), ramp);
   }
 
-  /**
-   * Dodaje obrys 1 piksel obrazu wokół nieprzezroczystych pikseli (wymaga wolnego marginesu). Przy res > 1 (styl 32-bit)
-   * najpierw światło krawędzi: górny brzeg o odcień jaśniejszy, od cienia (prawa-dół) ciemniejsze,
-   * a obrys ma ciemny odcień koloru obok (przy jasnych kolorach `c`).
-   */
+  /** Obrys 1 piksel wokół rysunku (wymaga wolnego marginesu) i gruby kontur tuszu w `canvas`; `c` = barwna obwódka pocisków. */
   outline(c: number = C.black): this {
-    const hi = this.res > 1;
-    if (hi) {
-      const src = this.d.slice();
-      const get = (x: number, y: number) => (x >= 0 && y >= 0 && x < this.fw && y < this.fh ? src[y * this.fw + x] : -1);
-      for (let fy = 0; fy < this.fh; fy++) {
-        for (let fx = 0; fx < this.fw; fx++) {
-          const v = src[fy * this.fw + fx];
-          if (v < 0 || v === C.black) continue;
-          if (get(fx, fy - 1) < 0) this.d[fy * this.fw + fx] = lighter(v);
-          else if (get(fx + 1, fy) < 0 || get(fx, fy + 1) < 0) this.d[fy * this.fw + fx] = darker(v);
-        }
-      }
+    this.ink = c === C.black ? 1 : 2;
+    const src = this.d.slice(), { fw, fh } = this;
+    for (let y = 0; y < fh; y++) for (let x = 0; x < fw; x++) {
+      if (src[y * fw + x] >= 0) continue;
+      if ((x > 0 && src[y * fw + x - 1] >= 0) || (x < fw - 1 && src[y * fw + x + 1] >= 0) || (y > 0 && src[(y - 1) * fw + x] >= 0) || (y < fh - 1 && src[(y + 1) * fw + x] >= 0)) this.d[y * fw + x] = c;
     }
-    const add: [number, number][] = [];
-    for (let fy = 0; fy < this.fh; fy++) {
-      for (let fx = 0; fx < this.fw; fx++) {
-        if (this.at(fx, fy) !== -1) continue;
-        const n = [this.at(fx - 1, fy), this.at(fx + 1, fy), this.at(fx, fy - 1), this.at(fx, fy + 1)].find((v) => v >= 0);
-        if (n === undefined) continue;
-        let col = c;
-        if (hi) {
-          // Ciemny odcień koloru obok (sylwetka wtopiona w scenę, nie naklejona); bardzo jasne kolory o krok ciemniej.
-          col = darker(darker(n));
-          if (LUMA[col] > 0.45) col = darker(col);
-          if (LUMA[col] > 0.6) col = c;
-        }
-        add.push([fy * this.fw + fx, col]);
-      }
-    }
-    for (const [i, col] of add) this.d[i] = col;
     return this;
   }
 
@@ -325,15 +259,39 @@ export class Painter {
     return this;
   }
 
-  /** Obraz w pikselach obrazu (w·res × h·res); `canvasRes` zwraca jego `res` (rozmiar logiczny = obraz / res). */
+  /** Gruby kontur tuszu bez obrysu na siatce (postacie rysowane do samego brzegu płótna). */
+  inkEdge(): this {
+    this.ink = 2;
+    return this;
+  }
+
+  /** Obraz z dodatkowym konturem tuszu grubości `T` pikseli obrazu (płótno większe o margines, środek w tym samym miejscu). */
+  private inked(c: HTMLCanvasElement, T: number): HTMLCanvasElement {
+    const m = this.out, w = this.fw + 2 * m, h = this.fh + 2 * m;
+    c.width = w; c.height = h;
+    const g = c.getContext('2d')!, img = g.createImageData(w, h), px = new Uint32Array(img.data.buffer), ink = ABGR[C.black];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const v = this.at(x - m, y - m);
+      if (v >= 0) { px[y * w + x] = ABGR[v]; continue; }
+      let near = false;
+      for (let j = -T; j <= T && !near; j++) for (let i = -T; i <= T; i++) if (i * i + j * j <= T * T + 0.5 && this.at(x - m + i, y - m + j) >= 0) { near = true; break; }
+      if (near) px[y * w + x] = ink;
+    }
+    g.putImageData(img, 0, 0);
+    RES.set(c, this.out);
+    return c;
+  }
+
+  /** Obraz sprite'a; `canvasRes` zwraca liczbę jego pikseli na piksel logiczny (rozmiar logiczny = obraz / canvasRes). */
   canvas(): HTMLCanvasElement {
     const c = document.createElement('canvas');
+    if (this.ink && this.out > 1) return this.inked(c, this.ink);
     c.width = this.fw;
     c.height = this.fh;
     const g = c.getContext('2d')!, img = g.createImageData(this.fw, this.fh), px = new Uint32Array(img.data.buffer);
     for (let i = 0; i < this.d.length; i++) if (this.d[i] >= 0) px[i] = ABGR[this.d[i]];
     g.putImageData(img, 0, 0);
-    RES.set(c, this.res);
+    RES.set(c, this.out);
     return c;
   }
 }

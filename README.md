@@ -5,10 +5,10 @@ Przeglądarkowy survivors-like / bullet hell w stylu 16-bit: Canvas 2D + TypeScr
 ## Styl graficzny
 
 - Ekran 480×270 skalowany całkowitoliczbowo (`imageSmoothingEnabled = false`). Świat rysowany w powiększeniu 1,5× (`ZOOM` w `core/renderer.ts`): logika gry działa w jednostkach świata, a sprite'y mają więcej detali niż hitboksy.
-- Paleta ENDESGA 32 z rampami cieniowania (`core/palette.ts`). Półprzezroczystość (cienie, poświaty stref, przyciemnienia) miesza kolory palety, jak „color math” na SNES-ie.
-- Sprite'y generowane w kodzie: `gfx/painter.ts` (cieniowanie rampą ze światłem z lewej-góry, automatyczny obrys), `gfx/actors.ts` (postacie z animacją: chód bohaterów, pulsowanie szlamów, machanie skrzydłami, mruganie, migotanie płomieni, „oddech” bossa), `gfx/icons.ts` (56 ikon 16×16: 20 broni z ewolucjami, 13 pasywek, 8 umiejętności, 4 usługi sklepu, odłamek, 10 tagów kart), `gfx/world.ts` (iskry trafień, obłoki śmierci, eksplozje, strzały w 16 kierunkach, 24 dekoracje terenu — 6 na biom). Gra odwołuje się tylko do nazw sprite'ów (`nazwa@klatka`), więc można je podmienić na sprite sheet bez zmian w logice.
+- Styl „Komiks” (od 0.74): gruby kontur tuszu, płaskie jasne kolory, jedna twarda plama cienia. Własna paleta 32 kolorów w dwóch zestawach, dla świata i dla okien (`core/palette.ts`). Półprzezroczystość (cienie, poświaty stref, przyciemnienia) miesza kolory palety, jak „color math” na SNES-ie.
+- Sprite'y generowane w kodzie: `gfx/painter.ts` (cieniowanie `cel` ze światłem z lewej-góry i konturem), `gfx/heroes.ts`, `gfx/monsters.ts` i `gfx/bosses.ts` (postacie z animacją, rejestr w `gfx/actors.ts`: chód bohaterów, pulsowanie szlamów, machanie skrzydłami, mruganie, migotanie płomieni, „oddech” bossa), `gfx/icons.ts` (56 ikon 16×16: 20 broni z ewolucjami, 13 pasywek, 8 umiejętności, 4 usługi sklepu, odłamek, 10 tagów kart), `gfx/world.ts` (iskry trafień, obłoki śmierci, eksplozje, strzały w 16 kierunkach, 24 dekoracje terenu — 6 na biom). Gra odwołuje się tylko do nazw sprite'ów (`nazwa@klatka`), więc można je podmienić na sprite sheet bez zmian w logice.
 - Pikselowa czcionka Jersey 10 (`core/font.ts`, pakiet @fontsource/jersey-10, licencja OFL) z cieniem albo obrysem.
-- Okna z fazowaną ramką i gradientem (dithering), paski z połyskiem, kursor-strzałka w menu, winieta, cienie pod postaciami, poświaty pocisków wrogów.
+- Mocno zaokrąglone okna z grubą ramką, paski z połyskiem, kursor-strzałka w menu, winieta, cienie pod postaciami, poświaty pocisków wrogów.
 - HUD: jeden pasek u góry (poziom, życie, zasób, cel albo boss, złoto), życie także pod bohaterem, broń w lewym dolnym rogu, umiejętności z odnowieniem i ładunkiem ultimate w prawym; karty z narożnymi klejnotami, poświatą ikony i połyskiem kart pryzmatycznych; gradientowe logo.
 
 ```bash
@@ -53,7 +53,7 @@ Głośność efektów i muzyki, przybliżenie świata, trudność (łatwa: słab
 ```
 src/
   core/      pętla 60 Hz (stały krok), renderer 480×270 (świat ×1.5), input, pula obiektów, spatial hash,
-             czcionka pikselowa, paleta ENDESGA 32, dźwięk i muzyka proceduralna (Web Audio), zapis z migracjami
+             czcionka pikselowa, paleta 32 kolorów (świat i okna), dźwięk i muzyka proceduralna (Web Audio), zapis z migracjami
   gfx/       malarz sprite'ów (cieniowanie, obrys), rejestr sprite'ów po nazwach, ikony (icons.ts, items.ts)
   data/      balance.ts (wszystkie wzory), bronie (z fuzjami), pasywki, wrogowie (z mocami bossów), fale, bohaterowie,
              poziomy kampanii (levels.ts), karty (cards.ts), przedmioty i unikaty (items.ts), sklep (shop.ts),

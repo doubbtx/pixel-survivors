@@ -482,7 +482,7 @@ export class InventoryView {
     r.roundRect(SLOT_X, y, w, h, 3, on ? C.slate : C.navy);
     r.roundFrame(SLOT_X, y, w, h, 3, on ? C.white : C.slate, on ? 1.5 : 0.75);
     drawItemSlot(r, it, SLOT_X + 2, y + 2, 20, false, SLOT_GHOST[id]);
-    drawText(g, name, SLOT_X + 27, y, C.lavender);
+    drawText(g, name, SLOT_X + 27, y + 0.4, C.lavender);
     const better = this.fitting(id).filter((b) => itemVerdict(b, it) > 0).length, bw = better ? 24 : 0;
     const text = it ? tr(it.name) : tr('empty'), l = wrapText(text, w - 32 - bw);
     drawText(g, l.length > 1 ? `${l[0]}...` : text, SLOT_X + 27, y + 11, it ? itemColor(it) : C.dgray);

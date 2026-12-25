@@ -183,8 +183,9 @@ export const BAL = {
    * 0.63: aura o promieniu ponad `auraBig` px bez wypełnienia, plamy meteorów bledsze ponad `meteorMany` stref naraz,
    * promień (laser) rysowany najwyżej na `beamMax` px szerokości (reszta trafienia bladym pasmem).
    * 0.64: pierścienie (fale Świętego światła) i Uświęcona ziemia ponad `auraBig` px bez wypełnienia, brzeg z alfą `bigRingA`.
+   * 0.74: `dim` / `dimMin` z 0.35 / 0.2, bo na jasnym podłożu komiksowym tak blade ataki gracza znikały.
    */
-  readability: { radius: 110, on: 20, off: 12, ema: 0.3, alpha: 0.55, flashCrowd: 500, dim: 0.35, dimMin: 0.2, projDraw: 300, ring: 0.6, bigFlashGap: 0.5, tellBack: 0.6, tellShade: 0.28, markerCrowd: 150, auraBig: 80, meteorMany: 6, beamMax: 10, bigRingA: 0.35 },
+  readability: { radius: 110, on: 20, off: 12, ema: 0.3, alpha: 0.55, flashCrowd: 500, dim: 0.55, dimMin: 0.32, projDraw: 300, ring: 0.6, bigFlashGap: 0.5, tellBack: 0.6, tellShade: 0.28, markerCrowd: 150, auraBig: 80, meteorMany: 6, beamMax: 10, bigRingA: 0.35 },
   /** 0.47 (gracz: „biorę bronie dystansowe i samo się wygrywa”; pomiar: wręcz ≈ 30% zabójstw pocisków naprowadzanych).
    * Mnożniki obrażeń/obszaru broni wg wzorca (z ewolucjami) i wg id (prefiks), plus bonus za trafienia z bliska. */
   weaponTune: {

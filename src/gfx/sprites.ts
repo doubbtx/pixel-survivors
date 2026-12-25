@@ -4,7 +4,7 @@ import { BIOMES, type Biome } from '../data/levels';
 import { BADGE_BY_ID } from '../data/pacts';
 import { Painter, canvasRes, HI } from './painter';
 import { ICON_FNS, crescent, die } from './icons';
-import { ACTORS, boss } from './actors';
+import { ACTORS } from './actors';
 import { shrine, swordStone, portal, taskStone, totem, cover, barrel, spikes, fountain, rune, mural, mushroom, stairs, barrow, grove, banner, traitMark, buffMark, tellMark } from './objects';
 import { spark, poof, boom, arrowSprite, prop, uiSkull, ARROW_DIRS } from './world';
 import { landmark } from './landmarks';
@@ -338,7 +338,6 @@ function build(name: string): HTMLCanvasElement {
   // Klatki animacji: '<nazwa>@<klatka>' (postacie, efekty, strzały, dekoracje).
   const [base, fs] = name.split('@');
   const f = Number(fs ?? 0);
-  if (base.startsWith('boss')) return boss(BIOMES[Number(base.slice(4))], f, Number(base.slice(4))).canvas();
   if (ACTORS[base]) return ACTORS[base](f).canvas();
   // Skórka bohatera: '<bohater>~<odznaka>@<klatka>' (data/pacts.ts PACT_BADGES).
   if (base.includes('~')) {
@@ -460,23 +459,21 @@ export function drawSprite(g: CanvasRenderingContext2D, name: string, x: number,
 
 const shadows = new Map<number, HTMLCanvasElement>();
 
-/** Miękki cień pod postacią (płaska elipsa rysowana z przezroczystością). */
+/** Cień pod postacią: płaska elipsa atramentu o ostrym brzegu. */
 export function drawShadow(g: CanvasRenderingContext2D, x: number, y: number, w: number): void {
   w = Math.max(4, Math.round(w));
   let c = shadows.get(w);
   if (!c) {
-    // Miękki cień: radialny gradient w spłaszczonej elipsie (obraz 4×, rysowany w rozmiarze logicznym).
+    // Obraz 4×, rysowany w rozmiarze logicznym.
     const h = Math.max(2, Math.round(w * 0.35));
     c = document.createElement('canvas');
     c.width = w * 4; c.height = h * 4;
     const cg = c.getContext('2d')!;
     cg.scale(1, h / w);
-    const grad = cg.createRadialGradient(w * 2, w * 2, 0, w * 2, w * 2, w * 2);
-    grad.addColorStop(0, 'rgba(10,8,20,0.75)');
-    grad.addColorStop(0.6, 'rgba(10,8,20,0.45)');
-    grad.addColorStop(1, 'rgba(10,8,20,0)');
-    cg.fillStyle = grad;
-    cg.fillRect(0, 0, w * 4, w * 4);
+    cg.fillStyle = 'rgba(29,18,56,0.42)';
+    cg.beginPath();
+    cg.arc(w * 2, w * 2, w * 1.9, 0, 7);
+    cg.fill();
     shadows.set(w, c);
   }
   const sw = c.width / 4, sh = c.height / 4;

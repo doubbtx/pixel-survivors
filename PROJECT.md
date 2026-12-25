@@ -1,5 +1,16 @@
-## Stan (wersja 0.73.1)
+## Stan (wersja 0.74.0)
 
+- 0.74.0: oprawa „Komiks” jako jedyny wygląd gry (wybór autora z trzech opraw). Bez zmian zasad, hitboksów i liczb balansu.
+  - Paleta (`core/palette.ts`): te same nazwy `C.*`, dwa zestawy kolorów. WORLD = świat i sprite'y, IFACE = okna i napisy. `usePal` przełącza je
+    w `beginWorld` / `endWorld`; rysunek terenu na ekranie UI (mapa Ekspedycji) sam przełącza na WORLD i z powrotem. Pamięci podręczne z kolorem mają `uiPal` w kluczu.
+  - Cieniowanie: `Painter.cel(kształt, rampa)` = płaski kolor, jedna twarda plama cienia z prawej-dołu, światło z lewej-góry i linia tuszu na tym, co już
+    narysowane. `sphere`, `block` i `polyShade` to skróty do `cel`, więc ikony, obiekty i dekoracje dostały styl z jednego miejsca. Bez ditheringu.
+  - Modele: `gfx/shapes.ts` (kształty `ell`, `poly`, `blob`, `cap`, `clip`...), `gfx/toon.ts` (rampy, oczy, korona, skala `SMALL` / `BOSS`), `gfx/heroes.ts`,
+    `gfx/monsters.ts` (wrogowie, minibossowie, odmiany `LOOKS`), `gfx/bosses.ts`. `gfx/actors.ts` to już tylko rejestr i klatki animacji.
+  - Podłoże: trzy płaskie tony, kontur na brzegach ziemi, ścieżek i płyt. Usunięte: korekta barwna biomu (`Biome.ambient`, `GRADE`) i światła dodawane.
+  - Mapa Ekspedycji: jasny teren aktu z dekoracjami, drogi z konturem (najpierw wszystkie kontury, potem wypełnienia), węzły jako okrągłe żetony.
+  - Przygaszone ataki gracza 55% / 32% krycia (było 35% / 20%), bo na jasnym tle znikały (`BAL.readability.dim`, `dimMin`).
+  - Wpisy o grafice sprzed 0.74 niżej opisują poprzedni wygląd.
 - 0.73.1: w trybie łatwym boss zadaje dodatkowo 35% mniej obrażeń (`BAL.easy.boss`, razem 61%). Pomiar: BALANCE.md.
 - 0.73.0: dziennik runów, tarcza Kestry, angielskie nazwy w Endless.
   - Dziennik (`game/journal.ts`, `ui/journal.ts`, zakładka na ekranie Rekordy): `SaveData.journal`, najwyżej `JOURNAL_MAX` = 30 wpisów, bez migracji.

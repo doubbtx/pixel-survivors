@@ -1,5 +1,5 @@
 import { Renderer, W } from './core/renderer';
-import { C } from './core/palette';
+import { C, usePal } from './core/palette';
 import { Input, setBindings, setHudScale } from './core/input';
 import { startLoop } from './core/loop';
 import { sfx } from './core/audio';
@@ -21,6 +21,7 @@ import '@fontsource/jersey-10/400.css';
  * Punkt wejścia: tworzy renderer, wejście i zapis, a potem kręci pętlę ze stałym krokiem.
  * Ekrany przełącza app.go(); zmiana ekranu działa od następnego kroku.
  */
+usePal(true);
 const canvas = document.getElementById('game') as HTMLCanvasElement;
 const renderer = new Renderer(canvas);
 const input = new Input(renderer, canvas);

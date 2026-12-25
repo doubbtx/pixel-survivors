@@ -2,7 +2,7 @@ import { C, RAMP } from '../core/palette';
 import type { Biome } from '../data/levels';
 import { Painter, HI } from './painter';
 import { boulder, crystal } from './world';
-import { limb } from './actors';
+import { cap as capsule } from './shapes';
 
 /**
  * Charakterystyczne kompozycje terenu (czysto dekoracyjne, bez kolizji): fragment bramy, zniszczony obelisk,
@@ -147,7 +147,7 @@ function nature(p: Painter, b: Biome, i: number): void {
   } else if (i === 1) {
     p.sphere(26, 32, 22, 4.6, [C.black, C.navy, C.navy, C.dblue]).thin(9, 33, 17, 34.4, C.dblue).thin(34, 30.4, 43, 31.4, C.dblue);
     const bark = [C.black, C.ddbrown, C.dbrown, C.dbrown];
-    for (const [x0, y0, x1, y1, w0, w1] of [[24, 31, 23, 18, 4, 2.6], [23, 19, 14, 9, 2.2, 1], [14.4, 9.6, 7, 8, 1, 0.4], [15, 10, 13, 2.6, 1, 0.4], [24, 19, 33, 10, 2.2, 1], [32.6, 10.4, 34, 3, 1, 0.4], [32.6, 10.6, 42, 8.6, 1, 0.4], [22, 30, 12, 33, 1.8, 0.6], [26, 30, 37, 33.4, 1.8, 0.6]] as const) limb(p, x0, y0, x1, y1, w0, w1, bark);
+    for (const [x0, y0, x1, y1, w0, w1] of [[24, 31, 23, 18, 4, 2.6], [23, 19, 14, 9, 2.2, 1], [14.4, 9.6, 7, 8, 1, 0.4], [15, 10, 13, 2.6, 1, 0.4], [24, 19, 33, 10, 2.2, 1], [32.6, 10.4, 34, 3, 1, 0.4], [32.6, 10.6, 42, 8.6, 1, 0.4], [22, 30, 12, 33, 1.8, 0.6], [26, 30, 37, 33.4, 1.8, 0.6]] as const) p.cel(capsule(x0, y0, x1, y1, w0, w1), bark, 0.8, 0.5);
     p.sphere(24, 24, 1.4, 2, [C.black, C.black, C.black, C.ddbrown]);
     for (const [x, y, l] of [[9, 8.6, 6], [17, 12, 7], [30, 13, 6], [38, 9.4, 8], [41, 8.8, 5]] as const) p.stroke(x, y, x + 0.4, y + l, C.dgreen).thin(x, y, x + 0.4, y + l * 0.7, C.green);
     moss(p, b, 19, 31, 30, 31, 5);

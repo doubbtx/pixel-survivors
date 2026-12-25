@@ -1,13 +1,24 @@
 /**
- * Paleta 16-bit: ENDESGA 32 (32 kolory). Cała grafika i UI używają wyłącznie tych indeksów;
- * półprzezroczystość (cienie, poświaty) to mieszanie tych samych kolorów, jak "color math" na SNES-ie.
+ * Paleta gry (od 0.74 oprawa „Komiks”): 32 kolory, nasycone i jasne, z atramentowym granatem zamiast czerni. Cała grafika i UI
+ * używają wyłącznie tych indeksów (`C.*`). Te same nazwy mają dwa zestawy: WORLD dla świata i sprite'ów, IFACE dla okien
+ * i napisów (kobaltowe panele, jaśniejsze barwy tekstu); `usePal` przełącza je w beginWorld / endWorld.
  */
-export const PAL = [
-  '#be4a2f', '#d77643', '#ead4aa', '#e4a672', '#b86f50', '#733e39', '#3e2731', '#a22633',
-  '#e43b44', '#f77622', '#feae34', '#fee761', '#63c74d', '#3e8948', '#265c42', '#193c3e',
-  '#124e89', '#0099db', '#2ce8f5', '#ffffff', '#c0cbdc', '#8b9bb4', '#5a6988', '#3a4466',
-  '#262b44', '#181425', '#ff0044', '#68386c', '#b55088', '#f6757a', '#e8b796', '#c28569',
-] as const;
+const P = (s: string) => s.trim().split(/\s+/).map((h) => `#${h}`);
+/* Kolejność jak w C: rust clay cream tan brown dbrown ddbrown dred, red orange gold yellow lime green dgreen teal,
+   dblue blue cyan white lgray lavender dgray slate, navy black hotpink plum pink salmon peach skin. */
+const WORLD = P(`d9482b f08a3c fff0c4 f7b96a d07c44 98503a 56293a b81e38  ff3b3f ff8a1f ffc02e ffee58 a8ec4c 6ac84a 3fa858 247f66
+  2257b8 22a6f0 5cf0ff ffffff dbe6f5 a3b4da 6b7bb0 465291  2f3570 1d1238 ff1f62 8a3fa0 e062b8 ff8c86 ffd0a6 dd9468`);
+const IFACE = P(`d9482b ff9a4a fff0c4 f7b96a c9733f 84432f 4a2433 b81e38  ff4b4f ff9430 ffc62e fff06a a6f04e 57c247 2f9f62 1f6b8c
+  2257d8 32b0ff 6cf4ff ffffff e8eeff b9c6ff 7f92ec 4d63d6  2a3a9c 140f38 ff4f86 8a3fc0 ff7ccc ff9c96 ffd0a6 dd9468`);
+/** Żywa paleta: zestaw świata albo interfejsu. */
+export const PAL: string[] = [...WORLD];
+/** Czy teraz rysuje się interfejs (klucz pamięci podręcznych z kolorem). */
+export let uiPal = false;
+export function usePal(ui: boolean): void {
+  uiPal = ui;
+  const src = ui ? IFACE : WORLD;
+  for (let i = 0; i < src.length; i++) PAL[i] = src[i];
+}
 
 /** Nazwane indeksy kolorów — czytelniejsze niż gołe liczby w kodzie. */
 export const C = {
