@@ -222,3 +222,20 @@ test('miniboss: zabity nie wraca po wznowieniu, żywy wraca (na Polowaniu z uła
   assert.equal(again(run).minibossDone, false);
   assert.equal(again(run).huntHpFrac, 0.25);
 });
+
+test('tryb łatwy: w każdym akcie tyle mniej obrażeń i HP wrogów, ile obiecują Ustawienia', () => {
+  for (const act of [1, 2, 3, 4]) {
+    const run = new Run('kestra', 'expedition');
+    run.expedition = newExpedition(0, 0, true);
+    run.expedition.act = act;
+    run.expedition.path.push(0);
+    run.startLevel(1);
+    const slime = () => { const e = spawnEnemy(run, 'slime', 150, 0); e.dead = true; return e; };
+    const hard = slime();
+    run.easy = true;
+    run.onBuildChanged();
+    const easy = slime();
+    assert.ok(Math.abs(easy.damage / hard.damage - (1 - BAL.easy.dmg)) < 0.01, `akt ${act}: obrażenia × ${easy.damage / hard.damage}`);
+    assert.ok(Math.abs(easy.maxHp / hard.maxHp - (1 - BAL.easy.hp)) < 0.01, `akt ${act}: HP × ${easy.maxHp / hard.maxHp}`);
+  }
+});

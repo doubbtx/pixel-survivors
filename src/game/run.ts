@@ -1016,8 +1016,6 @@ export class Run {
   private indexEffects(): void {
     this.flags = { ...this.meta.flags };
     for (const [k, v] of Object.entries(this.levelInfo?.flags ?? {})) this.flags[k] = (this.flags[k] ?? 0) + v;
-    // Tryb łatwy (Ustawienia): wrogowie zadają mniej obrażeń i mają mniej HP.
-    if (this.easy) { this.flags.enemyDmg = (this.flags.enemyDmg ?? 0) - BAL.easy.dmg; this.flags.enemyHp = (this.flags.enemyHp ?? 0) - BAL.easy.hp; }
     for (const [k, v] of Object.entries(eventFlags(this))) this.flags[k] = (this.flags[k] ?? 0) + v;
     for (const p of PACTS) {
       const lvl = Math.min(p.max, this.pacts[p.id] ?? 0);
@@ -1071,6 +1069,8 @@ export class Run {
       for (const [k, v] of Object.entries(t.flags ?? {})) this.flags[k] = (this.flags[k] ?? 0) + v;
       addHooks(t.hooks, 1);
     }
+    // Tryb łatwy (Ustawienia): ułamek całości, na końcu. Odejmowany od sumy premii znikał w akcie 3 (-25% obrażeń zamiast -40%).
+    if (this.easy) for (const [k, cut] of [['enemyDmg', BAL.easy.dmg], ['enemyHp', BAL.easy.hp]] as const) this.flags[k] = (1 + (this.flags[k] ?? 0)) * (1 - cut) - 1;
     // Pierwsze przeliczenie (start / wczytanie zapisu) nie ogłasza progów.
     if (newTiers.length && this.synReady) { this.showBanner(`Synergia: ${newTiers.join(', ')}!`); sfx.play('levelup'); }
     this.synReady = true;

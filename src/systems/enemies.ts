@@ -465,8 +465,8 @@ function updateWarden(run: Run, e: Enemy, dt: number, dx: number, dy: number, di
   e.actT = rng.range(Wd.actMin, Wd.actMax) * (rage ? Wd.rageMul : 1);
 }
 
-/** Zachowania z własnym użyciem dashT/actT (wrogowie biomów): bez szarży elity, która by je nadpisała. */
-const OWN_MOVES = new Set(['charger', 'mortar', 'leaper', 'burrow', 'flamer', 'sniper', 'orbiter']);
+/** Zachowania z własnym użyciem dashT/actT (wrogowie biomów, lont Kamikaze): bez szarży elity, która by je nadpisała. */
+const OWN_MOVES = new Set(['kamikaze', 'charger', 'mortar', 'leaper', 'burrow', 'flamer', 'sniper', 'orbiter']);
 
 /** Elity bez własnych pocisków walczą wręcz: ich zdolnością jest szarża. */
 const isMeleeElite = (e: Enemy) => !e.def.shoot && e.def.behavior !== 'keep' && e.def.behavior !== 'summoner' && e.def.behavior !== 'weaver' && !OWN_MOVES.has(e.def.behavior);
