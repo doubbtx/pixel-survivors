@@ -97,6 +97,11 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
   następny przedmiot.
 - **Zasada:** po działaniu, które zmienia zaznaczenie albo znaczenie przycisku, daj krótką blokadę (`ACT_LOCK` w `ui/items.ts`).
 
+### Opis dostępny tylko pod myszą (0.77)
+- **Objaw:** opis drogi na pasku znaków otwierało najechanie, więc na telefonie nie dało się go zobaczyć. Test układu z `touch=1` ruszał myszą i dopiero
+  brak napisu to pokazał.
+- **Zasada:** każde `hovered` z treścią potrzebuje stuknięcia. Nowy krok `m:` w `scripts/layout.cjs` na dotyku stuka naprawdę, więc puszczaj też `touch=1`.
+
 ### Drugi klik trafia w inny przedmiot (0.68)
 - **Objaw:** podwójny klik w „Rozłóż” na kowadle rozkładał też następny przedmiot, bo lista przesunęła się pod kursorem.
 - **Zasada:** w czasie blokady ignoruj też kliknięcia, a ruch myszy rozpoznawaj po zmianie pozycji (samo naciśnięcie też odświeża jej czas).

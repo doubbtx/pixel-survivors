@@ -30,7 +30,7 @@ const NOTES: { version: string; lines: string[] }[] = [
     lines: [
       "The path you choose now matters: every stop on the map leaves a sign of its road: Battle, Riches, Peace or Trail.",
       "When the act boss falls, the road with the most signs gives you a bonus for the rest of the Expedition. 3 signs make it stronger.",
-      "The bar under the map shows your signs. Point at a road to see what it gives and which stops lead to it.",
+      "The bar under the map shows your signs. Point at a road or tap it to see what it gives and which stops lead to it.",
       "Road bonuses replace the old random map bonuses.",
       "Dungeons are longer: more enemies, and the faster you clear the waves, the tougher the guard. The first map of act 3 is a bit gentler.",
     ],

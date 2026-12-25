@@ -96,7 +96,7 @@ const GAME = [
   { js: `(()=>{${R}for(let i=0;i<4;i++){let l;do l=r.rollLoot('boss');while(l.item.unique||l.item.super||l.item.rarity>3||l.item.rarity<2);r.pendingLoot.push(l);}})()` }, { k: 'KeyD', w: 900, chk: 'loot2', on: 'loot', ok: 's.loot.menu.lineH>=24&&s.loot.menu.items.length>3' },
   { k: 'ArrowDown', w: 150 }, { k: 'Enter', w: 500, chk: 'loot3' }, { k: 'ArrowDown', w: 150 }, { k: 'Enter', w: 500, chk: 'loot4' }, { k: 'Enter', w: 500 }, { k: 'Enter', w: 500 },
   // Seria łupu: zwykłe i magiczne przedmioty nie lepsze od założonych od razu do plecaka, jeden komunikat (game-screen batchLoot).
-  { js: `(()=>{${R}for(let i=0;i<3;i++){let l;do l=r.rollLoot('elite');while(['ring','signet','band'].includes(l.item.base));l.item.rarity=1;delete l.item.super;delete l.item.unique;r.equip({...l.item});r.pendingLoot.push(l);}})()`, wait: 400, chk: 'loot_batch' },
+  { js: `(()=>{${R}let l;do l=r.rollLoot('elite');while(['ring','signet','band'].includes(l.item.base));l.item.rarity=1;delete l.item.super;delete l.item.unique;r.equip({...l.item});for(let i=0;i<3;i++)r.pendingLoot.push({...l,item:{...l.item}});})()`, wait: 400, chk: 'loot_batch' },
   // Najdłuższy komunikat w grze: dwie linie obok „Nowy przedmiot” (losowe nazwy trafiały na to raz na kilkanaście testów).
   { js: `(()=>{${R}s.showToast(s.toast+', '+s.toast,1.2);})()`, wait: 200, chk: 'loot_batch2' },
   // Trafienie w trakcie kombo: „-N” pod wierszem „Kombo”.
@@ -190,7 +190,7 @@ const PATCH = () => {
 
 async function run(lang, name, steps, report, errs, misses) {
   const b = await chromium.launch();
-  const p = await b.newPage({ viewport: { width: args.wide ? 1800 : 1440, height: 810 } });
+  const p = await b.newPage({ viewport: { width: args.wide ? 1800 : 1440, height: 810 }, hasTouch: !!args.touch });
   p.on('pageerror', (e) => errs.push(String(e)));
   await p.addInitScript(PATCH);
   await p.goto(url);
@@ -215,7 +215,7 @@ async function run(lang, name, steps, report, errs, misses) {
   for (const st of steps) {
     if (st.k) for (const key of st.k.split(' ')) { await p.keyboard.press(key, { delay: 50 }); await p.waitForTimeout(st.w ?? 250); }
     if (st.js) await p.evaluate(st.js);
-    if (st.m) await p.mouse.move((st.m[0] + ox) * 3, st.m[1] * 3);
+    if (st.m) await (args.touch ? p.touchscreen.tap((st.m[0] + ox) * 3, st.m[1] * 3) : p.mouse.move((st.m[0] + ox) * 3, st.m[1] * 3)); // na dotyku stuknięcie zamiast najechania
     if (st.wait) await p.waitForTimeout(st.wait);
     if (st.on) await p.waitForFunction((on) => window.__screen().state === on, st.on, { timeout: 6000 }).catch(() => {}); // inny ekran zgłasza niżej
     if (!st.chk) continue;

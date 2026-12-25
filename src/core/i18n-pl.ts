@@ -1290,7 +1290,7 @@ export const PL: Record<string, string> = {
   "Your road, {} signs: a bonus for the rest of the run": "Twoja droga, znaki: {}. Bonus do końca wyprawy",
   "The path you choose now matters: every stop on the map leaves a sign of its road: Battle, Riches, Peace or Trail.": "Wybór drogi ma teraz znaczenie: każde miejsce na mapie zostawia znak swojej drogi: Walki, Skarbów, Spokoju albo Szlaku.",
   "When the act boss falls, the road with the most signs gives you a bonus for the rest of the Expedition. 3 signs make it stronger.": "Gdy padnie boss aktu, droga z największą liczbą znaków daje bonus do końca wyprawy. 3 znaki dają mocniejszą wersję.",
-  "The bar under the map shows your signs. Point at a road to see what it gives and which stops lead to it.": "Pasek pod mapą pokazuje twoje znaki. Najedź na drogę, żeby zobaczyć, co daje i które miejsca do niej prowadzą.",
+  "The bar under the map shows your signs. Point at a road or tap it to see what it gives and which stops lead to it.": "Pasek pod mapą pokazuje twoje znaki. Najedź na drogę albo ją dotknij, żeby zobaczyć, co daje i które miejsca do niej prowadzą.",
   "Road bonuses replace the old random map bonuses.": "Bonusy dróg zastępują dawne losowe bonusy map.",
   "Dungeons are longer: more enemies, and the faster you clear the waves, the tougher the guard. The first map of act 3 is a bit gentler.": "Lochy są dłuższe: jest w nich więcej wrogów, a im szybciej czyścisz fale, tym twardszy strażnik. Pierwsza mapa aktu 3 jest trochę łagodniejsza.",
   "Stops on the map leave signs (bar below the map). The road with the most signs gives a bonus after the act boss.": "Miejsca na mapie zostawiają znaki (pasek pod mapą). Droga z największą liczbą znaków daje bonus po bossie aktu.",

@@ -16,7 +16,7 @@ import { betterWaiting } from './items';
 import { hintHeight, type HintBox } from './hints';
 import { nodeBrief, type BriefLine, type NodeBrief } from './node-brief';
 import { drawPowerGoal } from './fullpower';
-import { drawRoadBar } from './road';
+import { drawRoadBar, roadAt } from './road';
 import { ROAD_BY_ID, roadAfter, roman, type RoadId } from '../data/road';
 import { CHUNK, cellRand, groundChunk, groundBase, groundFrame } from '../gfx/ground';
 import { PROP_KINDS } from '../gfx/world';
@@ -69,6 +69,8 @@ export class ExpeditionMapView {
   private modKey = '';
   /** Węzeł pod myszą poza najbliższym rzędem (podgląd trasy): rząd, kolumna. */
   private peek: [number, number] | null = null;
+  /** Droga na pasku znaków, której opis otworzyło stuknięcie. */
+  private roadTap: RoadId | null = null;
   private offerSel = 0;
 
   /**
@@ -202,6 +204,9 @@ export class ExpeditionMapView {
       const hit = later.find(([r, l]) => this.onNode(m.x, m.y, r, l, FAR));
       if (hit) this.peek = this.peek && this.peek[0] === hit[0] && this.peek[1] === hit[1] ? null : hit;
       else if (m.x < LIST_X && m.y > 24) this.peek = null;
+      // Pasek znaków drogi: stuknięcie otwiera opis, każde następne go zamyka.
+      const road = roadAt(m.x, m.y, MAP_X, this.roadY(), MAP_W, ROAD_H);
+      this.roadTap = road === this.roadTap ? null : road;
     }
     const pstep = !tierOpen(this.run.expedition!) ? (input.pressed('skip') ? 1 : input.pressed('reroll') ? -1 : 0) : 0;
     if (pstep && later.length) {
@@ -280,7 +285,7 @@ export class ExpeditionMapView {
     this.renderDetails(r);
     this.renderTormentTip(r);
     if (this.powerGoal()) drawPowerGoal(r, this.run, TOR_X, TOR_Y, TOR_W, TOR_H);
-    drawRoadBar(r, this.run.expedition!, MAP_X, this.roadY(), MAP_W, ROAD_H);
+    drawRoadBar(r, this.run.expedition!, MAP_X, this.roadY(), MAP_W, ROAD_H, this.roadTap);
   }
 
   /** Nagłówek: gdzie jestem (akt, biom), z czym idę (HP, złoto, premie) i dwa przyciski. */

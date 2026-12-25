@@ -7,6 +7,7 @@
     na pusty slot. `slotFor` przy dwóch pierścieniach wskazuje słabszy.
   - `batchLoot`: zwykłe i magiczne przedmioty, które nie są lepsze od założonych, idą od razu do plecaka; lepsze otwierają okno z „Załóż”. Przyciski
     plecaka na mapie i w sklepie pulsują, gdy czeka coś lepszego (`betterWaiting`).
+  - Pasek znaków drogi: na dotyku opis drogi otwiera stuknięcie (`roadAt`, `ExpeditionMapView.roadTap`).
 - 0.76.0: **znaki drogi**, pomysł autora „żeby to, gdzie idziemy, zawsze miało znaczenie”. Dane `data/road.ts`, liczby `BAL.road`, UI `ui/road.ts`.
   - Każdy węzeł zostawia znak drogi: Walka (elity, Polowanie, Zasadzka, Rozdarcie), Skarby (skarb, Skarbiec, Loch, sklep), Spokój (obóz, kapliczka,
     kowadło), Szlak (zwykłe walki). Znaki liczone z `path` (`roadSigns`), nie są osobno zapisywane.

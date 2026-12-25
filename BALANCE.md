@@ -285,3 +285,29 @@ Moc nie wygrywa gry za gracza.
 
 Między mapą 2.6 a 3.1 obrażenia wrogów skakały o 55-100%, a ich HP prawie dwukrotnie.
 
+# Znaki drogi (0.76)
+
+Jaki wpływ ma bonus jednej drogi na akt 2. Akt 1 bez śmierci, potem wymuszona droga na poziomie 2 (mocna wersja) albo bez drogi. Ekspert, 7 bohaterów × 3 ziarna
+(1000-1002), te same próby dla każdego wariantu:
+
+| Droga | Boss aktu 2 pokonany | Śmierci przed bossem | Najniższe HP na mapach (mediana) | Mapa bossa |
+|---|---:|---:|---:|---:|
+| bez drogi | 14 z 21 | 5 | 84% | 331 s |
+| Walka | 13 z 21 | 3 | 83% | 311 s |
+| Skarby | 12 z 21 | 7 | 83% | 330 s |
+| Spokój | 12 z 21 | 5 | 92% | 350 s |
+| Szlak | 15 z 21 | 3 | 91% | 350 s |
+
+- Różnica 3 prób z 21 mieści się w szumie: żadna droga nie jest wyraźnie najlepsza ani najgorsza dla przeżycia. Walka skraca bossa o ok. 6%.
+- Bot nie planuje trasy pod bonus i nie zmienia stylu (Walka nagradza szukanie elit, Skarby wymagają mądrych zakupów), więc zysk dobrego gracza jest większy
+  niż w tabeli. To trzeba ocenić po dziennikach autora.
+
+**Pierwsza wyprawa po zmianach (0.77, świeży zapis, Ekspert, akty 1-2, te same 40 prób co przy 0.75.0):**
+
+| | 0.75.0 | 0.77.0 |
+|---|---:|---:|
+| Boss aktu 1 pokonany | 30 z 40 | 27 z 40 |
+| Boss aktu 2 pokonany | 16 z 40 | 15 z 40 |
+
+- Pierwsza wyprawa nie sięga dalej niż wcześniej, a brak losowych bonusów map i auto-ekwipunku nie zrobił z niej wyraźnie trudniejszej.
+- Kestra wypadła w tej serii gorzej (9 → 4 z 10), ale na 24 nowych ziarnach (940-963) to 17 → 18 z 24, czyli szum.

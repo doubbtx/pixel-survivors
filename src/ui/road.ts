@@ -5,20 +5,25 @@ import { tr } from '../core/i18n';
 import { drawSprite } from '../gfx/sprites';
 import { BAL } from '../data/balance';
 import type { ExpeditionState, NodeKind } from '../data/expedition';
-import { ROADS, leadingRoads, roadAfter, roadLevel, roadOf, roadSigns, roadToEssence, roman, type RoadDef } from '../data/road';
-import { drawTip, hovered } from './widgets';
+import { ROADS, leadingRoads, roadAfter, roadLevel, roadOf, roadSigns, roadToEssence, roman, type RoadDef, type RoadId } from '../data/road';
+import { drawTip, hovered, inside } from './widgets';
 import type { BriefLine } from './node-brief';
 
 /** Pasek znaków pod mapą aktu (data/road.ts): cztery drogi, kropki = znaki z tego aktu, rzymska cyfra = bonus, który już działa. */
 
 const ESSENCE = `Last act: every sign of your strongest road gives +${Math.round(BAL.road.essence * 100)}% essence if you win.`;
 
-export function drawRoadBar(r: Renderer, ex: ExpeditionState, x: number, y: number, w: number, h: number): void {
+/** Droga pod palcem (dotyk nie ma najechania, więc opis otwiera stuknięcie). */
+export const roadAt = (px: number, py: number, x: number, y: number, w: number, h: number): RoadId | null =>
+  ROADS.find((_, i) => inside(px, py, x + (i * w) / ROADS.length, y, w / ROADS.length, h))?.id ?? null;
+
+/** `open`: droga z opisem otwartym stuknięciem. */
+export function drawRoadBar(r: Renderer, ex: ExpeditionState, x: number, y: number, w: number, h: number, open: RoadId | null): void {
   const g = r.g, signs = roadSigns(ex), { ids } = leadingRoads(signs), cw = w / ROADS.length;
   let over: RoadDef | null = null;
   r.roundRect(x, y, w, h, 3, C.black);
   ROADS.forEach((d, i) => {
-    const cx = x + i * cw, lvl = roadLevel(ex, d.id), n = signs[d.id], lead = ids.includes(d.id), hot = hovered(cx, y, cw, h);
+    const cx = x + i * cw, lvl = roadLevel(ex, d.id), n = signs[d.id], lead = ids.includes(d.id), hot = hovered(cx, y, cw, h) || open === d.id;
     if (hot) over = d;
     if (lead || hot) r.roundRect(cx, y, cw, h, 3, C.slate);
     if (lead || hot) r.roundFrame(cx, y, cw, h, 3, hot ? C.white : d.color, 1);
