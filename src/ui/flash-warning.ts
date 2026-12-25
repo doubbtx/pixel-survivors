@@ -19,7 +19,8 @@ export class FlashWarningScreen implements Screen {
     this.menu = new Menu([
       { label: () => 'Continue', act: () => this.close() },
       { label: () => 'Reduce flashing', value: () => (s.reduceFlash ? 'on' : 'off'), act: () => this.toggle(), left: () => this.toggle(), right: () => this.toggle() },
-    ], W / 2, 182, 240, 16);
+    ], W / 2, 182, 240, 24);
+    this.menu.boxed = true;
   }
 
   private toggle(): void {

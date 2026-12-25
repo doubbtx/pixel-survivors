@@ -205,7 +205,8 @@ export class GameScreen implements Screen {
       { label: () => this.progressLabel(), act: () => app.go(new MetaScreen(app, new MainMenu(app), heroId)) },
       { label: () => (mode === 'expedition' ? 'Nowa ekspedycja' : 'New Endless run'), act: () => app.go(new HeroSelect(app, mode)) },
       { label: () => 'Menu główne', act: () => app.go(new MainMenu(app)) },
-    ], W / 2, 216, 240, 15);
+    ], W / 2, END_BOTTOM + 4, 400, 24);
+    this.endMenu.boxed = this.endMenu.pairs = true;
     if (mode === 'expedition' && !snapshot) {
       // Pierwsza wyprawa bohatera na Zwykłej, bez Udręki (playtest 0.63: świeży Takezo dostawał Magiczną zapamiętaną z runu Kestry).
       const seen = heroRecord(app.save, heroId).bestExpedition > 0;
@@ -336,7 +337,6 @@ export class GameScreen implements Screen {
         sfx.play('levelup');
       },
     });
-    this.endMenu.y -= this.endMenu.lineH;
     // Na górze, ale nie domyślnie: jedno przypadkowe potwierdzenie nie zmienia trwale ustawień.
     this.endMenu.sel = 1;
   }
@@ -1243,8 +1243,7 @@ export class GameScreen implements Screen {
     // Rada pod przyczyną śmierci: wygląd i opis wroga z bestiariusza (tylko wrogowie z wpisem; wpis bossów nie mówi, jak ich unikać).
     const foe = k && BESTIARY.find((b) => b.id !== 'boss' && ENEMIES[b.id].name === k.src);
     if (foe) info.splice(1, 0, [[foe.lore, C.white]]);
-    // Rada i propozycja trybu łatwego naraz: odblokowania w jednej linii, żeby panel nie zrobił się za niski.
-    for (const t of this.unlockedLines(foe && this.endMenu.items.length > 3 ? 1 : END_UNLOCK_LINES)) info.push([[t, C.lime]]);
+    for (const t of this.unlockedLines(END_UNLOCK_LINES)) info.push([[t, C.lime]]);
     let y = 69;
     info.forEach((row, i) => {
       // Wiersz z radą jest wyższy, bo stoi w nim obrazek wroga.
@@ -1255,8 +1254,7 @@ export class GameScreen implements Screen {
     });
     // Panel zakładek zaczyna się tuż pod liniami informacji (bez pustego pasa, gdy ich nie ma).
     this.endY = y + 19;
-    // Panel kończy się nad menu (propozycja trybu łatwego przesuwa menu w górę).
-    this.endH = Math.min(END_BOTTOM, this.endMenu.y - 4) - this.endY;
+    this.endH = END_BOTTOM - this.endY;
     // Zakładki: obrażenia, wykres DPS, karta buildu (Tab / strzałki / klik).
     tabs(r, END_X, this.endY - 18, END_W, 16, END_TABS, this.endPage);
     panel(r, END_X, this.endY, END_W, this.endH);
@@ -1318,7 +1316,7 @@ export class GameScreen implements Screen {
       { title: 'Best kill streak', value: String(run.bestStreak), note: 'quick kills', icon: 'cd_explode', rec: run.bestStreak > (before.bestStreak ?? 0) && run.bestStreak > 0 },
     ];
     const area = this.endArea(), oy = this.endScroll.begin(r, ...area);
-    // Niski panel (dużo linii informacji, propozycja trybu łatwego): kafelki bez ikon, żeby podpisy się mieściły (playtest 0.62).
+    // Niski panel (dużo linii informacji): kafelki bez ikon, żeby podpisy się mieściły (playtest 0.62).
     const big = this.endH >= END_TILE_FULL, cw = (END_W - 24 - 4 * 4) / 5, ch = big ? 48 : 34, y = this.endY + 6 - oy;
     cards.forEach((c, i) => {
       const x = END_X + 12 + i * (cw + 4);
@@ -1389,7 +1387,7 @@ export class GameScreen implements Screen {
    */
   private renderSummary(): void {
     const r = this.app.r, g = r.g, run = this.run, top = this.endY + 4, h = this.endH - 8;
-    // Niski panel (dużo linii informacji, propozycja trybu łatwego): punkty w dwóch kolumnach, wynik obok nagłówka
+    // Niski panel (dużo linii informacji): punkty w dwóch kolumnach, wynik obok nagłówka
     // i pierścienie na tyle małe, żeby kolumny zmieściły się między nimi.
     const low = h < END_SUMMARY_FULL, pitch = low ? Math.min(10, (h - 14) / 3) : 10, ringR = low ? Math.min(18, h / 2 - 2) : Math.min(32, h / 2 - 5);
     // Lewa część: ocena w pierścieniu (wypełnienie = punkty / 100) i rozbicie punktów.
@@ -1605,7 +1603,7 @@ const MAP_TOAST_Y = 30;
 const END_TABS = ['Summary', 'Highlights', 'Obrażenia', 'Damage taken', 'Wykres DPS', 'Build'];
 /** Ocena runu (0.64, pomysł z BoardUI: wynik z rozbiciem): litera od progu punktów, kolor litery. */
 const GRADES: [string, number, number][] = [['S', 90, C.gold], ['A', 75, C.lime], ['B', 60, C.cyan], ['C', 40, C.lgray], ['D', 0, C.salmon]];
-const END_X = 12, END_W = W - 24, END_BOTTOM = 210;
+const END_X = 12, END_W = W - 24, END_BOTTOM = 216;
 /** Ekran końca: najwięcej linii listy odblokowań nad panelem i wysokość panelu, od której kafelki Highlights mają ikony. */
 const END_UNLOCK_LINES = 2;
 const END_TILE_FULL = 64;

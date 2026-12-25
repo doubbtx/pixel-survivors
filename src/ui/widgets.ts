@@ -478,6 +478,8 @@ export class Menu {
   viewH = 0;
   /** Każdy wiersz jako osobny przycisk z ramką (okna z decyzją, których wiersze mają trafić pod palec). */
   boxed = false;
+  /** Przyciski po dwa w rzędzie (przy nieparzystej liczbie pierwszy na całą szerokość); góra / dół idą po kolei. */
+  pairs = false;
   private scroll = new Scroll();
   /** Droga palca od dotknięcia przewijanej listy (-1 = palec w górze). */
   private drag = -1;
@@ -496,7 +498,7 @@ export class Menu {
 
   /** Wysokość listy na ekranie (przewijana: najwyżej `viewH`). */
   get height(): number {
-    const h = this.items.length * this.rowH;
+    const n = this.items.length, h = (this.pairs ? Math.ceil(n / 2) : n) * this.rowH;
     return this.tall ? Math.min(this.viewH, h) : h;
   }
 
@@ -508,6 +510,11 @@ export class Menu {
   }
 
   private rect(i: number): [number, number, number, number] {
+    const odd = this.items.length % 2;
+    if (this.pairs && !(odd && i === 0)) {
+      const cell = i + odd, w = (this.w - 4) / 2;
+      return [this.cx - this.w / 2 + (cell % 2) * (w + 4), this.top(Math.floor(cell / 2)), w, this.rowH - 2];
+    }
     return [this.cx - this.w / 2, this.top(i), this.w, this.rowH - 2];
   }
 
@@ -586,7 +593,7 @@ export class Menu {
         return;
       }
       const label = it.left ? `< ${it.label()} >` : it.label();
-      drawText(r.g, label, this.cx, ty, on ? C.white : C.lgray, { align: 'center', shadow: C.black, scale: Math.min(1, (w - 14) / textWidth(label)) });
+      drawText(r.g, label, x + w / 2, ty, on ? C.white : C.lgray, { align: 'center', shadow: C.black, scale: Math.min(1, (w - 14) / textWidth(label)) });
     });
   }
 }
