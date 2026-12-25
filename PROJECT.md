@@ -1,5 +1,11 @@
-## Stan (wersja 0.68.0)
+## Stan (wersja 0.69.0)
 
+- 0.69.0: więcej dróg do aktu 3 (pomiary i nietrafione cele: BALANCE.md).
+  - Osiem strzelających ewolucji i hybryd ma rolę `single`: najpierw boss i elity, premia 25%. Kestra 180 HP, Borgun 137 HP.
+  - Kwas Ropuchy leci `leapLife` s, elitarny Kamikaze wybucha (`OWN_MOVES`), Paragon daje 2,5% za poziom (`paragonPct`).
+  - Tryb łatwy to mnożnik całości na końcu `indexEffects`, więc ulga jest taka sama w każdym akcie (test w `npm test`).
+  - Zapowiedzi (`game/render.ts`): wypełnienia obszarów pod postaciami, obrysy na wierzchu, kręgi Cierniaka pomarańczowe.
+  - Modele graczy (`dev/players.ts`) widzą ataki po linii i na obszarze (`lanes`).
 - 0.68.0: reszta ekranów w stylu „Duże wiersze”, poprawki telefonu i czytelność walki.
   - Karty, moce bossów i relikwie: wspólna lista `PickList` (`ui/widgets.ts`). Kowadło i Kuźnia: wiersze działań, tabela
     „teraz / po” dla każdej wartości przedmiotu, przyciski zmieniające znaczenie mają krótką blokadę.

@@ -631,11 +631,11 @@ export const BAL = {
     /**
      * Dodatkowe HP i obrażenia wrogów wg aktu (ułamek; 0.67). Mnożnik siły (BAL.power) ma sufit, a zestaw rośnie dalej,
      * więc akt 3 był łatwiejszy niż akt 2 i 37% Ekspertów kończyło go w pierwszej wyprawie. Akt 1 bez zmian. Akt 4 ma już z samej
-     * głębokości 3,6 raza więcej HP niż akt 3: przy tych samych liczbach Skarbiec i boss trwały tam po 12-14 min. Obrażenia aktu 4 jak
-     * w akcie 3 (0.69), żeby finał nie był lżejszy. Samymi obrażeniami nie da się sterować wygranymi (1.0, 1.4 i 2.0 dały to samo).
+     * głębokości 3,6 raza więcej HP niż akt 3: przy tych samych liczbach Skarbiec i boss trwały tam po 12-14 min. Samymi obrażeniami
+     * nie da się sterować wygranymi w akcie 3 (0.69: od 0.6 do 2.0 bez wyraźnej różnicy, BALANCE.md).
      */
     actHp: [0, 0.15, 1.6, 0.4] as number[],
-    actDmg: [0, 0, 1.4] as number[],
+    actDmg: [0, 0, 0.6] as number[],
     /** Dodatkowy tłum wrogów na mapach Ekspedycji (flaga enemyCount) w akcie. */
     crowd: (act: number) => 0.6 + 0.3 * act,
     /** Pierwszy węzeł wyprawy (playtest 0.43.2: gracze i boty ginęli tu w 50-100 s): cel zabójstw, mniej wrogów (enemyCount), cisza bez sytuacji, zadań i wydarzeń (s), pierwsza elita (s). */
