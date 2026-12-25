@@ -260,3 +260,28 @@ Wrogowie mieli 40 HP, a u Takezo 400: słabszych zabija jednym cięciem i test n
 **Druga wyprawa z Pełnią mocy** (Ekspert, bez innego rozwoju, po 2 na bohatera): boss aktu 1 13 z 14, boss aktu 2 6 z 14, najdalej 28 map.
 Moc nie wygrywa gry za gracza.
 
+# Loch i wejście w akt 3 (0.75.1)
+
+**Loch na mapie 1.3** (autor kończył go w 4 i 5 s bez trafienia):
+
+| Gracz | Przed | Po |
+|---|---:|---:|
+| Ekspert, 24 próby: czas mediana (najkrótszy) | 24 s (11 s) | 26 s (14 s) |
+| Zestawy, które czyszczą fale w 7 s lub szybciej (7 par na tych samych ziarnach) | 11-19 s | 19-48 s |
+| Niedzielny, 104 próby: śmierci | 21 (20%) | 20 (19%) |
+| Niedzielny: najniższe HP (mediana) | 74% | 64% |
+
+- Śmierci i HP Niedzielnego zmierzone przy `guardExp` 1,5. Końcowe 2,5 sprawdzone na 24 próbach (4 śmierci, 56% HP): zmienia tylko strażnika po
+  falach szybszych niż 10 s, a tam wcześniej zginęło 4 z 48.
+- Odrzucone: podłoga HP strażnika w sekundach DPS (`Run.dpsEma`). Karała słabszych, Niedzielny ginął w 18 z 48 prób.
+- `dpsEma` zaniża DPS w jeden cel ok. 4 razy, więc nie nadaje się do liczenia HP pojedynczego wroga bez poprawki.
+
+**Pierwsza mapa aktu 3** (akty 1-2 bez śmierci, 4 bohaterów, ziarna 800-803). Punkt odniesienia to 0.74.1, bo akt 3 był w niej taki sam jak w 0.75.0:
+
+| Gracz | Przed: najniższe HP (mediana), śmierci | Po |
+|---|---:|---:|
+| Ekspert | 100%, 0 z 16 | 100%, 0 z 16 |
+| Niedzielny | 4%, 5 z 16 | 62%, 4 z 16 |
+
+Między mapą 2.6 a 3.1 obrażenia wrogów skakały o 55-100%, a ich HP prawie dwukrotnie.
+

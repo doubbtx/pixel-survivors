@@ -52,6 +52,8 @@ export interface Dungeon {
   wave: number;
   cleared: boolean;
   kind: DungeonKind;
+  /** Czas poziomu przy wejściu (Run.time): szybkość fal ustala HP strażnika. */
+  start: number;
 }
 
 interface Blessing {
@@ -114,7 +116,7 @@ export function enterDungeon(run: Run, kind: DungeonKind): void {
   run.situation = null;
   // Polowanie: miniboss znika razem ze światem mapy — pojawi się ponownie po powrocie.
   if (run.levelInfo.objective.kind === 'hunt' && !run.huntKilled) run.minibossDone = false;
-  run.dungeon = { rx: p.x, ry: p.y, cx: p.x + 100000, cy: p.y, wave: 0, cleared: false, kind };
+  run.dungeon = { rx: p.x, ry: p.y, cx: p.x + 100000, cy: p.y, wave: 0, cleared: false, kind, start: run.time };
   p.x = run.dungeon.cx;
   p.y = run.dungeon.cy;
   p.iframes = 1;
@@ -139,7 +141,7 @@ function spawnWave(run: Run): void {
     d.wave++;
     return;
   }
-  const n = E.dungeonWaveSize + d.wave * 4;
+  const n = E.dungeonWaveSize + d.wave * 4 + (run.expedition ? BAL.expedition.arenaCrowd : 0);
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;
     spawnEnemy(run, rng.pick(WAVE_MIX), d.cx + Math.cos(a) * E.arenaR * 0.8, d.cy + Math.sin(a) * E.arenaR * 0.8);
@@ -150,7 +152,11 @@ function spawnWave(run: Run): void {
     const w = spawnEnemy(run, d.kind === 'vault' ? 'warden' : 'keeper', d.cx, d.cy - E.arenaR * 0.6, { elite: [] });
     if (w) {
       w.maxHp = w.hp = w.maxHp * Math.pow(run.powerMul, BAL.bossPowerExp - 1);
-      if (run.expedition) w.damage *= byAct(BAL.secretsMap.guardDmg, run.expedition.act);
+      const S = BAL.secretsMap, act = run.expedition?.act;
+      if (act) {
+        w.damage *= byAct(S.guardDmg, act);
+        w.maxHp = w.hp = w.maxHp * Math.min(S.guardMax, Math.max(1, S.guardPar / Math.max(0.1, run.time - d.start)) ** S.guardExp);
+      }
     }
   }
   d.wave++;

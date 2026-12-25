@@ -359,6 +359,12 @@ export const BAL = {
     /** Minibossowie lochów (Strażnik skarbca, Strażnik lochu): odstęp ataków (losowy min-max s), spirala co `spin` s; w szale (< połowy HP) odstępy × `rageMul`, szansa na drugi atak naraz; dalej niż `catchUp` od gracza goni go × `catchUpMul`. */
     /** Obrażenia strażnika areny (Skarbiec, Loch) w Ekspedycji wg aktu (0.74.1: na 3. mapie zabijał 29% prób modelu Niedzielnego, zwykła mapa 6%). */
     guardDmg: [0.65, 1] as number[],
+    /**
+     * Strażnik areny w Ekspedycji jest tym wytrzymalszy, im szybciej padły fale przed nim: HP × (`guardPar` / czas fal w s)^`guardExp`,
+     * co najmniej × 1 i najwyżej × `guardMax` (0.75.1, autor: Loch w akcie 1 w 4 i 5 s bez trafienia). Podłoga z dpsEma karała słabszych:
+     * Niedzielny ginął w 18 z 48 prób.
+     */
+    guardPar: 10, guardExp: 2.5, guardMax: 15,
     warden: { actMin: 1.1, actMax: 1.8, spin: 0.6, rageSpin: 0.42, rageMul: 0.7, rageDouble: 0.35, catchUp: 100, catchUpMul: 2 },
   },
   /**
@@ -619,6 +625,8 @@ export const BAL = {
     huntCrowd: -0.3,
     huntEscort: 2,
     arenaReward: 0.5,
+    /** Dodatkowi wrogowie w każdej fali areny (Loch, Skarbiec; 0.75.1). */
+    arenaCrowd: 5,
     /** Powinowactwa map (0.38): szansa na odporność / podatność węzła, mnożnik podatności, nagroda za odporność (punkty). */
     resistChance: 0.25,
     weakChance: 0.25,
@@ -695,13 +703,20 @@ export const BAL = {
        * Akt 2 (0.62, weteran: akt 1 Zwykła bez zagrożenia, 1. mapa aktu 2 na Magicznej zabiła po 35 s, Kultysta 31% HP):
        * bez sufitu mnożnik skakał z 2.6 na 4-14 w pierwszej mapie (głębokość ta sama, 3), tłum rósł o 0.35 (akt), a strzelców
        * przybywało. Sufit `cap2` jak `cap`, rosnący do mniej więcej wartości bez sufitu w połowie mapy na końcu aktu, i mniejszy
-       * tłum `crowd2` oraz mniej strzelców `shooters2` w pierwszych rzędach (akt 3 bez rampy). Rzadka i wyżej: bez zmian.
+       * tłum `crowd2` oraz mniej strzelców `shooters2` w pierwszych rzędach. Rzadka i wyżej: bez zmian.
        */
       // 0.63 (testerzy 0.62: akt 2 Magicznej po Rozwoju bez zagrożenia): Magiczna w akcie 2 z wyższym sufitem, pełnym tłumem
       // i strzelcami od 2. mapy (Zwykła bez zmian).
       cap2: [[3.2, 4, 5.2, 6.8, 8.5, 10.5, 3], [3.6, 5, 7, 9.5, 12.5, 16, 4.5]] as number[][],
       crowd2: [[-0.2, -0.1, 0, 0, 0, 0, 0], [-0.2, 0, 0, 0, 0, 0, 0]] as number[][],
       shooters2: [[-0.15, 0, 0, 0, 0, 0, 0], [-0.15, 0, 0, 0, 0, 0, 0]] as number[][],
+      /**
+       * Akt 3 (0.75.1, autor zginął dwa razy na mapie 3.1 w 36. s): tylko pierwsza mapa. Bez sufitu obrażenia wrogów skakały o 55-100%
+       * względem mapy 2.6, a tłum z 1.2 na 1.5 naraz z ponad dwukrotnym HP (actHp). Dalsze mapy bez zmian.
+       */
+      cap3: [[9], [13]] as number[][],
+      crowd3: [[-0.3], [-0.15]] as number[][],
+      shooters3: [[-0.15], [0]] as number[][],
     },
     /** Przesunięcie czasu fal (s) na głębokość — bogatszy skład wrogów w dalszych węzłach. */
     waveOffsetPerDepth: 50,

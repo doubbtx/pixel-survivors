@@ -377,11 +377,12 @@ export function levelAt(act: number, row: number, m: MapNode, torment = 0, power
   // Łagodzenie aktów 1-2: rampa na niskich poziomach map (BAL.expedition.ramp), wyżej tylko łagodny start i połowa ulgi w 2. rzędzie.
   const second = act === 1 && row === 1 && !boss && !torment && m.kind !== 'hunt' && !quick;
   // Akt 2: łagodne przejście z aktu 1 (ramp.cap2 / crowd2 / shooters2, bez leczenia między mapami).
-  const R = torment ? undefined : act === 1 ? X.ramp : act === 2 ? { cap: X.ramp.cap2, crowd: X.ramp.crowd2, shooters: X.ramp.shooters2 } : undefined;
-  const rampCap = R?.cap[m.rarity ?? 0], rampCrowd = quick ? undefined : R?.crowd[m.rarity ?? 0];
-  const ri = Math.min(row, X.ramp.cap[0].length - 1);
+  // Akt 3: tylko pierwsza mapa (ramp.cap3 / crowd3 / shooters3 mają jeden rząd).
+  const R = torment ? undefined : act === 1 ? X.ramp : act === 2 ? { cap: X.ramp.cap2, crowd: X.ramp.crowd2, shooters: X.ramp.shooters2 }
+    : act === 3 ? { cap: X.ramp.cap3, crowd: X.ramp.crowd3, shooters: X.ramp.shooters3 } : undefined;
+  const ri = Math.min(row, X.ramp.cap[0].length - 1), rampCap = R?.cap[m.rarity ?? 0]?.[ri], rampCrowd = quick ? 0 : R?.crowd[m.rarity ?? 0]?.[ri] ?? 0;
   const ease = (v: number) => (gentle ? v : second ? v * X.gentle.second : 0);
-  const dmg = ease(X.gentle.dmg), crowd = Math.min(ease(X.gentle.crowd), rampCrowd?.[ri] ?? 0) + (m.kind === 'hunt' ? X.huntCrowd : m.kind === 'ambush' ? byAct(X.ambushCrowd, act) : 0);
+  const dmg = ease(X.gentle.dmg), crowd = Math.min(ease(X.gentle.crowd), rampCrowd) + (m.kind === 'hunt' ? X.huntCrowd : m.kind === 'ambush' ? byAct(X.ambushCrowd, act) : 0);
   if (dmg) f.enemyDmg = (f.enemyDmg ?? 0) + dmg;
   if (crowd) f.enemyCount = (f.enemyCount ?? 0) + crowd;
   const shooters = R?.shooters[m.rarity ?? 0]?.[ri] ?? 0;
@@ -407,7 +408,7 @@ export function levelAt(act: number, row: number, m: MapNode, torment = 0, power
     // Polowanie: rzadsze zwykłe fale (pojedynek z minibossem). Łagodny start i rampa aktu 1: wyżej (ease).
     flags: crowded(f, act),
     gentle,
-    dmgCap: rampCap && rampCap[ri] * (quick && (m.kind === 'fight' || m.kind === 'elite' || m.kind === 'ambush') ? Q.cap : 1),
+    dmgCap: rampCap && rampCap * (quick && (m.kind === 'fight' || m.kind === 'elite' || m.kind === 'ambush') ? Q.cap : 1),
     script: m.script,
   };
 }

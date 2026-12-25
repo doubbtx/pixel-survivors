@@ -1,5 +1,9 @@
-## Stan (wersja 0.75.0)
+## Stan (wersja 0.75.1)
 
+- 0.75.1 (z dziennika Kestry autora: Loch w 4 i 5 s bez trafienia, śmierć na mapie 3.1 w 36. s):
+  - Areny (Loch, Skarbiec): o 5 wrogów więcej w każdej fali (`BAL.expedition.arenaCrowd`), a HP strażnika zależy od czasu fal przed nim
+    (`BAL.secretsMap.guardPar`, `guardExp`, `guardMax`; `Dungeon.start`). Kto czyści fale dłużej niż 10 s, ma strażnika bez zmian. Nagroda ta sama.
+  - Akt 3: rampa tylko na pierwszej mapie (`BAL.expedition.ramp.cap3`, `crowd3`, `shooters3`), dalsze mapy bez zmian. Pomiary w BALANCE.md.
 - 0.75.0: **Pełnia mocy** (Full Power), cel autora „mamy do czegoś dążyć”. Jedna wielka moc na stałe dla każdego z 7 bohaterów za pierwsze pokonanie
   bossa aktu 2 tym bohaterem. Tylko Ekspedycja, od następnej wyprawy (`ExpeditionState.power` ustawiane przy starcie).
   - Dane i teksty: `data/fullpower.ts`, liczby `BAL.fullPower`. Zdobycie: `POWERS` w `data/unlocks.ts` (`full:<bohater>`, rekord co najmniej 14 map,

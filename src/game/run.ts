@@ -2605,6 +2605,8 @@ export class Run {
     // Przerwany poziom: wznowienie od zapisanego postępu (boss, jeśli był, wraca z zapisanym HP).
     if (s.inProgress && s.stage) {
       run.time = s.stage.time;
+      // Arena zaczyna się po wznowieniu od pierwszej fali.
+      if (run.dungeon) run.dungeon.start = run.time;
       run.hpLow = s.stage.hpLow ?? 1;
       run.levelKills = s.stage.kills;
       run.eliteT = s.stage.eliteT;
