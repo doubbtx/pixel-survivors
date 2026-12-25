@@ -287,12 +287,14 @@ function drawLife(r: Renderer, run: Run, a: HudAnim, w: number): void {
   if (p.shield > 0) r.rect(bx + 1, y + 0.5, (bw - 2) * Math.min(1, p.shield / st.maxHp), 2, C.cyan);
   const hp = hpText(p.hp, st.maxHp, ' / ');
   drawText(g, hp, bx + bw / 2, y - 0.8, C.white, { align: 'center', scale: Math.min(1.2, (bw - 6) / textWidth(hp)), outline: C.black });
-  if (a.hitT > 0) {
-    const t = `-${fmt(Math.round(a.hitAmt))}`, up = (0.9 - a.hitT) * 4;
-    r.withAlpha(Math.min(1, a.hitT * 3), () => drawText(g, t, bx + bw / 2, UI.xpH + STRIP.h + 4 - up, C.red, { align: 'center', scale: 1.2, outline: C.black }));
-  }
   const res = run.hero.resource, fr = resFrac(run), hot = res.kind === 'heat' && run.res > BAL.resource.heat.burnFrom;
   meter(r, bx, y + 15, bw, 4, fr, hot ? C.yellow : RES_COL[res.kind]);
+}
+
+/** Utracone HP (suma serii trafień): pod lewym końcem paska życia i pod wierszami `drawTimed`, żeby na nie nie wchodziło. */
+function drawLost(r: Renderer, a: HudAnim, y: number): void {
+  if (a.hitT <= 0) return;
+  r.withAlpha(Math.min(1, a.hitT * 3), () => drawText(r.g, `-${fmt(Math.round(a.hitAmt))}`, 50, y + 3 - (0.9 - a.hitT) * 4, C.red, { scale: 1.2, outline: C.black }));
 }
 
 /** Rzeczy na czas pod paskiem, każda w swoim wierszu (Szał, premie, wydarzenie poziomu, kombo). Zwraca dolną krawędź i prawą. */
@@ -521,6 +523,7 @@ export function renderHud(run: Run, r: Renderer, loop: LoopStats, diag: boolean,
   corner(r, -OX, UI.edge, top, k, () => {
     const [bottom, right] = drawTimed(r, run, UI.edge, top);
     if (bottom > top) rect(-OX, UI.edge, UI.edge, top, right, bottom);
+    drawLost(r, a, bottom);
   });
   corner(r, -OX, UI.edge, H - UI.edge, k, () => drawWeapons(r, run, touch));
 
