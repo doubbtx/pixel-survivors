@@ -208,3 +208,15 @@ na dany rodzaj, ziarna 800-817, 7 bohaterów, 126 wypraw na wiersz (Loch: ziarna
 - W Skarbcu i Lochu zabijał wyłącznie strażnik. W akcie 1 bije o 35% słabiej (`secretsMap.guardDmg`), dalsze akty bez zmian.
 - Polowanie: jedna elita eskorty zamiast dwóch nic nie zmieniła (31 → 30 śmierci), więc zmianę wycofano. Zabija sam Król Dzików.
 - Akt 2: próba za mała na wnioski (Ekspert w Zasadzce 2.4 zginął 1 raz na 10, na zwykłej mapie 1 na 11).
+
+# Jak daleko dochodzi pierwsza wyprawa (0.74.1)
+
+Powód: autor doszedł Takezo do aktu 3 (14 map, 66 kart) i uznał, że to za daleko. Ekspert, świeży zapis, ziarna 900-907, próba przerwana na 56 wyprawach
+(25 na 0.74.0 i 31 na 0.74.1 z wariantem niżej):
+
+- Do aktu 3 wchodzi 20 z 56 (36%). Giną głównie na bossach: 10 na bossie aktu 2, 6 na bossie aktu 1.
+- Zwykłe mapy prawie nie grożą: na mapach 2.1-2.4 najniższe HP to co najmniej 90% w 60-80% ukończonych map.
+- Siła (`Run.dpsEma`, mediana) rośnie z ok. 2 tys. przy bossie aktu 1 do ok. 77 tys. na mapie 2.3.
+- Kart jest 34-41 do końca aktu 2, najwięcej za poziomy (13) i elity (9-11).
+- **Sprawdzone i odrzucone:** karta za Mistrza kombo raz na akt zamiast raz na mapę. Kart za kombo ubyło (5,8 → 1,5 na wyprawę), a do aktu 3 wchodziło
+  12 z 31 zamiast 8 z 25, czyli bez spadku.
