@@ -12,7 +12,8 @@ import { FX_FRAMES, ARROW_DIRS, PROP_KINDS } from '../gfx/world';
 import { effectiveStats, orbitRadius, auraRadius } from '../systems/weapons';
 import { itemColor } from '../data/items';
 import { BAL } from '../data/balance';
-import { BIOMES } from '../data/levels';
+import { BIOMES, VOID_BIOME } from '../data/levels';
+import { actBiome, nextLanes } from '../data/expedition';
 import type { Run } from './run';
 import type { Enemy } from '../entities/types';
 import { taskTarget } from '../systems/tasks';
@@ -29,8 +30,8 @@ const MARGIN = 40;
 const GRADE = 0.35;
 /** Czas (ms) na budowanie podłoża w jednej klatce (gfx/ground.ts). */
 const GROUND_BUDGET = 3;
-/** Czas (ms) na wstępne budowanie sprite'ów w jednej klatce. */
-const WARM_BUDGET = 2;
+/** Czas (ms) na wstępne budowanie sprite'ów w jednej klatce: w walce, pod oknami (mapa, sklep, awans) i na wejściu do nowego biomu. */
+const WARM_BUDGET = 2, WARM_MENU = 8, WARM_ENTER = 250;
 /** Przezroczystość bohatera w zgaszonej fazie migania nietykalności (wcześniej znikał całkiem). */
 const HERO_BLINK_A = 0.35;
 /** Ostatnio widziane życie gracza i czas ostatniego trafienia (pasek pod bohaterem). */
@@ -240,17 +241,25 @@ export function warmFx(): void {
   for (const [kind, n] of Object.entries(FX_FRAMES)) for (let f = 0; f < n; f++) getSprite(`${kind}@${f}`);
 }
 
-/** Biom, dla którego zlecono już wstępne budowanie grafik. */
-let warmedBiome = -1;
+/** Biom, dla którego zlecono już wstępne budowanie grafik, i ostatni biom, w którym toczyła się walka. */
+let warmedBiome = -1, enteredBiome = -1;
 
-/** Zleca zbudowanie z wyprzedzeniem dekoracji i kompozycji biomu oraz wszystkich klatek wrogów i bohatera. */
+/** Pod oknami Ekspedycji: biom następnego węzła (nowy akt, Pustka z węzła sekretu), żeby jego grafiki powstały na ekranie mapy. */
+function biomeAhead(run: Run): number {
+  const ex = run.expedition;
+  if (!ex) return run.levelInfo.biome;
+  return nextLanes(ex).some((lane) => ex.map[ex.path.length][lane]?.kind === 'secret') ? VOID_BIOME : actBiome(ex.act);
+}
+
+/** Zleca zbudowanie z wyprzedzeniem dekoracji i kompozycji biomu oraz wszystkich klatek wrogów, bossa i bohatera. */
 function queueBiomeWarm(run: Run, biome: number): void {
   const names: string[] = [];
   for (let k = 0; k < PROP_KINDS; k++) names.push(`prop${biome}@${k}`);
   for (let k = 0; k < LANDMARK_KINDS; k++) names.push(`lm${biome}@${k}`);
-  for (const sprite of new Set([...Object.values(ENEMIES).map((e) => e.sprite), run.heroSprite.split('~')[0]])) {
+  for (const sprite of new Set([...Object.values(ENEMIES).filter((e) => e.sprite !== 'boss').map((e) => e.sprite), run.heroSprite.split('~')[0]])) {
     for (const f of new Set(ANIM[sprite]?.seq ?? [0])) names.push(`${biomeLook(sprite, biome)}@${f}`);
   }
+  for (const f of ANIM.boss.seq) names.push(`boss${biome}@${f}`);
   queueWarm(names);
 }
 
@@ -301,8 +310,11 @@ function drawWorld(run: Run, r: Renderer, live: boolean): void {
   for (let cy = r0 - 1; cy <= r1 + 1; cy++) for (let cx = c0 - 1; cx <= c1 + 1; cx++) {
     if (cy < r0 || cy > r1 || cx < c0 || cx > c1) groundChunk(B, seed, cx, cy, res, true);
   }
-  if (warmedBiome !== biome) { warmedBiome = biome; queueBiomeWarm(run, biome); }
-  warmStep(WARM_BUDGET);
+  const ahead = live ? biome : biomeAhead(run);
+  if (warmedBiome !== ahead) { warmedBiome = ahead; queueBiomeWarm(run, ahead); }
+  // Czego nie zdążył ekran mapy, powstaje na wejściu (limit), a nie w środku walki. Endless zmienia biom bez przerwy w grze.
+  warmStep(!live ? WARM_MENU : run.expedition && enteredBiome !== biome ? WARM_ENTER : WARM_BUDGET);
+  if (live) enteredBiome = biome;
   drawScenery(g, ox, oy, biome, seed);
 
   // Teren: kałuże bagna i lodu (pod wszystkim, co stoi na ziemi).
