@@ -231,11 +231,15 @@ export const HERO_ICONS: Record<string, (p: Painter) => void> = {
 // ===================== R4: drugie ultimate (0.45) =====================
 const ALT_ULT_ICONS: Record<string, (p: Painter) => void> = {
   ab_k_falcon: (p) => {
-    // Strzał sokoła: długa złota strzała po skosie z falą uderzeniową przy grocie.
-    p.stroke(1, 15, 12, 4, C.dbrown).thin(1.5, 14.5, 12, 4, C.tan);
-    p.poly([[11, 3], [15.5, 0.5], [13, 5]], C.white).poly([[11.5, 3.5], [14.5, 1.2], [12.5, 4.5]], C.yellow);
-    p.poly([[1, 15], [0.5, 12], [3, 13]], C.gold).poly([[1, 15], [4, 15.5], [3, 13]], C.gold);
-    halo(p, 13, 3, 3, C.yellow);
+    // Strzał sokoła: ciężka strzała, za którą rozkładają się złote skrzydła ze światła.
+    const u = Math.SQRT1_2, at = (k: number, s: number): [number, number] => [1.6 + (k + s) * u, 14.4 + (s - k) * u];
+    for (const d of [-1, 1]) {
+      p.poly([at(14, d * 0.6), at(12, d * 4), at(7.6, d * 7.4), at(7.6, d * 5.4), at(5, d * 6), at(5.8, d * 4), at(3.4, d * 3.6), at(6, d * 0.6)], d < 0 ? C.gold : C.orange);
+      p.poly([at(13.4, d * 0.6), at(11.4, d * 3), at(8.6, d * 5), at(8.4, d * 3.4), at(6.6, d * 3.4), at(8, d * 0.6)], d < 0 ? C.yellow : C.gold);
+    }
+    p.poly([at(-1, -0.9), at(14, -0.9), at(14, 0.9), at(-1, 0.9)], C.brown).thin(...at(0, -0.6), ...at(14, -0.6), C.tan);
+    p.poly([at(18.6, 0), at(12, -2.6), at(13.4, 0)], C.white).poly([at(18.6, 0), at(12, 2.6), at(13.4, 0)], C.lavender);
+    p.poly([at(0.6, -0.8), at(-0.6, -2.4), at(2.8, -2.4), at(4.4, -0.8)], C.salmon).poly([at(0.6, 0.8), at(-0.6, 2.4), at(2.8, 2.4), at(4.4, 0.8)], C.dred);
   },
   ab_b_quake: (p) => {
     // Trzęsienie ziemi: rozdarty grunt z żarem w szczelinie, wyrzucone głazy i łuki fali.
@@ -257,16 +261,19 @@ const ALT_ULT_ICONS: Record<string, (p: Painter) => void> = {
     p.px(2, 3, C.lime).px(14, 2, C.lime).px(13, 14, C.lime);
   },
   ab_v_mark: (p) => {
-    // Znak śmierci: czerwony krzyż nad czaszką.
-    p.sphere(8, 10, 4, 3.6, RAMP.bone).px(6.5, 10, C.black).px(9.5, 10, C.black).rect(7, 12.5, 2, 1, C.dgray);
-    p.stroke(2, 1, 14, 7, C.red).stroke(14, 1, 2, 7, C.red).thin(2.5, 1, 14, 6.5, C.salmon);
+    // Znak śmierci: czaszka przekreślona dwoma czerwonymi cięciami.
+    p.sphere(8, 7.4, 5.4, 5.2, RAMP.bone).polyShade([[4.8, 10.6], [11.2, 10.6], [10.6, 14.4], [5.4, 14.4]], RAMP.bone);
+    p.poly([[4, 7], [7, 7.8], [6.6, 10], [4.4, 9.6]], C.black).poly([[12, 7], [9, 7.8], [9.4, 10], [11.6, 9.6]], C.black).poly([[8, 10], [8.8, 11.6], [7.2, 11.6]], C.black);
+    for (const x of [6.4, 8, 9.6]) p.thin(x, 12.8, x, 14.2, C.lavender);
+    for (const d of [-1, 1]) p.poly([[8 + d * 6.6, 1.8], [8 + d * 0.8, 8.8], [8 - d * 6.4, 14.2], [8 - d * 0.8, 7.2]], C.red).thin(8 + d * 6.2, 2.2, 8 - d * 6, 13.8, C.salmon);
   },
   ab_a_bastion: (p) => {
-    // Bastion światła: złota kopuła nad postacią, pociski się rozbijają.
-    halo(p, 8, 12, 7, C.gold);
-    p.thin(1, 12, 3, 6, C.yellow).thin(3, 6, 8, 3, C.yellow).thin(8, 3, 13, 6, C.yellow).thin(13, 6, 15, 12, C.yellow);
-    p.rect(7, 8, 2, 5, C.white).px(8, 7, C.yellow);
-    p.px(1, 3, C.red).px(15, 2, C.red).px(2, 2, C.white).px(14, 3, C.white);
+    // Bastion światła: świetlista kopuła nad tarczą, wrogie pociski rozpryskują się na niej.
+    halo(p, 8, 12.8, 6.8, C.gold);
+    for (const [r, c] of [[7, C.gold], [6.5, C.yellow], [6, C.cream]] as const) for (let a = Math.PI; a <= TAU; a += 0.04) p.spot(8 + Math.cos(a) * r, 12.6 + Math.sin(a) * r * 1.34, c);
+    p.thin(4, 7.4, 6, 5, C.white).thin(3.4, 9, 4, 7.4, C.white);
+    p.polyShade([[4.8, 6.6], [11.2, 6.6], [11.2, 10], [8, 14], [4.8, 10]], RAMP.bone).rect(7.4, 7.2, 1.2, 5.4, C.gold).rect(5.6, 8.4, 4.8, 1.2, C.gold);
+    for (const [x, y, d] of [[1.6, 3.4, 1], [14.4, 3.4, -1]] as const) p.sphere(x, y, 1.3, 1.3, RAMP.red).dot(x + d * 1.8, y + 1.4, C.white).dot(x + d * 2.2, y - 0.4, C.gold).dot(x + d * 0.4, y + 2.4, C.gold);
   },
   ab_t_mushin: (p) => {
     // Mushin: ensō, krąg jednym pociągnięciem pędzla (grubość gaśnie), i spokojnie uniesiona katana.

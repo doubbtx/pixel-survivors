@@ -1179,7 +1179,7 @@ const LOOKS: Record<string, ((f: number) => Painter)[]> = {
   ],
   bat: [
     (f) => bat(f, (p) => p.swap({ [C.navy]: C.ddbrown, [C.black]: C.ddbrown, [C.plum]: C.brown, [C.pink]: C.clay, [C.salmon]: C.tan })),
-    (f) => bat(f, (p) => p.swap({ [C.navy]: C.black, [C.plum]: C.navy, [C.pink]: C.slate, [C.salmon]: C.dgray, [C.hotpink]: C.gold, [C.dred]: C.orange })),
+    (f) => bat(f, (p) => p.swap({ [C.navy]: C.black, [C.plum]: C.slate, [C.pink]: C.dgray, [C.salmon]: C.lavender, [C.hotpink]: C.gold, [C.dred]: C.orange })),
     (f) => bat(f, (p) => p.swap({ [C.navy]: C.dgray, [C.black]: C.slate, [C.plum]: C.lavender, [C.pink]: C.lgray, [C.salmon]: C.white })),
     (f) => bat(f, (p) => p.swap({ [C.navy]: C.plum, [C.black]: C.plum, [C.plum]: C.pink, [C.pink]: C.salmon, [C.salmon]: C.peach })),
   ],
