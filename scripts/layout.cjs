@@ -108,7 +108,9 @@ const GAME = [
   { js: `(()=>{${R}s.state='play';for(const h of Object.values(s.app.save.meta.heroes))h.essence=99999;r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Strażnik skarbca',share:2679,last:'Strażnik skarbca',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Strażnik skarbca',4321],['Shattered Knight',900],['Kultysta',500],['Bombardment',300],['Kolce',12]]);})()`, wait: 2500, chk: 'end1', on: 'end' }, ...right('end', 5),
   // Druga wczesna porażka z rzędu w Ekspedycji: propozycja trybu łatwego skraca panel, a linii informacji jest
   // najwięcej (najdłuższa rada z bestiariusza, odrodzenia, wyczyny, odblokowania).
-  { js: `(async()=>{const {GameScreen:G}=await import('/src/ui/game-screen.ts'),a=window.__screen().app;a.save.earlyDeaths=1;a.save.unlocks=[];a.go(new G(a,'morwen','expedition'));})()`, wait: 900 },
+  { js: `(async()=>{const {GameScreen:G}=await import('/src/ui/game-screen.ts'),a=window.__screen().app;a.save.earlyDeaths=1;a.save.unlocks=[];a.save.seenHints=[];a.go(new G(a,'morwen','expedition'));})()`, wait: 900 },
+  // Pierwsza mapa nowego gracza (trudność zablokowana): z podpowiedzią (hints=1) opis zaznaczonej mapy razem z nagrodą mieści się bez przewijania.
+  { js: `(async()=>{${R}const {MAP_BONUSES:B}=await import('/src/data/expedition.ts'),row=r.expedition.map[0],n=row.find((x)=>x);for(let i=0;i<4;i++)row[i]??={...n};n.bonus=B.reduce((a,b)=>b.desc.length>a.desc.length?b:a).id;s.map.sel=0;})()`, wait: 300, chk: 'map_first', on: 'map', ok: 's.map.modScroll.max<=0' },
   { js: `(()=>{${R}s.state='play';r.addCard('p_phoenix');r.featsRun=['massacre','combo','speedboss'];r.player.hp=0;r.outcome='dead';r.outcomeT=0.2;r.killedBy={src:'Shattered Knight',share:2679,last:'Shattered Knight',dmg:1234,hits:12,recent:4321};r.takenBySource=new Map([['Shattered Knight',4321],['Kolce',12]]);r.dmgBySource=new Map([['Arrow',900],['Volley',300],['Burza',100]]);})()`, wait: 2500 },
   { js: `(async()=>{${R}s.unlockedRun=(await import('/src/data/unlocks.ts')).UNLOCKS.slice(0,30);})()`, wait: 200, chk: 'end_easy1', on: 'end', has: 'Easy mode|tryb łatwy' }, { js: '0', chk: 'end_easy_tip', has: 'broken mirror|pękniętym lustrze' }, ...right('end_easy', 5),
   // Samouczek: najdłuższe kroki (unik, łup) i podsumowanie po bossie.
@@ -182,6 +184,7 @@ async function run(lang, name, steps, report, errs, misses) {
       const issues = [];
       if (st.on) { const at = await p.evaluate(() => window.__screen().state); if (at !== st.on) issues.push(`WRONG SCREEN "${at}" zamiast "${st.on}"`); }
       // Napis, który musi być (`has`) albo nie może się pojawić (`no`).
+      if (st.ok && !(await p.evaluate(`(()=>{${R}return !!(${st.ok});})()`))) issues.push(`NOT TRUE ${st.ok}`);
       if (st.has && !texts.some((t) => new RegExp(st.has).test(t.s))) issues.push(`MISSING /${st.has}/`);
       for (const t of texts) if (st.no && new RegExp(st.no).test(t.s)) issues.push(`UNWANTED "${t.s}"`);
       // Liczba bez zaokrąglenia („34.54999999999996/120”).
