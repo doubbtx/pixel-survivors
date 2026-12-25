@@ -3,28 +3,54 @@ import { W, H } from '../core/renderer';
 import { C } from '../core/palette';
 import { drawText, textWidth, smallS } from '../core/font';
 import { sfx } from '../core/audio';
+import { isTouch } from '../core/input';
 import { drawSprite } from '../gfx/sprites';
 import { BAL } from '../data/balance';
 import { HEROES } from '../data/heroes';
 import {
-  heroMeta, heroTree, treeBranches, nodeCost, nodeUnlocked, prevNode, unlockLevel, nodeLine, paragonLevel, spentEssence, type MetaNode,
+  heroMeta, heroTree, treeBranches, nodeCost, nodeUnlocked, prevNode, unlockLevel, nodeLine, paragonLevel, spentEssence, type HeroMeta, type MetaNode,
 } from '../data/meta';
 import { fmt } from '../util/format';
 import type { App, Screen } from './app';
-import { button, panel, inside, titleBar, Confirm, screenTabs, tabRect, ring, inlineStat } from './widgets';
-import { UI } from './theme';
+import { button, ember, fitText, hovered, inside, titleBar, Confirm, screenTabs, tabRect, tableHead, ring, inlineStat } from './widgets';
 
-const COL_W = 90, COL_X = 6, COL_STEP = 94;
-const NODE_Y = 71, NODE_H = 27, NODE_STEP = 29;
+/** Wiersze ulepszeń wybranej gałęzi i ich kolumny (od lewej krawędzi wiersza): nazwa, teraz, po zakupie, koszt. */
+const ROW_X = 6, ROW_W = W - 12, ROW_Y = 88, ROW_H = 27, ROW_STEP = 30;
+const NAME_X = 36, NOW_X = 142, NEXT_X = 192, COST_X = 376, COST_W = 86;
 /** Tor zakładek bohaterów (segmentowe; prostokąt zakładki: `tabRect`). */
 const TAB_X = 8, TAB_Y = 27, TAB_TW = W - 16, TAB_H = 14;
+/** Tor zakładek gałęzi. */
+const BR_Y = 57, BR_H = 16;
+/** Dotyk: po zakupie przycisk „Kup” na tyle sekund nie działa (pokazuje już cenę następnego poziomu). */
+const BUY_LOCK = 0.35;
 const BTN_Y = 240;
 
+/** Ile ulepszeń z rzędu bohater kupi za swoją esencję, biorąc zawsze najtańsze dostępne (liczone najwyżej do `max`). */
+export function affordableUpgrades(h: HeroMeta, tree: MetaNode[], max: number): number {
+  const sim: HeroMeta = { ...h, nodes: { ...h.nodes } };
+  for (let bought = 0; bought < max; bought++) {
+    const next = tree.filter((n) => canBuy(sim, tree, n)).sort((a, b) => price(sim, a) - price(sim, b))[0];
+    if (!next) return bought;
+    sim.essence -= price(sim, next);
+    sim.nodes[next.id] = (sim.nodes[next.id] ?? 0) + 1;
+  }
+  return max;
+}
+
+const price = (h: HeroMeta, n: MetaNode): number => nodeCost(n, h.nodes[n.id] ?? 0);
+const canBuy = (h: HeroMeta, tree: MetaNode[], n: MetaNode): boolean =>
+  (h.nodes[n.id] ?? 0) < n.max && nodeUnlocked(h, tree, n) && h.essence >= price(h, n);
+
+/** Sama wartość z opisu węzła („+4%” z „+4% szansy na krytyk”). */
+const nodeValue = (n: MetaNode, level: number): string => nodeLine({ ...n, desc: n.desc.match(/[+-]?\{v\}/)?.[0] ?? n.desc }, level);
+
 /**
- * Rozwój bohaterów (Ekspedycja i Endless): zakładka bohatera (Q/E albo klik), 4 gałęzie tematyczne + Wyprawa.
- * Węzeł wymaga poprzedniego w gałęzi; ostatni węzeł gałęzi tematycznej to klucz zmieniający umiejętność.
- * Strzałki / mysz: wybór, Enter / klik: kup poziom, B: przydziel pulę esencji (z migracji) temu bohaterowi,
- * X: prestiż bohatera (dwa razy, potwierdzenie), Esc: wróć.
+ * Rozwój bohaterów (Ekspedycja i Endless): zakładka bohatera (Q/E albo klik), pod nią 4 gałęzie tematyczne + Wyprawa.
+ * Wybrana gałąź to pięć dużych wierszy: co ulepszenie daje teraz i po zakupie, cena albo czego brakuje; kropka na zakładce
+ * gałęzi = stać cię na coś w środku. Węzeł wymaga poprzedniego w gałęzi; ostatni węzeł gałęzi tematycznej to klucz
+ * zmieniający umiejętność.
+ * Lewo / prawo: gałąź, góra / dół: ulepszenie, Enter / klik: kup poziom, B: przydziel pulę esencji (z migracji) temu
+ * bohaterowi, X: prestiż bohatera (dwa razy, potwierdzenie), Esc: wróć.
  */
 export class MetaScreen implements Screen {
   private hero = 0;
@@ -35,8 +61,9 @@ export class MetaScreen implements Screen {
   private noteT = 0;
   /** Prestiż: drugie naciśnięcie po chwili (nie podwójne dotknięcie), uzbrojenie wygasa. */
   private confirmPrestige = new Confirm();
-  /** Dotyk: węzeł (`kol,rząd`) po pierwszym dotknięciu — dopiero drugie dotknięcie tego samego kupuje. */
-  private armed: string | null = null;
+  /** Dotyk: wiersz po pierwszym dotknięciu; drugie kupuje. Przycisk „Kup” działa od razu, poza chwilą po zakupie (`lock`). */
+  private armed = -1;
+  private lock = 0;
 
   /** `heroId`: otwarta zakładka bohatera (domyślnie ostatnio grany). */
   constructor(private readonly app: App, private readonly back: Screen, heroId = app.save.lastHero) {
@@ -67,7 +94,7 @@ export class MetaScreen implements Screen {
   }
 
   private buy(n: MetaNode): void {
-    this.armed = null;
+    this.armed = -1;
     this.confirmPrestige.reset();
     const h = this.hm, lvl = h.nodes[n.id] ?? 0;
     if (lvl >= n.max) return this.say('Maksymalny poziom', false);
@@ -75,10 +102,11 @@ export class MetaScreen implements Screen {
       const prev = prevNode(this.tree, n)!;
       return this.say(`First raise ${tr(prev.name)} to level ${unlockLevel(prev)} (now ${h.nodes[prev.id] ?? 0})`, false);
     }
-    const cost = nodeCost(n, lvl);
+    const cost = price(h, n);
     if (h.essence < cost) return this.say(`Potrzeba ${fmt(cost)} esencji`, false);
     h.essence -= cost;
     h.nodes[n.id] = lvl + 1;
+    this.lock = BUY_LOCK;
     this.app.persist();
     this.say(`${n.name}: poziom ${lvl + 1}`, true);
   }
@@ -92,7 +120,7 @@ export class MetaScreen implements Screen {
     h.essence += m.unassigned;
     h.total += Math.max(m.unassigned, m.legacy ?? 0);
     m.legacy = 0;
-    this.say(`+${fmt(m.unassigned)} esencji dla: ${HEROES[this.hero].name}`, true);
+    this.say(`+${fmt(m.unassigned)} essence for: ${HEROES[this.hero].name}`, true);
     m.unassigned = 0;
     this.app.persist();
   }
@@ -113,54 +141,57 @@ export class MetaScreen implements Screen {
     this.say(`Prestiż ${h.prestige}!`, true);
   }
 
-  private nodePos(c: number, r: number): [number, number] {
-    return [COL_X + c * COL_STEP, NODE_Y + r * NODE_STEP];
+  private rowRect(i: number): [number, number, number, number] {
+    return [ROW_X, ROW_Y + i * ROW_STEP, ROW_W, ROW_H];
+  }
+
+  private switchBranch(i: number): void {
+    this.col = i;
+    this.armed = -1;
+    sfx.play('select');
   }
 
   private switchHero(d: number): void {
     this.hero = (this.hero + d + HEROES.length) % HEROES.length;
     this.confirmPrestige.reset();
-    this.armed = null;
+    this.armed = -1;
     sfx.play('select');
   }
 
   update(dt: number): void {
     this.noteT = Math.max(0, this.noteT - dt);
-    const inp = this.app.input;
+    this.lock = Math.max(0, this.lock - dt);
+    const inp = this.app.input, touch = inp.lastDevice === 'touch';
     // Klawiatura, pad albo mysz rozbrajają dotykowe „pierwsze dotknięcie”.
-    if (inp.lastDevice !== 'touch') this.armed = null;
+    if (!touch) this.armed = -1;
     if (inp.pressed('back')) { this.app.go(this.back); return; }
     if (inp.pressed('q')) this.switchHero(-1);
     if (inp.pressed('e')) this.switchHero(1);
-    const cols = this.columns();
-    this.col = Math.min(this.col, cols.length - 1);
-    const rows = cols[this.col].length;
-    if (inp.pressed('left')) this.col = (this.col + cols.length - 1) % cols.length;
-    if (inp.pressed('right')) this.col = (this.col + 1) % cols.length;
-    if (inp.pressed('up')) this.row = (this.row + rows - 1) % rows;
-    if (inp.pressed('down')) this.row = (this.row + 1) % rows;
-    this.row = Math.min(this.row, cols[this.col].length - 1);
-    if (inp.pressed('confirm')) this.buy(cols[this.col][this.row]);
+    const n = this.columns().length;
+    if (inp.pressed('left')) this.switchBranch((this.col + n - 1) % n);
+    if (inp.pressed('right')) this.switchBranch((this.col + 1) % n);
+    const list = this.columns()[this.col], step = (inp.pressed('down') ? 1 : 0) - (inp.pressed('up') ? 1 : 0);
+    if (step) { this.row = (this.row + step + list.length) % list.length; sfx.play('hover'); }
+    if (inp.pressed('confirm')) this.buy(list[this.row]);
     if (inp.pressed('skip')) this.prestige();
     if (inp.pressed('banish')) this.assign();
     const m = inp.mouse;
-    cols.forEach((list, c) => list.forEach((n, r) => {
-      const [x, y] = this.nodePos(c, r);
-      if (!inside(m.x, m.y, x, y, COL_W, NODE_H)) return;
-      if (m.lastMove !== this.lastMouse) { this.col = c; this.row = r; }
-      // Dotyk: pierwsze dotknięcie pokazuje opis węzła, drugie kupuje.
-      // Domyślnie zaznaczony węzeł też wymaga pierwszego dotknięcia (armed), inaczej kupowałby od razu.
-      if (inp.pressed('click')) {
-        const key = `${c},${r}`, again = this.armed === key;
-        this.col = c; this.row = r;
-        if (again || inp.lastDevice !== 'touch') this.buy(n);
-        else this.armed = key;
-      }
-    }));
+    list.forEach((node, i) => {
+      const [x, y, w, h] = this.rowRect(i);
+      if (!inside(m.x, m.y, x, y, w, h)) return;
+      if (m.lastMove !== this.lastMouse) this.row = i;
+      if (!inp.pressed('click')) return;
+      this.row = i;
+      if (!touch) this.buy(node);
+      else if (this.lock > 0) return;
+      else if (this.armed === i || (m.x >= x + COST_X && canBuy(this.hm, this.tree, node))) this.buy(node);
+      else this.armed = i;
+    });
     if (inp.pressed('click')) {
       // Klik poza przyciskiem prestiżu rozbraja jego potwierdzenie.
       if (!inside(m.x, m.y, W - 128, BTN_Y, 120, 16)) this.confirmPrestige.reset();
       HEROES.forEach((_, i) => { if (inside(m.x, m.y, ...tabRect(TAB_X, TAB_Y, TAB_TW, TAB_H, HEROES.length, i)) && i !== this.hero) this.switchHero(i - this.hero); });
+      for (let i = 0; i < n; i++) if (inside(m.x, m.y, ...tabRect(TAB_X, BR_Y, TAB_TW, BR_H, n, i)) && i !== this.col) this.switchBranch(i);
       if (inside(m.x, m.y, W - 128, BTN_Y, 120, 16)) this.prestige();
       if (inside(m.x, m.y, 8, BTN_Y, 70, 16)) this.app.go(this.back);
       if (inside(m.x, m.y, W / 2 - 80, BTN_Y, 160, 16)) this.assign();
@@ -172,7 +203,8 @@ export class MetaScreen implements Screen {
     const r = this.app.r, g = r.g, h = this.hm, tree = this.tree, meta = this.app.save.meta;
     r.clear(C.black);
     titleBar(r, 'Rozwój', 4);
-    drawText(g, 'Q / E: bohater', W - 10, 8, C.lavender, { align: 'right', scale: smallS() });
+    // Pad: B znaczy „wstecz”, więc bohatera zmienia tylko klawisz Q (na padzie X).
+    if (!isTouch()) drawText(g, this.app.input.lastDevice === 'pad' ? '[Q] Previous hero' : 'Q / E: bohater', W - 10, 8, C.lavender, { align: 'right', scale: smallS() });
     // Zakładki bohaterów (segmentowe, imię w kolorze bohatera na aktywnej).
     screenTabs(r, TAB_X, TAB_Y, TAB_TW, TAB_H, HEROES.map((hero) => hero.name), this.hero);
     // Liczby bohatera w jednym wierszu: esencja po lewej, Paragon, prestiż i premia po prawej.
@@ -183,41 +215,19 @@ export class MetaScreen implements Screen {
     sx -= inlineStat(r, sx, 44, 'Bonus', `+${bonusPct}%`, C.pink, 'right') + 10;
     sx -= inlineStat(r, sx, 44, 'Prestige', String(h.prestige), C.pink, 'right') + 10;
     inlineStat(r, sx, 44, 'Paragon', String(par), C.pink, 'right');
-    this.columns().forEach((list, c) => {
-      const [bx] = this.nodePos(c, 0);
-      // Nagłówek gałęzi: pierścień postępu (kupione poziomy / wszystkie) i nazwa.
+    // Zakładki gałęzi: pierścień postępu (kupione poziomy / wszystkie), nazwa i kropka, gdy stać na coś w środku.
+    const cols = this.columns();
+    screenTabs(r, TAB_X, BR_Y, TAB_TW, BR_H, cols.map((list) => list[0].branch), this.col);
+    cols.forEach((list, i) => {
+      const [x, y, w, th] = tabRect(TAB_X, BR_Y, TAB_TW, BR_H, cols.length, i), cy = y + th / 2;
       const got = list.reduce((s, n) => s + Math.min(n.max, h.nodes[n.id] ?? 0), 0), all = list.reduce((s, n) => s + n.max, 0);
-      const bs = Math.min(1, (COL_W - 16) / Math.max(1, textWidth(list[0].branch))), bw = textWidth(list[0].branch) * bs + 12;
-      ring(r, bx + COL_W / 2 - bw / 2 + 3.5, 64.5, 3.5, 1.5, got / all, got >= all ? C.gold : C.cyan);
-      drawText(g, list[0].branch, bx + COL_W / 2 - bw / 2 + 12, 59, got ? C.white : C.lavender, { scale: bs });
-      list.forEach((n, row) => {
-        const [x, y] = this.nodePos(c, row);
-        const lvl = h.nodes[n.id] ?? 0, open = nodeUnlocked(h, tree, n), maxed = lvl >= n.max;
-        const sel = c === this.col && row === this.row;
-        const cost = nodeCost(n, lvl);
-        // Kafelek węzła: zaznaczony jaśniejszy ze złotą ramką; kolor ramki znaczy stan (maks., klucz, kupiony).
-        panel(r, x, y, COL_W, NODE_H, sel ? C.yellow : maxed ? C.gold : n.key ? C.pink : lvl > 0 ? C.lavender : UI.border, sel ? C.slate : C.navy);
-        if (open) drawSprite(g, n.icon, x + 12, y + 14);
-        else r.withAlpha(0.3, () => drawSprite(g, n.icon, x + 12, y + 14));
-        // Napisy dopasowane do kafelka (długie nazwy, np. po polsku, zmniejszają się zamiast wystawać).
-        const fit = (t: string, room: number) => Math.min(1, room / Math.max(1, textWidth(t)));
-        drawText(g, n.name, x + 22, y + 3, open ? (n.key ? C.pink : C.white) : C.lavender, { scale: fit(n.name, COL_W - 26) });
-        const lvlTxt = `${lvl}/${n.max}`;
-        if (n.max > 1) drawText(g, lvlTxt, x + COL_W - 5, y + 14, maxed ? C.gold : C.lgray, { align: 'right' });
-        // Zablokowany węzeł: wymagany poziom poprzedniego (połowa jego maksimum) — ta sama liczba co w opisie na dole.
-        const prev = prevNode(tree, n);
-        const costTxt = maxed ? 'MAX' : !open && prev ? `needs lv ${unlockLevel(prev)}` : fmt(cost);
-        const costRoom = COL_W - 22 - (n.max > 1 ? textWidth(lvlTxt) + 9 : 5);
-        drawText(g, costTxt, x + 22, y + 14, maxed ? C.gold : !open ? C.lavender : h.essence >= cost ? C.cyan : C.salmon, { scale: fit(costTxt, costRoom) });
-      });
+      // Aktywna zakładka ma kolor toru pierścienia: ciemne kółko pod spodem.
+      if (i === this.col) r.roundRect(x + 3.5, cy - 5.5, 11, 11, 5.5, C.navy);
+      ring(r, x + 9, cy, 3.5, 1.5, got / all, got >= all ? C.gold : C.lavender);
+      if (list.some((n) => canBuy(h, tree, n))) { r.roundRect(x + w - 12, cy - 3, 6, 6, 3, C.cyan); r.roundFrame(x + w - 12, cy - 3, 6, 6, 3, C.black, 0.75); }
     });
-    // Opis zaznaczonego węzła.
-    const n = this.columns()[this.col][this.row], lvl = h.nodes[n.id] ?? 0, prev = prevNode(tree, n);
-    // Kawałki tłumaczone osobno (nazwy i opisy węzłów bywają po polsku albo po angielsku — 0.32 Takezo).
-    const lock = !nodeUnlocked(h, tree, n) && prev ? `${tr(`Unlock: raise ${tr(prev.name)} to level ${unlockLevel(prev)} (now ${h.nodes[prev.id] ?? 0})`)}   ` : '';
-    const now = lock + (n.key ? `${tr(lvl ? 'Aktywny' : 'Klucz')}: ${tr(n.desc)}` : lvl > 0 ? `${tr('Teraz')}: ${tr(nodeLine(n, lvl))}` : tr('Nie kupiony'));
-    const next = !n.key && lvl < n.max ? `   ${tr('Następny poziom')}: ${tr(nodeLine(n, lvl + 1))}` : '';
-    drawText(g, `${tr(n.name)}. ${now}${next}`, W / 2, 222, C.lgray, { align: 'center' });
+    tableHead(r, ROW_X, ROW_Y - 13, ROW_W, [['Upgrade', ROW_X + NAME_X, 'left'], ['Now', ROW_X + NOW_X, 'left'], ['After buying', ROW_X + NEXT_X, 'left'], ['Cost', ROW_X + COST_X + COST_W, 'right']]);
+    cols[this.col].forEach((n, i) => this.renderNode(n, i));
     // Przyciski.
     button(r, 8, BTN_Y, 70, 16, 'Wstecz [Esc]');
     if (meta.unassigned > 0) {
@@ -228,5 +238,45 @@ export class MetaScreen implements Screen {
     const canPrestige = spentEssence(h, tree) >= BAL.meta.prestigeCost;
     button(r, W - 128, BTN_Y, 120, 16, this.confirmPrestige.armed ? 'Na pewno? [X]' : '[X] Prestiż', { active: this.confirmPrestige.armed, accent: this.confirmPrestige.armed ? C.red : C.pink, col: canPrestige ? undefined : C.dgray });
     if (this.noteT > 0) drawText(g, this.note, W / 2, H - 12, C.yellow, { align: 'center', outline: C.black });
+  }
+
+  /** Wiersz ulepszenia: pasek stanu, ikona, nazwa z poziomem, wartość teraz, efekt po zakupie, cena albo warunek. */
+  private renderNode(n: MetaNode, i: number): void {
+    const r = this.app.r, g = r.g, h = this.hm, tree = this.tree, [x, y, w, rh] = this.rowRect(i);
+    const lvl = h.nodes[n.id] ?? 0, prev = prevNode(tree, n), open = nodeUnlocked(h, tree, n), maxed = lvl >= n.max, buyable = canBuy(h, tree, n), sel = i === this.row;
+    const fit = (t: string, room: number, max = 1) => Math.min(max, room / Math.max(1, textWidth(t)));
+    const small = smallS(), col = maxed ? C.gold : buyable ? C.cyan : n.key ? C.pink : C.lavender;
+    hovered(x, y, w, rh);
+    if (sel) ember(r, x, y, w, rh, 4);
+    r.roundRect(x, y, w, rh, 4, sel ? C.slate : C.navy);
+    r.roundFrame(x, y, w, rh, 4, sel ? C.white : buyable ? C.cyan : C.slate, sel ? 1.5 : 0.75);
+    r.rect(x + 1.5, y + 4, 3, rh - 8, col);
+    r.withAlpha(open ? 1 : 0.35, () => drawSprite(g, n.icon, x + 20, y + rh / 2));
+    drawText(g, n.name, x + NAME_X, y + 1, !open ? C.lavender : n.key ? C.pink : C.white, { scale: fit(n.name, NOW_X - NAME_X - 6, 1.15) });
+    // Poziom: kreska na każdy poziom i liczba; klucz ma jeden poziom, więc tylko podpis.
+    if (n.key) drawText(g, 'Klucz', x + NAME_X, y + 14, open ? C.lgray : C.lavender, { scale: small });
+    else {
+      for (let k = 0; k < n.max; k++) r.roundRect(x + NAME_X + k * 9, y + 17.5, 7, 3, 1.5, k < lvl ? (maxed ? C.gold : C.cyan) : C.black);
+      drawText(g, `${lvl}/${n.max}`, x + NAME_X + n.max * 9 + 3, y + 14, maxed ? C.gold : C.lgray, { scale: small });
+    }
+    // Maksymalny poziom i kupiony klucz: cały opis działa już teraz, więc zaczyna się w kolumnie „Teraz”.
+    const text = tr(nodeLine(n, Math.min(n.max, lvl + 1))), from = maxed ? NOW_X : NEXT_X;
+    if (!maxed) drawText(g, lvl ? nodeValue(n, lvl) : '-', x + NOW_X, y + 8, lvl ? C.lgray : C.dgray);
+    const room = COST_X - from - 12, one = textWidth(text) <= room;
+    fitText(r, [[text, maxed ? C.gold : open ? C.white : C.lgray]], x + from, y + (one ? 8 : 2), room, one ? 12 : rh - 3);
+    r.rect(x + COST_X - 6, y + 5, 0.5, rh - 10, sel ? C.dgray : C.slate);
+    const right = x + COST_X + COST_W, two = (a: string, ca: number, b: string) => {
+      drawText(g, a, right, y + 2, ca, { align: 'right', scale: fit(a, COST_W) });
+      drawText(g, b, right, y + 14, C.lgray, { align: 'right', scale: fit(b, COST_W, small) });
+    };
+    if (maxed) drawText(g, 'MAX', right, y + 8, C.gold, { align: 'right' });
+    else if (!open && prev) two(`needs lv ${unlockLevel(prev)}`, C.lavender, `${tr(prev.name)} ${h.nodes[prev.id] ?? 0}/${unlockLevel(prev)}`);
+    else if (!buyable) two(`${fmt(price(h, n))} essence`, C.salmon, `need ${fmt(price(h, n) - h.essence)} more`);
+    else {
+      const t = tr(sel ? `[Enter] Buy: ${fmt(price(h, n))}` : `Buy: ${fmt(price(h, n))}`), sc = fit(t, COST_W - 8);
+      r.roundRect(x + COST_X, y + 5, COST_W, rh - 10, 3, sel ? C.cyan : C.navy);
+      r.roundFrame(x + COST_X, y + 5, COST_W, rh - 10, 3, C.cyan, 0.75);
+      drawText(g, t, x + COST_X + COST_W / 2, y + 8 + (1 - sc) * 6, sel ? C.navy : C.cyan, { align: 'center', scale: sc });
+    }
   }
 }

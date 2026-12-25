@@ -1,5 +1,5 @@
 import { W, H, type Renderer } from '../core/renderer';
-import type { Input } from '../core/input';
+import { isTouch, type Input } from '../core/input';
 import { C } from '../core/palette';
 import { drawText, wrapText, textWidth, DESC, descS, descLH, smallS } from '../core/font';
 import { tr } from '../core/i18n';
@@ -7,7 +7,7 @@ import { sfx } from '../core/audio';
 import { drawSprite } from '../gfx/sprites';
 import { WEAPON_BY_ID, FUSIONS, maxLevel, describeLevel, evolvesOf, roleInfo } from '../data/weapons';
 import { passiveEvolves } from '../systems/levelup';
-import { PASSIVE_BY_ID, passiveIcon } from '../data/passives';
+import { PASSIVE_BY_ID, passiveIcon, type PassiveDef } from '../data/passives';
 import { AUGMENT_BY_ID, weaponBase, augmentWorks, fusionAugments, FUSION_RULES } from '../data/augments';
 import { ELEMENTS, WEAPON_ELEMENT, ELEM, type Element } from '../data/elements';
 import { BAL } from '../data/balance';
@@ -62,6 +62,9 @@ function recipe(r: Renderer, x: number, y: number, a: [string, boolean], b: [str
  * opis, następny poziom, bonusy jakości, augmenty, ewolucja i fuzje jako ikony (zielone = składnik gotowy) albo,
  * dla pasywki, bronie, które ewoluuje.
  */
+/** Opis pasywki z premią za poziom (jednopoziomowa: sam opis). Wspólny dla pauzy, ekranu broni i pasywek oraz Arsenału. */
+export const passiveDesc = (d: PassiveDef): string => (d.maxLevel > 1 ? `${d.desc} per level.` : `${d.desc}.`);
+
 export class BuildView {
   private sel = 0;
   private scroll = new Scroll();
@@ -115,8 +118,11 @@ export class BuildView {
       drawSprite(g, w ? w.def.icon : passiveIcon(p), x + CELL / 2, y + CELL / 2);
       drawText(g, w ? (w.def.evolved ? '*' : String(w.level)) : String(p.level), x + CELL - 2, y + CELL - 10, C.white, { align: 'right', outline: C.black });
     }
-    drawText(g, 'Strzałki / mysz: wybór', GX, H - 56, C.lavender, SMALL);
-    drawText(g, 'C / Esc: wróć', GX, H - 47, C.lavender, SMALL);
+    if (isTouch()) drawText(g, 'Tap an icon for details', GX, H - 47, C.lavender, SMALL);
+    else {
+      drawText(g, 'Strzałki / mysz: wybór', GX, H - 56, C.lavender, SMALL);
+      drawText(g, 'C / Esc: wróć', GX, H - 47, C.lavender, SMALL);
+    }
     backButton(r);
     button(r, 14, H - 26, 90, 16, this.elems ? 'Szczegóły' : 'Żywioły [Tab]');
     panel(r, DX, 34, W - DX - 6, H - 40);
@@ -243,7 +249,7 @@ export class BuildView {
     drawText(g, d.name, x + 28, y, C.lime, { shadow: C.black });
     drawText(g, `Poziom ${p.level}/${d.maxLevel}`, x + 28, y + 11, C.lavender);
     y += 26;
-    for (const l of wrapText(`${d.desc} na każdy poziom.`, tw)) { drawText(g, l, x, y, C.white, DESC); y += descLH(); }
+    for (const l of wrapText(passiveDesc(d), tw)) { drawText(g, l, x, y, C.white, DESC); y += descLH(); }
     // Ewolucja pasywki: maks. poziom + broń ewoluowana tą pasywką.
     y += 3;
     drawText(g, p.evo ? `Evolved: ${d.evo.name}` : `Evolution: ${d.evo.name}`, x, y, C.gold);

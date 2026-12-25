@@ -2,9 +2,9 @@ import { W, H } from '../core/renderer';
 import { C } from '../core/palette';
 import { drawText, smallS } from '../core/font';
 import { sfx } from '../core/audio';
-import { REBIND, keyboardKey, keyOf, setBindings, type Action } from '../core/input';
+import { REBIND, isTouch, keyboardKey, keyOf, setBindings, type Action } from '../core/input';
 import type { App, Screen } from './app';
-import { Menu, panel, titleBar } from './widgets';
+import { Menu, backButton, backHit, panel, titleBar } from './widgets';
 
 /** Nazwy akcji do zmiany (po angielsku; polski w core/i18n-pl.ts). */
 const ACTION_NAME: Partial<Record<Action, string>> = {
@@ -28,6 +28,7 @@ export class ControlsScreen implements Screen {
       { label: () => 'Reset to defaults', act: () => { this.save({}); sfx.play('select'); } },
       { label: () => 'Wróć', act: () => app.go(back) },
     ], W / 2, 38, 300, 12.5);
+    this.menu.viewH = 208;
   }
 
   private save(keys: Record<string, string>): void {
@@ -58,7 +59,7 @@ export class ControlsScreen implements Screen {
       if (this.app.input.pressed('click') || this.app.input.pressed('back')) { this.waiting = null; this.app.input.capture = null; sfx.play('select'); }
       return;
     }
-    if (this.app.input.pressed('back')) { this.app.go(this.back); return; }
+    if (this.app.input.pressed('back') || (isTouch() && backHit(this.app.input))) { this.app.go(this.back); return; }
     this.menu.update(this.app.input);
   }
 
@@ -66,9 +67,10 @@ export class ControlsScreen implements Screen {
     const r = this.app.r, g = r.g;
     r.clear(C.black);
     titleBar(r, 'Controls', 8);
-    panel(r, W / 2 - 160, 32, 320, (REBIND.length + 2) * 12.5 + 8);
+    if (isTouch()) backButton(r);
+    panel(r, W / 2 - 160, 32, 320, this.menu.height + 8);
     this.menu.render(r);
-    const tip = this.waiting ? 'Press a new key (Esc, B or tap: cancel)' : 'Enter: change key. Arrows, Enter, Esc, Tab and 1-4 always work in menus.';
+    const tip = this.waiting ? 'Press a new key (Esc, B or tap: cancel)' : isTouch() ? 'Tap an action, then press a key on a connected keyboard. Drag to scroll.' : 'Enter: change key. Arrows, Enter, Esc, Tab and 1-4 always work in menus.';
     drawText(g, tip, W / 2, H - 12, this.waiting ? C.yellow : C.lavender, { align: 'center', scale: smallS() });
   }
 }

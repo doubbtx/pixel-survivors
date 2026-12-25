@@ -81,7 +81,65 @@ zamiast dodawać drugi. Literówek i jednorazowych drobiazgów nie zapisuj.
   następny przedmiot.
 - **Zasada:** po działaniu, które zmienia zaznaczenie albo znaczenie przycisku, daj krótką blokadę (`ACT_LOCK` w `ui/items.ts`).
 
+### Drugi klik trafia w inny przedmiot (0.68)
+- **Objaw:** podwójny klik w „Rozłóż” na kowadle rozkładał też następny przedmiot, bo lista przesunęła się pod kursorem.
+- **Zasada:** w czasie blokady ignoruj też kliknięcia, a ruch myszy rozpoznawaj po zmianie pozycji (samo naciśnięcie też odświeża jej czas).
+
+### Mechanizm ratunkowy nagradza przeczekanie (0.67)
+- **Przyczyna:** boss słabł z czasem, żeby pomóc słabym zestawom, a zyskiwał na tym ten, kto stał i się leczył. Cięcie leczenia
+  i tarcz Aurela nic nie zmieniało (rozstęp bohaterów 31 → 38 punktów), dopóki długa walka nic nie kosztowała (→ 15).
+- **Zasada:** gdy ktoś wygrywa za łatwo, najpierw zmierz, JAK wygrywa (czas walk, źródła leczenia), a dopiero potem tnij liczby.
+
+### Odnawianie po zabójstwie bez limitu (0.67)
+- **Przyczyna:** w tłumie zabójstwa padają co ułamek sekundy, więc „co 12. zabójstwo odnawia umiejętność” dawało Vesper
+  nietykalność przez 74% aktów 2-3. Na starcie, przy małym tłumie, nie było tego widać.
+- **Zasada:** każdy efekt „za zabójstwo” dostaje najkrótszy odstęp w sekundach. Sprawdzaj go w akcie 3, nie tylko w 1.
+
+### Finał rozstrzygała wylosowana broń (0.67)
+- **Objaw:** Rozwój pomagał w aktach 1-2, a w akcie 3 nie; Kestra i Ignara nie wygrywały go nigdy.
+- **Przyczyna:** HP bossa było u wszystkich podobne, a obrażenia w jeden cel różniły się 200 razy (20 s albo pół godziny walki).
+- **Zasada:** przy bossie mierz HP / obrażenia w jeden cel, osobno od obrażeń w tłum. Sam czas walki myli: słabe zestawy giną, zanim
+  się wydłuży, a z większym Rozwojem dociera ich więcej. Dwie poprawki oparte na czasie walk trzeba było wycofać.
+
+### Jeden zestaw ziaren udawał poprawę (0.67)
+- **Objaw:** wygrane Eksperta w pierwszej wyprawie „spadły” do 2 z 56, a na innych ziarnach było ich 7 z 24.
+- **Przyczyna:** ziarno daje podobne szczęście wszystkim bohaterom (wygrane skupiały się w 2 ziarnach z 4), więc 7 bohaterów × 8 ziaren
+  to bliżej 8 niż 56 niezależnych prób. Łącznie wyszło 9 z 80, tyle samo co przed zmianą (8 z 84).
+- **Zasada:** porównuj wersje na tych samych ziarnach, a wynik podawaj z co najmniej dwóch zestawów. Przedział licz, losując całe ziarna.
+  Lepiej dać więcej ziaren niż więcej bohaterów.
+
+### Nowy stan walki nie trafia do zapisu (0.67)
+- **Przyczyna:** wydarzenie poziomu i czas walki z bossem nie były w `RunSnapshot.stage`, więc „Zapisz i wyjdź” je kasowało.
+- **Zasada:** stan, który zmienia zasady w trakcie poziomu, dopisz do `stage` razem z testem wznowienia w `scripts/save.test.cjs`.
+
 ## Praca i narzędzia
+
+### Model gracza nie widzi tego, co człowiek (0.67)
+- **Przyczyna:** symulowani gracze pomijali ukrytych wrogów razem z kręgiem ugryzienia Topielca, więc ginęli od niego w ponad
+  połowie śmierci w akcie 2 i akt wyglądał na trudniejszy, niż jest.
+- **Powtórka (0.69):** tak samo pomijał wszystkie ataki po linii (Skorpion, szarże dzika, elit i bossa, płomień Salamandry). Skorpion był
+  głównym zabójcą w akcie 3, a ja szukałem winy w broni Kestry i Ignary.
+- **Zasada:** każda zapowiedź z `drawTell` i `drawBossTell` (`game/render.ts`) musi mieć odpowiednik w `dev/players.ts` (`lanes`, `zones`).
+  Dodajesz wrogowi atak: dopisz oba. Wyników sprzed i po zmianie wzroku modelu nie porównuj.
+
+### Pełny test mówił „przeszło”, choć run się urwał (0.67)
+- **Przyczyna:** po zmianie plików `src` przy działającym Vite serwer podaje moduł w dwóch wersjach, bot nie rozpoznaje ekranu i kończy
+  po minucie, a `full.cjs` zwracał kod 0. Teraz run „przerwany” daje kod 1.
+- **Zasada:** przed `full.cjs` uruchom serwer od nowa, a w wyniku czytaj pole `result`, nie tylko kod wyjścia.
+
+### Tablica „wg aktu” po cichu objęła akt 4 (0.67)
+- **Przyczyna:** `byAct` powtarza ostatni wpis, więc liczby zmierzone dla aktu 3 trafiły do aktu 4, który ma już własny wzrost
+  z głębokości. Skarbiec i boss trwały tam po 12-14 min, a typy graczy prawie do aktu 4 nie docierają, więc serie tego nie pokazały.
+- **Zasada:** przy zmianie tablicy aktów podaj akt 4 osobno i przed wydaniem przejdź go `full.cjs mode=expedition` wszystkimi bohaterami.
+
+### Kopia gry z dowiązanym `node_modules` nie wczytuje czcionki (0.67)
+- **Objaw:** test układu zgłasza dziesiątki wystających napisów, których w grze nie ma.
+- **Zasada:** do testu układu używaj kopii z prawdziwym `node_modules`; dowiązanie wystarcza tylko do symulacji walk.
+
+### Test układu sprawdza inny ekran, niż myśli (0.68)
+- **Przyczyna:** przypadkowy awans albo łup otwierał się przed właściwym oknem, więc „0 problemów” dotyczyło innego ekranu.
+- **Zasada:** krok w `scripts/layout.cjs` podaje oczekiwany stan (`on:`), a wcześniejsze kroki czyszczą doświadczenie i kolejki nagród.
+  Dane testowe zmieniaj razem ze strukturą w grze (ekran końca pokazywał `NaN`, bo test podawał stare pola `killedBy`).
 
 ### „Zacięcie” z testu bywa winą bota
 - W 0.65.1 bot stał godzinami w Skarbcu, bo uciekał wolnym golemom poza zasięg broni. Zanim zmienisz grę, sprawdź pozycje i HP

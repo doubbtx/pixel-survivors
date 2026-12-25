@@ -18,6 +18,26 @@ function newer(a: string, b: string): boolean {
 /** Nowości wersji (po angielsku; polski w core/i18n-pl.ts). Najnowsza na górze. */
 const NOTES: { version: string; lines: string[] }[] = [
   {
+    version: '0.68',
+    lines: [
+      "Fights are easier to read: elite charges show a red strip, Kamikaze a red blast circle, and a yellow exclamation mark warns of a volley. A dashed line means the Scorpion is still aiming. Enemy bullets stand out more in a crowd.",
+      "Cards, boss powers, relics, the anvil and the forge now use the same big rows as level up: the whole effect is visible without extra clicks. The forge shows every value now and after the strike.",
+      "Progression: each branch is a tab with five big rows. You see what an upgrade gives now and after buying, its cost or what it needs. A dot marks branches where you can afford something, and the end screen says how many upgrades your essence buys.",
+      "Phone: taps just next to a small button count, Settings and Controls have tall rows you can scroll, texts no longer mention keys, and the New item label under the joystick no longer opens the backpack in a fight.",
+      "Fixed: putting on an item with less max HP no longer looks like a hit, and passive descriptions now say that the bonus counts per level.",
+    ],
+  },
+  {
+    version: '0.67',
+    lines: [
+      "A fairer start: every hero now has a similar chance against the first boss. Kestra, Ignara and Takezo are tougher, while Borgun and Aurel can no longer win by standing still.",
+      "Dodging matters more: shields from kills, healing and synergies stop growing for 2 s after you get hit. After 90 s an expedition boss still weakens, but also hits harder.",
+      "Act 3 is a real final: enemies are tougher and hit harder, but the boss has less HP if your weapons are weak against single targets, so dodging decides. Act 2 is gentler and gives back some HP after each map.",
+      "Vesper: Shadow Strike resets at most every 3 s. Ignara: releasing heat with a dodge gives a shield. The Drowner warns longer before it bites.",
+      "Fixed: Golden Hour, Blood Moon and a boss's weakness no longer disappear after you load a saved game.",
+    ],
+  },
+  {
     version: '0.66',
     lines: [
       "New, more readable interface. In a fight: one bar at the top, a health bar always under your hero, abilities in the bottom right corner. Passives are in Build (C), synergies and resource details in Pause.",
@@ -333,9 +353,19 @@ export function pendingNews(app: App): boolean {
   return s.seenVersion !== VERSION_KEY && NOTES.some((n) => newer(n.version, s.seenVersion));
 }
 
-/** Ekran „What's new” po aktualizacji: raz, zamykany dowolnym klawiszem, przyciskiem albo dotknięciem. */
+/** Okno nowości: lewa krawędź, szerokość i pierwszy wiersz. */
+const X = 40, WIN_W = W - 80, TOP = 52;
+/** Wysokość nowości jednej wersji: nagłówek i punkty. */
+const height = (n: { lines: string[] }) => 20 + n.lines.reduce((h, l) => h + wrapText(l, WIN_W - 34).length * 11 + 3, 0);
+
+/**
+ * Ekran „What's new” po aktualizacji: raz, dalej dowolnym klawiszem, przyciskiem albo dotknięciem. Dwie wersje na jednej stronie,
+ * jeśli się mieszczą, inaczej starsza na drugiej (aktualizacja o dwie wersje nie gubi zmian z pierwszej).
+ */
 export class WhatsNewScreen implements Screen {
   private t = 0;
+  /** Pierwsza wersja na bieżącej stronie. */
+  private from = 0;
   private readonly notes: { version: string; lines: string[] }[];
 
   constructor(private readonly app: App) {
@@ -346,29 +376,33 @@ export class WhatsNewScreen implements Screen {
     this.t += dt;
     // Krótka blokada, żeby klawisz wciśnięty jeszcze przed ekranem go nie zamknął.
     if (this.t < 0.3 || !this.app.input.anyPressed()) return;
+    const next = this.from + this.page().length;
+    if (next < this.notes.length) { this.from = next; this.t = 0; sfx.play('select'); return; }
     this.app.save.seenVersion = VERSION_KEY;
     this.app.persist();
     sfx.play('select');
     this.app.go(new MainMenu(this.app));
   }
 
+  /** Wersje na bieżącej stronie: pierwsza zawsze, następna, jeśli zmieści się cała. */
+  private page(): { version: string; lines: string[] }[] {
+    const rest = this.notes.slice(this.from);
+    return rest.length > 1 && TOP + height(rest[0]) + height(rest[1]) <= H - 38 ? rest : rest.slice(0, 1);
+  }
+
   render(): void {
     const r = this.app.r, g = r.g;
     r.clear(C.black);
-    const x = 40, w = W - 80;
     titleBar(r, "What's new", 12);
-    panel(r, x, 42, w, H - 76);
-    let y = 52;
-    // Starsza wersja tylko wtedy, gdy zmieści się cała w ramce (nowsza zawsze).
-    const height = (n: { lines: string[] }) => 20 + n.lines.reduce((h, l) => h + wrapText(l, w - 34).length * 11 + 3, 0);
-    for (const n of this.notes) {
-      if (n !== this.notes[0] && y + height(n) > H - 38) break;
-      drawText(g, `Version ${n.version}`, x + 12, y, C.gold);
+    panel(r, X, 42, WIN_W, H - 76);
+    let y = TOP;
+    for (const n of this.page()) {
+      drawText(g, `Version ${n.version}`, X + 12, y, C.gold);
       y += 14;
       for (const l of n.lines) {
-        wrapText(l, w - 34).forEach((line, i) => {
-          if (i === 0) drawText(g, '-', x + 14, y, C.gold);
-          drawText(g, line, x + 22, y, C.white);
+        wrapText(l, WIN_W - 34).forEach((line, i) => {
+          if (i === 0) drawText(g, '-', X + 14, y, C.gold);
+          drawText(g, line, X + 22, y, C.white);
           y += 11;
         });
         y += 3;
