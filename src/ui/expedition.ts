@@ -12,7 +12,7 @@ import {
 import type { Run } from '../game/run';
 import { fmt, hpText } from '../util/format';
 import { panel, inside, hovered, button, ember, namedLines, drawTip, Scroll } from './widgets';
-import { hintShowing, type HintBox } from './hints';
+import { hintHeight, type HintBox } from './hints';
 import { nodeBrief, type BriefLine, type NodeBrief } from './node-brief';
 import { CHUNK, groundChunk, groundBase, groundFrame } from '../gfx/ground';
 import { tr } from '../core/i18n';
@@ -24,8 +24,6 @@ import { tr } from '../core/i18n';
 const NODE = 21, FAR = 16;
 /** Kolumna mapy (x, szerokość) i lista (x, y, szerokość, dół). */
 const MAP_X = 4, MAP_W = 150, LIST_X = 160, LIST_Y = 28, LIST_W = W - LIST_X - 4, LIST_BOTTOM = H - 30, ROW_GAP = 4;
-/** Miejsce na podpowiedź pod listą (rozwinięty wiersz jest wtedy niższy). */
-const HINT_ROOM = 40;
 /** Wysokość wiersza zwiniętego. */
 const SLIM_H = 44;
 const GO_BTN = [LIST_X, H - 26, LIST_W, 22] as const;
@@ -116,11 +114,20 @@ export class ExpeditionMapView {
     return [MAP_X + 24 + (lane * (MAP_W - 48)) / (X.lanes - 1), bottom - (row * (bottom - 40)) / (X.rows - 1)];
   }
 
+  /**
+   * Przyciski trudności nad listą: przed pierwszą mapą aktu i dopiero z odblokowanym drugim poziomem. Nowy gracz widział tam trzy razy
+   * „zablokowane” zamiast nagrody za mapę; nowy poziom ogłasza baner odblokowania.
+   */
+  private tiersShown(): boolean {
+    const ex = this.run.expedition!;
+    return tierOpen(ex) && (ex.maxTier ?? 3) > 0;
+  }
+
   /** Górna krawędź i wysokość wiersza `i` listy: zaznaczony dostaje całe miejsce, które zostaje po zwiniętych. */
   private rowRect(i: number): [number, number] {
-    const n = this.peek ? 1 : this.lanes.length, top = tierOpen(this.run.expedition!) ? LIST_Y + 18 : LIST_Y;
+    const n = this.peek ? 1 : this.lanes.length, top = this.tiersShown() ? LIST_Y + 18 : LIST_Y;
     // Dużo wierszy: zwinięte niższe, żeby rozwinięty pokazał choć cel i ryzyko.
-    const slim = n > 3 ? 32 : SLIM_H, sel = this.peek ? 0 : this.sel, wide = Math.min(118, LIST_BOTTOM - (hintShowing() ? HINT_ROOM : 0) - top - (n - 1) * (slim + ROW_GAP));
+    const slim = n > 3 ? 31 : SLIM_H, sel = this.peek ? 0 : this.sel, wide = Math.min(118, LIST_BOTTOM - hintHeight(LIST_W) - top - (n - 1) * (slim + ROW_GAP));
     return [top + i * (slim + ROW_GAP) + (i > sel ? wide - slim : 0), i === sel ? wide : slim];
   }
 
@@ -351,9 +358,9 @@ export class ExpeditionMapView {
       button(r, TOR_X, TOR_Y, TOR_W, TOR_H, `${n ? `${tr('Torment')} ${n}/${ex.tormentMax}` : `${tr('Torment')}: ${tr('off')}`} [T]`, { accent: C.red, col: n ? C.white : C.lgray, active: n > 0 });
     }
     if (target === undefined) return;
-    button(r, ...GO_BTN, 'Wyrusz', { active: true, scale: 1.4 });
+    button(r, ...GO_BTN, 'Travel', { active: true, scale: 1.4 });
     const m = ex.map[next][target]!;
-    if (m.tiers && tierOpen(ex)) this.renderTiers(r, m);
+    if (m.tiers && this.tiersShown()) this.renderTiers(r, m);
     const rows = this.peek ? [this.peek] : lanes.map((l): [number, number] => [next, l]);
     const key = `${ex.act}:${rows.join(';')}:${this.sel}:${m.rarity ?? 0}`;
     if (key !== this.modKey) { this.modKey = key; this.modScroll.reset(); }
